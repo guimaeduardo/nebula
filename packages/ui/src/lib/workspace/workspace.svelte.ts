@@ -1,0 +1,326 @@
+import {
+  DEFAULT_THEME,
+  cleanProjectName,
+  isThemeId,
+  normalizeProjectColor,
+  normalizeProjectIcon,
+  type ThemeId,
+  type WorkspaceSettings
+} from '@nebula/shared';
+import { applyTheme, readCachedTheme, themeState } from '#lib/themes/theme.svelte.ts';
+import type { StorageAdapter } from '#lib/storage/index.ts';
+import { ProjectSession } from './projectSession.svelte.ts';
+import type { CreateProjectInput } from './templates.ts';
+import {
+  createProjectOnDisk,
+  listProjects,
+  loadWorkspaceSettings,
+  saveProjectManifest,
+  writeWorkspaceSettings,
+  type Project
+} from './workspaceRepository.ts';
+
+export type WorkspacePhase = 'loading' | 'onboarding' | 'picker' | 'ready' | 'unavailable';
+
+export interface ProjectUpdateInput {
+  name: string;
+  icon: string | null;
+  color: string | null;
+  theme: ThemeId | null;
+}
+
+interface ProjectWriteQueue {
+  pending: Project | null;
+  running: Promise<void> | null;
+}
+
+function describeError(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message.length > 0 ? error.message : fallback;
+}
+
+function sortProjects(projects: Project[]): Project[] {
+  return [...projects].sort((a, b) =>
+    a.manifest.name.localeCompare(b.manifest.name, 'pt-BR', { sensitivity: 'base' })
+  );
+}
+
+/**
+ * Estado global do workspace: arranque, projectos, definições e tema.
+ * Toda a persistência passa pelo StorageAdapter injectado.
+ */
+export class WorkspaceController {
+  phase = $state<WorkspacePhase>('loading');
+  settings = $state<WorkspaceSettings>({
+    version: 1,
+    theme: DEFAULT_THEME,
+    activeProject: null
+  });
+  projects = $state<Project[]>([]);
+  activeProject = $state<Project | null>(null);
+  workspaceRoot = $state<string | null>(null);
+  warnings = $state<string[]>([]);
+  operationError = $state<string | null>(null);
+  settingsError = $state<string | null>(null);
+  projectWriteError = $state<string | null>(null);
+  busy = $state(false);
+
+  readonly session: ProjectSession;
+
+  private settingsDirty = false;
+  private settingsWriting: Promise<void> | null = null;
+  private readonly projectWrites = new Map<string, ProjectWriteQueue>();
+
+  constructor(private readonly storage: StorageAdapter) {
+    this.session = new ProjectSession(storage);
+  }
+
+  get notice(): string | null {
+    return this.operationError ?? this.settingsError ?? this.projectWriteError;
+  }
+
+  async boot(): Promise<void> {
+    this.phase = 'loading';
+    this.operationError = null;
+
+    try {
+      const fallbackTheme = readCachedTheme() ?? themeState.current ?? DEFAULT_THEME;
+      const [loaded, listed, info] = await Promise.all([
+        loadWorkspaceSettings(this.storage, fallbackTheme),
+        listProjects(this.storage),
+        this.storage.getWorkspaceInfo()
+      ]);
+
+      this.settings = loaded.settings;
+      this.projects = listed.projects;
+      this.workspaceRoot = info.workspace;
+      this.warnings = [...loaded.issues, ...listed.warnings];
+
+      if (this.projects.length === 0) {
+        this.activeProject = null;
+        this.configuredTheme();
+        this.phase = 'onboarding';
+        return;
+      }
+
+      const target = this.settings.activeProject
+        ? this.projects.find((project) => project.slug === this.settings.activeProject)
+        : undefined;
+
+      if (target === undefined) {
+        this.activeProject = null;
+        this.configuredTheme();
+        this.phase = 'picker';
+        return;
+      }
+
+      await this.openProject(target);
+    } catch (error) {
+      this.phase = 'unavailable';
+      this.operationError = describeError(
+        error,
+        'Não foi possível ligar ao servidor local do Nebula.'
+      );
+    }
+  }
+
+  async selectProject(slug: string): Promise<boolean> {
+    if (this.busy) {
+      return false;
+    }
+    const target = this.projects.find((project) => project.slug === slug);
+    if (!target) {
+      return false;
+    }
+
+    this.busy = true;
+    this.operationError = null;
+    try {
+      return await this.openProject(target);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async createProject(
+    input: CreateProjectInput,
+    options: { globalTheme?: ThemeId } = {}
+  ): Promise<boolean> {
+    if (this.busy) {
+      return false;
+    }
+
+    this.busy = true;
+    this.operationError = null;
+
+    try {
+      if (this.activeProject !== null) {
+        const flushed = await this.session.flushPendingSave();
+        if (!flushed) {
+          this.operationError =
+            this.session.saveError ?? 'Existe uma nota por guardar. Tente novamente.';
+          return false;
+        }
+      }
+
+      const project = await createProjectOnDisk(
+        this.storage,
+        input,
+        this.projects.map((item) => item.slug)
+      );
+
+      if (options.globalTheme !== undefined && isThemeId(options.globalTheme)) {
+        this.settings = { ...this.settings, theme: options.globalTheme };
+      }
+
+      this.projects = sortProjects([...this.projects, project]);
+      return await this.openProject(project);
+    } catch (error) {
+      this.operationError = describeError(error, 'Não foi possível criar o projecto.');
+      return false;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  updateProject(slug: string, update: ProjectUpdateInput): boolean {
+    const current = this.projects.find((project) => project.slug === slug);
+    if (!current) {
+      return false;
+    }
+
+    const name = cleanProjectName(update.name);
+    if (name === null) {
+      this.operationError = 'Informe um nome de projecto com até 80 caracteres.';
+      return false;
+    }
+
+    const updated: Project = {
+      slug: current.slug,
+      manifest: {
+        ...current.manifest,
+        name,
+        icon: normalizeProjectIcon(update.icon),
+        color: normalizeProjectColor(update.color),
+        theme: isThemeId(update.theme) ? update.theme : null
+      }
+    };
+
+    this.projects = sortProjects(
+      this.projects.map((project) => (project.slug === slug ? updated : project))
+    );
+    if (this.activeProject?.slug === slug) {
+      this.activeProject = updated;
+      this.configuredTheme();
+    }
+    this.queueProjectWrite(updated);
+    return true;
+  }
+
+  /**
+   * Selector da barra superior: com override activo altera o tema do projecto;
+   * caso contrário altera o tema global.
+   */
+  changeTheme(theme: ThemeId): void {
+    if (!isThemeId(theme)) {
+      return;
+    }
+
+    const active = this.activeProject;
+    if (active !== null && active.manifest.theme !== null) {
+      const updated: Project = {
+        slug: active.slug,
+        manifest: { ...active.manifest, theme }
+      };
+      this.activeProject = updated;
+      this.projects = this.projects.map((project) =>
+        project.slug === updated.slug ? updated : project
+      );
+      this.configuredTheme();
+      this.queueProjectWrite(updated);
+      return;
+    }
+
+    this.settings = { ...this.settings, theme };
+    this.configuredTheme();
+    this.enqueueSettingsWrite();
+  }
+
+  dismissNotice(): void {
+    this.operationError = null;
+    this.settingsError = null;
+    this.projectWriteError = null;
+  }
+
+  private async openProject(project: Project): Promise<boolean> {
+    try {
+      await this.session.deactivate();
+    } catch (error) {
+      this.operationError = describeError(error, 'Existe uma nota por guardar.');
+      return false;
+    }
+
+    this.activeProject = project;
+    this.settings = { ...this.settings, activeProject: project.slug };
+    this.configuredTheme();
+    this.phase = 'ready';
+    this.enqueueSettingsWrite();
+
+    await this.session.activate(project.slug);
+    return true;
+  }
+
+  private configuredTheme(): void {
+    applyTheme(this.activeProject?.manifest.theme ?? this.settings.theme);
+  }
+
+  private enqueueSettingsWrite(): void {
+    this.settingsDirty = true;
+    if (this.settingsWriting !== null) {
+      return;
+    }
+
+    this.settingsWriting = (async () => {
+      while (this.settingsDirty) {
+        this.settingsDirty = false;
+        const snapshot = { ...this.settings };
+        try {
+          await writeWorkspaceSettings(this.storage, snapshot);
+          this.settingsError = null;
+        } catch (error) {
+          this.settingsError = describeError(error, 'Não foi possível guardar settings.json.');
+        }
+      }
+      this.settingsWriting = null;
+    })();
+  }
+
+  private queueProjectWrite(project: Project): void {
+    let queue = this.projectWrites.get(project.slug);
+    if (!queue) {
+      queue = { pending: null, running: null };
+      this.projectWrites.set(project.slug, queue);
+    }
+    queue.pending = project;
+
+    if (queue.running !== null) {
+      return;
+    }
+
+    queue.running = (async () => {
+      while (queue.pending !== null) {
+        const next = queue.pending;
+        queue.pending = null;
+        try {
+          await saveProjectManifest(this.storage, next);
+          this.projectWriteError = null;
+        } catch (error) {
+          this.projectWriteError = describeError(
+            error,
+            'Não foi possível guardar as alterações do projecto.'
+          );
+        }
+      }
+      queue.running = null;
+    })();
+  }
+}

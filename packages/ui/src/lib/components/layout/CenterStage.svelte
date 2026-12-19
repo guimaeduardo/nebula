@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
-  import NoteScratchpad from '#lib/components/notes/NoteScratchpad.svelte';
+  import NoteEditor from '../../../modules/notes/NoteEditor.svelte';
   import Onboarding from '#lib/components/projects/Onboarding.svelte';
   import ProjectPicker from '#lib/components/projects/ProjectPicker.svelte';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -84,7 +84,9 @@
     </div>
   </section>
 {:else if selected?.kind === 'note'}
-  <NoteScratchpad />
+  {#key `${project?.slug ?? ''}:${selected.path}`}
+    <NoteEditor />
+  {/key}
 {:else if selected}
   <section class="center-stage center-stage--center" aria-labelledby="stage-title">
     <div class="artifact">
