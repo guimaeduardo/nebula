@@ -1,4 +1,9 @@
 import { isValidSlug } from './naming';
+import {
+  DEFAULT_POMODORO_PREFERENCES,
+  parsePomodoroPreferences,
+  type PomodoroPreferences
+} from './pomodoro';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
 
 export interface WorkspaceSettings {
@@ -6,6 +11,7 @@ export interface WorkspaceSettings {
   theme: ThemeId;
   /** Slug do último projecto aberto; null quando ainda não há selecção. */
   activeProject: string | null;
+  pomodoro: PomodoroPreferences;
 }
 
 export interface ParsedWorkspaceSettings {
@@ -16,14 +22,26 @@ export interface ParsedWorkspaceSettings {
 export const DEFAULT_WORKSPACE_SETTINGS: Readonly<WorkspaceSettings> = Object.freeze({
   version: 1,
   theme: DEFAULT_THEME,
-  activeProject: null
+  activeProject: null,
+  pomodoro: DEFAULT_POMODORO_PREFERENCES
 });
 
 export function createWorkspaceSettings(
   theme: ThemeId = DEFAULT_THEME,
-  activeProject: string | null = null
+  activeProject: string | null = null,
+  pomodoro: PomodoroPreferences = DEFAULT_POMODORO_PREFERENCES
 ): WorkspaceSettings {
-  return { version: 1, theme, activeProject };
+  return {
+    version: 1,
+    theme,
+    activeProject,
+    pomodoro: {
+      focusMinutes: pomodoro.focusMinutes,
+      shortBreakMinutes: pomodoro.shortBreakMinutes,
+      longBreakMinutes: pomodoro.longBreakMinutes,
+      longBreakEvery: pomodoro.longBreakEvery
+    }
+  };
 }
 
 export function parseWorkspaceSettings(
@@ -59,5 +77,12 @@ export function parseWorkspaceSettings(
     issues.push('O projecto activo em settings.json é inválido e foi ignorado.');
   }
 
-  return { settings: { version: 1, theme, activeProject }, issues };
+  let pomodoro: PomodoroPreferences = { ...DEFAULT_POMODORO_PREFERENCES };
+  if (record.pomodoro !== undefined) {
+    const parsedPomodoro = parsePomodoroPreferences(record.pomodoro);
+    pomodoro = parsedPomodoro.preferences;
+    issues.push(...parsedPomodoro.issues);
+  }
+
+  return { settings: { version: 1, theme, activeProject, pomodoro }, issues };
 }

@@ -27,6 +27,7 @@
     onMoveToColumn: (columnId: string) => void;
     onOpenLinkedNote: (path: string) => void;
     onOpenWikilink: (target: string) => void;
+    onFocusCard: () => void;
     onDelete: () => void;
     onClose: () => void;
   }
@@ -43,6 +44,7 @@
     onMoveToColumn,
     onOpenLinkedNote,
     onOpenWikilink,
+    onFocusCard,
     onDelete,
     onClose
   }: Props = $props();
@@ -358,8 +360,8 @@
         <button
           type="button"
           class="button button--small"
-          disabled
-          title="Disponível na Etapa 5 (Pomodoro)"
+          title="Vincular este cartão e iniciar um ciclo de foco"
+          onclick={onFocusCard}
         >
           <Icon name="timer" size={12} />
           Focar (Pomodoro)

@@ -31,6 +31,20 @@ export {
   type WorkspaceSettings
 } from './settings';
 export {
+  DEFAULT_POMODORO_PREFERENCES,
+  POMODORO_LIMITS,
+  formatPomodoroTime,
+  isPomodoroMode,
+  nextPomodoroModeAfterCompletion,
+  normalizePomodoroPreferences,
+  parsePomodoroPreferences,
+  pomodoroModeDurationMs,
+  type ParsedPomodoroPreferences,
+  type PomodoroMode,
+  type PomodoroPreferences,
+  type PomodoroTaskRef
+} from './pomodoro';
+export {
   PROJECTS_DIRECTORY,
   PROJECT_ICON_MAX_LENGTH,
   PROJECT_MANIFEST_FILE,

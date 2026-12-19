@@ -12,6 +12,7 @@
   const NARROW_QUERY = '(max-width: 880px)';
 
   const workspace = getWorkspaceController();
+  const pomodoro = workspace.pomodoro;
 
   let narrow = $state(false);
 
@@ -20,6 +21,35 @@
   const anyOpen = $derived(leftOpen || rightOpen);
   const showChrome = $derived(workspace.phase === 'ready');
   const notice = $derived(workspace.notice);
+  const completion = $derived(pomodoro.completion);
+
+  const completionMessage = $derived(
+    completion === null
+      ? ''
+      : completion.completedMode === 'focus'
+        ? completion.nextMode === 'longBreak'
+          ? 'Foco concluído. Hora de uma pausa longa.'
+          : 'Foco concluído. Hora de uma pausa curta.'
+        : 'Pausa concluída. Pronto para o próximo foco?'
+  );
+
+  const completionActionLabel = $derived(
+    completion === null
+      ? ''
+      : completion.nextMode === 'focus'
+        ? 'Iniciar foco'
+        : completion.nextMode === 'longBreak'
+          ? 'Iniciar pausa longa'
+          : 'Iniciar pausa curta'
+  );
+
+  $effect(() => {
+    if (completion === null) {
+      return;
+    }
+    const timer = setTimeout(() => pomodoro.dismissCompletion(), 8000);
+    return () => clearTimeout(timer);
+  });
 
   onMount(() => {
     const mediaQuery = window.matchMedia(NARROW_QUERY);
@@ -84,6 +114,22 @@
     }
   }
 
+  function expandLeft(): void {
+    if (!layoutState.leftCollapsed) {
+      return;
+    }
+    layoutState.leftCollapsed = false;
+    if (narrow) {
+      layoutState.rightCollapsed = true;
+    }
+  }
+
+  function startNextCycle(): void {
+    if (pomodoro.completion !== null) {
+      pomodoro.start();
+    }
+  }
+
   function collapseLeft(): void {
     layoutState.leftCollapsed = true;
   }
@@ -99,6 +145,7 @@
 </script>
 
 <div class="app-shell">
+  <span class="sr-only" role="status" aria-live="polite">{showChrome ? completionMessage : ''}</span>
   <TopBar {leftOpen} {rightOpen} onToggleLeft={toggleLeft} onToggleRight={toggleRight} />
 
   {#if notice}
@@ -144,8 +191,29 @@
     {/if}
   </div>
 
+  {#if showChrome && completion}
+    <div class="pomodoro-notice">
+      <span class="pomodoro-notice__icon" aria-hidden="true">
+        <Icon name={completion.completedMode === 'focus' ? 'check' : 'timer'} size={15} />
+      </span>
+      <span class="pomodoro-notice__text">{completionMessage}</span>
+      <button type="button" class="pomodoro-notice__action" onclick={startNextCycle}>
+        {completionActionLabel}
+      </button>
+      <button
+        type="button"
+        class="pomodoro-notice__close"
+        aria-label="Fechar aviso do Pomodoro"
+        title="Fechar aviso"
+        onclick={() => pomodoro.dismissCompletion()}
+      >
+        <Icon name="x" size={13} />
+      </button>
+    </div>
+  {/if}
+
   {#if showChrome && !leftOpen}
-    <PomodoroPill />
+    <PomodoroPill onExpand={expandLeft} />
   {/if}
 </div>
 
@@ -158,6 +226,97 @@
     overflow: hidden;
     background: var(--bg-app);
     color: var(--text-primary);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .pomodoro-notice {
+    position: fixed;
+    top: calc(var(--topbar-height) + 12px);
+    left: 50%;
+    z-index: 55;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    max-width: min(540px, calc(100vw - 24px));
+    padding: 8px 9px 8px 11px;
+    transform: translateX(-50%);
+    border-radius: var(--radius-md);
+    border: 1px solid color-mix(in srgb, var(--pomodoro) 48%, var(--border-strong));
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-md);
+    font-size: 0.78rem;
+  }
+
+  .pomodoro-notice__icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--pomodoro-soft);
+    color: var(--pomodoro);
+  }
+
+  .pomodoro-notice__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.35;
+  }
+
+  .pomodoro-notice__action {
+    flex: 0 0 auto;
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--pomodoro);
+    background: var(--pomodoro-soft);
+    color: var(--pomodoro);
+    font-size: 0.72rem;
+    font-weight: 620;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .pomodoro-notice__action:hover {
+    filter: brightness(1.06);
+  }
+
+  .pomodoro-notice__close {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .pomodoro-notice__close:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .pomodoro-notice__action:focus-visible,
+  .pomodoro-notice__close:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
   }
 
   .workspace-notice {

@@ -26,6 +26,7 @@
     | 'link'
     | 'check'
     | 'refresh'
+    | 'rotate-ccw'
     | 'warning'
     | 'grip'
     | 'more'
@@ -136,6 +137,9 @@
     <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
     <path d="M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16" />
     <path d="M20 20v-4h-4" />
+  {:else if name === 'rotate-ccw'}
+    <path d="M3 4v5h5" />
+    <path d="M3.5 9a8.5 8.5 0 1 1 1.2 6.3" />
   {:else if name === 'warning'}
     <path d="M12 4 2.8 20h18.4L12 4Z" />
     <path d="M12 10v4M12 17.2v.2" />

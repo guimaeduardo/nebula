@@ -1,14 +1,18 @@
 import {
+  DEFAULT_POMODORO_PREFERENCES,
   DEFAULT_THEME,
   cleanProjectName,
   isThemeId,
+  normalizePomodoroPreferences,
   normalizeProjectColor,
   normalizeProjectIcon,
+  type PomodoroPreferences,
   type ThemeId,
   type WorkspaceSettings
 } from '@nebula/shared';
 import { applyTheme, readCachedTheme, themeState } from '#lib/themes/theme.svelte.ts';
 import type { StorageAdapter } from '#lib/storage/index.ts';
+import { PomodoroController } from '../../modules/pomodoro/pomodoro.svelte.ts';
 import { ProjectSession } from './projectSession.svelte.ts';
 import type { CreateProjectInput } from './templates.ts';
 import {
@@ -53,7 +57,8 @@ export class WorkspaceController {
   settings = $state<WorkspaceSettings>({
     version: 1,
     theme: DEFAULT_THEME,
-    activeProject: null
+    activeProject: null,
+    pomodoro: { ...DEFAULT_POMODORO_PREFERENCES }
   });
   projects = $state<Project[]>([]);
   activeProject = $state<Project | null>(null);
@@ -65,6 +70,7 @@ export class WorkspaceController {
   busy = $state(false);
 
   readonly session: ProjectSession;
+  readonly pomodoro: PomodoroController;
 
   private settingsDirty = false;
   private settingsWriting: Promise<void> | null = null;
@@ -72,6 +78,12 @@ export class WorkspaceController {
 
   constructor(private readonly storage: StorageAdapter) {
     this.session = new ProjectSession(storage);
+    this.pomodoro = new PomodoroController({
+      preferences: this.settings.pomodoro,
+      persistPreferences: (preferences) => {
+        this.updatePomodoroPreferences(preferences);
+      }
+    });
   }
 
   get notice(): string | null {
@@ -91,6 +103,7 @@ export class WorkspaceController {
       ]);
 
       this.settings = loaded.settings;
+      this.pomodoro.syncPreferences(loaded.settings.pomodoro);
       this.projects = listed.projects;
       this.workspaceRoot = info.workspace;
       this.warnings = [...loaded.issues, ...listed.warnings];
@@ -245,6 +258,25 @@ export class WorkspaceController {
     this.enqueueSettingsWrite();
   }
 
+  updatePomodoroPreferences(preferences: PomodoroPreferences): boolean {
+    const normalized = normalizePomodoroPreferences(preferences);
+    if (normalized === null) {
+      return false;
+    }
+    const current = this.settings.pomodoro;
+    if (
+      current.focusMinutes === normalized.focusMinutes &&
+      current.shortBreakMinutes === normalized.shortBreakMinutes &&
+      current.longBreakMinutes === normalized.longBreakMinutes &&
+      current.longBreakEvery === normalized.longBreakEvery
+    ) {
+      return true;
+    }
+    this.settings = { ...this.settings, pomodoro: normalized };
+    this.enqueueSettingsWrite();
+    return true;
+  }
+
   dismissNotice(): void {
     this.operationError = null;
     this.settingsError = null;
@@ -259,6 +291,9 @@ export class WorkspaceController {
       return false;
     }
 
+    if (this.activeProject !== null && this.activeProject.slug !== project.slug) {
+      this.pomodoro.clearTask();
+    }
     this.activeProject = project;
     this.settings = { ...this.settings, activeProject: project.slug };
     this.configuredTheme();

@@ -299,6 +299,30 @@
     }
   }
 
+  function handleFocusCard(cardId: string): void {
+    const path = currentPath;
+    const project = workspace.activeProject;
+    const card = kanban?.cards[cardId];
+    if (path === null || project === null || card === undefined) {
+      return;
+    }
+    const result = workspace.pomodoro.focusTask({
+      kind: 'kanban-card',
+      projectSlug: project.slug,
+      path,
+      cardId: card.id,
+      label: card.title
+    });
+    if (result === 'busy') {
+      showNotice(
+        'Já existe um Pomodoro em andamento. Conclua ou reinicie o ciclo actual antes de focar outro cartão.',
+        'info'
+      );
+      return;
+    }
+    editingCardId = null;
+  }
+
   function handleCardDragStart(event: PointerEvent, cardId: string, columnId: string): void {
     const handle = event.currentTarget;
     if (!(handle instanceof HTMLElement)) {
@@ -476,6 +500,7 @@
           onMoveToColumn={(columnId) => handleMoveCardToColumn(editingCard.id, columnId)}
           onOpenLinkedNote={(path) => void handleOpenLinkedNote(path)}
           onOpenWikilink={(target) => void handleOpenWikilink(target)}
+          onFocusCard={() => handleFocusCard(editingCard.id)}
           onDelete={() => handleDeleteCard(editingCard.id)}
           onClose={() => (editingCardId = null)}
         />
