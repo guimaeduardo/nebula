@@ -26,7 +26,10 @@
     | 'link'
     | 'check'
     | 'refresh'
-    | 'warning';
+    | 'warning'
+    | 'grip'
+    | 'more'
+    | 'trash';
 
   interface Props {
     name: IconName;
@@ -136,5 +139,20 @@
   {:else if name === 'warning'}
     <path d="M12 4 2.8 20h18.4L12 4Z" />
     <path d="M12 10v4M12 17.2v.2" />
+  {:else if name === 'grip'}
+    <circle cx="9" cy="6" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="6" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none" />
+  {:else if name === 'more'}
+    <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+  {:else if name === 'trash'}
+    <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    <path d="M6.5 7l.8 12a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8l.8-12" />
+    <path d="M10 11v5M14 11v5" />
   {/if}
 </svg>

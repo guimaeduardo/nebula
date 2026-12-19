@@ -69,3 +69,22 @@ export {
   type TagOccurrence,
   type WikilinkOccurrence
 } from './content';
+export {
+  addCard,
+  addChecklistItem,
+  addColumn,
+  applyKanbanMutation,
+  deleteCard,
+  deleteColumn,
+  moveCard,
+  moveColumn,
+  removeChecklistItem,
+  renameColumn,
+  setChecklistItem,
+  toggleChecklistItem,
+  updateCard,
+  type KanbanCardPatch,
+  type KanbanWithCard,
+  type KanbanWithChecklistItem,
+  type KanbanWithColumn
+} from './kanban';

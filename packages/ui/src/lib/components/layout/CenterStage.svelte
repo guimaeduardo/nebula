@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import KanbanBoard from '../../../modules/kanban/KanbanBoard.svelte';
   import NoteEditor from '../../../modules/notes/NoteEditor.svelte';
   import Onboarding from '#lib/components/projects/Onboarding.svelte';
   import ProjectPicker from '#lib/components/projects/ProjectPicker.svelte';
@@ -20,11 +21,8 @@
     };
   });
 
-  const selectedKindLabel = $derived(
-    selected?.kind === 'kanban' ? 'Kanban' : selected?.kind === 'board' ? 'Board' : 'Nota'
-  );
-
-  const selectedKindStage = $derived(selected?.kind === 'kanban' ? 'Etapa 4' : 'Etapa 6');
+  const selectedKindLabel = $derived(selected?.kind === 'board' ? 'Board' : 'Kanban');
+  const selectedKindStage = 'Etapa 6';
 </script>
 
 {#if workspace.phase === 'loading'}
@@ -87,11 +85,15 @@
   {#key `${project?.slug ?? ''}:${selected.path}`}
     <NoteEditor />
   {/key}
+{:else if selected?.kind === 'kanban'}
+  {#key `${project?.slug ?? ''}:${selected.path}`}
+    <KanbanBoard />
+  {/key}
 {:else if selected}
   <section class="center-stage center-stage--center" aria-labelledby="stage-title">
     <div class="artifact">
       <span class="artifact__icon artifact__icon--{selected.kind}" aria-hidden="true">
-        <Icon name={selected.kind === 'kanban' ? 'kanban' : 'board'} size={28} />
+        <Icon name="board" size={28} />
       </span>
       <p class="stage-status__eyebrow">{selectedKindLabel}</p>
       <h1 id="stage-title" class="artifact__title">{selected.title}</h1>

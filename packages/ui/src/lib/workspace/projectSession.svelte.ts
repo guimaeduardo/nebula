@@ -5,7 +5,7 @@ import {
   type IndexedFile,
   type ProjectIndexSnapshot
 } from '@nebula/core-indexer';
-import { projectFilePath, type ProjectFileKind } from '@nebula/shared';
+import { parseKanbanFile, projectFilePath, type ProjectFileKind } from '@nebula/shared';
 import { loadProjectSources } from '#lib/index/loadProjectSources.ts';
 import type { StorageAdapter } from '#lib/storage/index.ts';
 import {
@@ -84,7 +84,7 @@ export class ProjectSession {
   async activate(slug: string): Promise<void> {
     const flushed = await this.flushPendingSave();
     if (!flushed) {
-      throw new Error(this.saveError ?? 'Existe uma nota por guardar. Tente novamente.');
+      throw new Error(this.saveError ?? 'Existe um ficheiro por guardar. Tente novamente.');
     }
 
     const token = ++this.activationToken;
@@ -111,7 +111,7 @@ export class ProjectSession {
   async deactivate(): Promise<void> {
     const flushed = await this.flushPendingSave();
     if (!flushed) {
-      throw new Error(this.saveError ?? 'Existe uma nota por guardar. Tente novamente.');
+      throw new Error(this.saveError ?? 'Existe um ficheiro por guardar. Tente novamente.');
     }
     this.activationToken += 1;
     this.slug = null;
@@ -195,6 +195,11 @@ export class ProjectSession {
     return true;
   }
 
+  /** Conteúdo mais recente em memória, incluindo edições ainda no debounce. */
+  getSourceContent(path: string): string | null {
+    return this.sources.get(path)?.content ?? null;
+  }
+
   editNote(content: string): void {
     const slug = this.slug;
     const path = this.selectedPath;
@@ -204,18 +209,57 @@ export class ProjectSession {
     }
 
     this.draftContent = content;
+    this.stageContentEdit(slug, path, 'note', content, file.modifiedAt);
+  }
+
+  /**
+   * Atualiza o kanban selecionado de forma otimista. Rejeita conteúdo que deixe
+   * de respeitar o schema, preservando o último estado válido.
+   */
+  editKanban(path: string, content: string): boolean {
+    const slug = this.slug;
+    const selectedPath = this.selectedPath;
+    const file = this.selectedFile;
+    if (
+      slug === null ||
+      this.status !== 'ready' ||
+      selectedPath === null ||
+      selectedPath !== path ||
+      file?.kind !== 'kanban'
+    ) {
+      return false;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      return false;
+    }
+    if (parseKanbanFile(parsed) === null) {
+      return false;
+    }
+
+    this.stageContentEdit(slug, path, 'kanban', content, file.modifiedAt);
+    return true;
+  }
+
+  private stageContentEdit(
+    slug: string,
+    path: string,
+    kind: ProjectFileKind,
+    content: string,
+    modifiedAt: string | undefined
+  ): void {
     const source: IndexSourceFile = {
       path,
-      kind: 'note',
+      kind,
       content,
-      ...(file.modifiedAt !== undefined ? { modifiedAt: file.modifiedAt } : {})
+      ...(modifiedAt !== undefined ? { modifiedAt } : {})
     };
     this.sources.set(path, source);
     this.snapshot = this.indexer.upsertFile(source);
-
-    if (this.tagFilter !== null && !this.snapshot.tags.some((tag) => tag.tag === this.tagFilter)) {
-      this.tagFilter = null;
-    }
+    this.dropStaleTagFilter();
 
     this.pendingWrite = { slug, path, content };
     this.saveStatus = 'saving';
@@ -270,7 +314,7 @@ export class ProjectSession {
             this.pendingWrite = job;
           }
           this.saveStatus = 'error';
-          this.saveError = describeError(error, 'Não foi possível guardar a nota.');
+          this.saveError = describeError(error, 'Não foi possível guardar o ficheiro.');
         }
         return false;
       } finally {
@@ -296,7 +340,7 @@ export class ProjectSession {
     this.actionError = null;
     const flushed = await this.flushPendingSave();
     if (!flushed) {
-      this.actionError = 'Guarde ou corrija a nota actual antes de criar outro ficheiro.';
+      this.actionError = 'Guarde ou corrija o ficheiro actual antes de criar outro.';
       return false;
     }
 
