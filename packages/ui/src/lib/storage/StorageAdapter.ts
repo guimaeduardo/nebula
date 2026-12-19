@@ -1,0 +1,25 @@
+import type { StorageEntry, StorageErrorCode } from '@nebula/shared';
+
+/**
+ * Fronteira única entre a UI e o armazenamento do workspace.
+ * Nenhum componente deve usar `fetch` ou APIs de filesystem diretamente.
+ */
+export interface StorageAdapter {
+  /** Lista os filhos diretos de um diretório. `''` representa a raiz do workspace. */
+  list(directory?: string): Promise<StorageEntry[]>;
+  readText(path: string): Promise<string>;
+  writeText(path: string, content: string): Promise<void>;
+  deleteFile(path: string): Promise<void>;
+  readJson<T>(path: string): Promise<T>;
+  writeJson<T>(path: string, value: T): Promise<void>;
+}
+
+export class StorageError extends Error {
+  readonly code: StorageErrorCode;
+
+  constructor(code: StorageErrorCode, message: string) {
+    super(message);
+    this.name = 'StorageError';
+    this.code = code;
+  }
+}

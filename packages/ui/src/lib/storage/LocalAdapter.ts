@@ -1,0 +1,143 @@
+import {
+  isStorageErrorCode,
+  type ApiErrorBody,
+  type ListFilesResponse,
+  type ReadFileResponse,
+  type StorageEntry,
+  type StorageErrorCode,
+  type WriteFileRequest
+} from '@nebula/shared';
+import { StorageError, type StorageAdapter } from './StorageAdapter';
+
+type Endpoint = '/files' | '/file';
+
+/**
+ * Implementação do StorageAdapter que conversa com o servidor local do Nebula.
+ * É o único arquivo da UI autorizado a chamar `fetch`.
+ */
+export class LocalAdapter implements StorageAdapter {
+  private readonly baseUrl: string;
+
+  constructor(baseUrl = '/api') {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
+
+  async list(directory = ''): Promise<StorageEntry[]> {
+    const response = await this.request<ListFilesResponse>(
+      this.buildUrl('/files', { path: directory }),
+      { method: 'GET' }
+    );
+    return response.entries;
+  }
+
+  async readText(path: string): Promise<string> {
+    const response = await this.request<ReadFileResponse>(
+      this.buildUrl('/file', { path }),
+      { method: 'GET' }
+    );
+    return response.content;
+  }
+
+  async writeText(path: string, content: string): Promise<void> {
+    const payload: WriteFileRequest = { content };
+    await this.request<void>(
+      this.buildUrl('/file', { path }),
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      },
+      true
+    );
+  }
+
+  async deleteFile(path: string): Promise<void> {
+    await this.request<void>(this.buildUrl('/file', { path }), { method: 'DELETE' }, true);
+  }
+
+  async readJson<T>(path: string): Promise<T> {
+    const raw = await this.readText(path);
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      throw new StorageError('invalid_json', `O arquivo "${path}" não contém JSON válido.`);
+    }
+  }
+
+  async writeJson<T>(path: string, value: T): Promise<void> {
+    let serialized: string | undefined;
+    try {
+      serialized = JSON.stringify(value, null, 2);
+    } catch {
+      throw new StorageError('invalid_json', `Não foi possível serializar "${path}" como JSON.`);
+    }
+
+    if (serialized === undefined) {
+      throw new StorageError('invalid_json', `Não foi possível serializar "${path}" como JSON.`);
+    }
+
+    await this.writeText(path, `${serialized}\n`);
+  }
+
+  private buildUrl(endpoint: Endpoint, query: Record<string, string>): string {
+    return `${this.baseUrl}${endpoint}?${new URLSearchParams(query).toString()}`;
+  }
+
+  private async request<T>(
+    url: string,
+    init: RequestInit,
+    allowEmptyResponse = false
+  ): Promise<T> {
+    const headers = new Headers(init.headers);
+    headers.set('Accept', 'application/json');
+
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, headers });
+    } catch {
+      throw new StorageError(
+        'unavailable',
+        'Não foi possível conectar ao servidor local do Nebula. Verifique se ele está em execução.'
+      );
+    }
+
+    if (response.status === 204 && allowEmptyResponse) {
+      return undefined as T;
+    }
+
+    if (!response.ok) {
+      throw await toStorageError(response);
+    }
+
+    if (response.status === 204) {
+      throw new StorageError('internal', 'O servidor local retornou uma resposta vazia inesperada.');
+    }
+
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new StorageError('internal', 'O servidor local retornou uma resposta inválida.');
+    }
+  }
+}
+
+async function toStorageError(response: Response): Promise<StorageError> {
+  const fallbackCode: StorageErrorCode =
+    response.status === 404 ? 'not_found' : response.status === 400 ? 'invalid_request' : 'internal';
+  const fallback = new StorageError(
+    fallbackCode,
+    `O servidor local respondeu com erro ${response.status}.`
+  );
+
+  try {
+    const body = (await response.json()) as Partial<ApiErrorBody>;
+    const error = body.error;
+    if (error && isStorageErrorCode(error.code) && typeof error.message === 'string') {
+      return new StorageError(error.code, error.message);
+    }
+  } catch {
+    // Resposta sem JSON (por exemplo, erro do proxy): usa a mensagem de fallback.
+  }
+
+  return fallback;
+}

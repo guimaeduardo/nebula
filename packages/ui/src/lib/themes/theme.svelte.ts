@@ -1,0 +1,73 @@
+import { browser } from '$app/env';
+import { DEFAULT_THEME, isThemeId, type ThemeId } from '@nebula/shared';
+
+export const THEME_STORAGE_KEY = 'nebula.theme';
+
+export interface ThemeOption {
+  id: ThemeId;
+  label: string;
+}
+
+export const THEME_OPTIONS: readonly ThemeOption[] = [
+  { id: 'dark', label: 'Escuro' },
+  { id: 'light', label: 'Claro' },
+  { id: 'blue', label: 'Azul' },
+  { id: 'green', label: 'Verde' },
+  { id: 'red', label: 'Vermelho' },
+  { id: 'yellow', label: 'Amarelo' }
+];
+
+export const themeState = $state<{ current: ThemeId }>({ current: DEFAULT_THEME });
+
+function readStoredTheme(): ThemeId | null {
+  if (!browser) {
+    return null;
+  }
+
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemeId(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function readDocumentTheme(): ThemeId | null {
+  if (!browser) {
+    return null;
+  }
+
+  const current = document.documentElement.dataset.theme;
+  return isThemeId(current) ? current : null;
+}
+
+/** Sincroniza o estado com o tema já aplicado pelo script inline de app.html. */
+export function initTheme(): void {
+  if (!browser) {
+    return;
+  }
+  applyTheme(readStoredTheme() ?? readDocumentTheme() ?? DEFAULT_THEME);
+}
+
+export function setTheme(theme: ThemeId): void {
+  if (!isThemeId(theme)) {
+    return;
+  }
+  applyTheme(theme);
+}
+
+function applyTheme(theme: ThemeId): void {
+  themeState.current = theme;
+
+  if (!browser) {
+    return;
+  }
+
+  document.documentElement.dataset.theme = theme;
+
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Sem persistência local: o tema continua aplicado apenas nesta sessão.
+  }
+}

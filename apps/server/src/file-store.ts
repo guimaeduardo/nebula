@@ -1,0 +1,232 @@
+import { randomBytes } from 'node:crypto';
+import {
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  unlink,
+  writeFile
+} from 'node:fs/promises';
+import path from 'node:path';
+import { isSupportedExtension, type StorageEntry } from '@nebula/shared';
+import { WorkspaceError, isErrnoException, mapFsError } from './errors';
+import { assertSupportedFile, normalizeRelativePath } from './paths';
+
+function joinRelative(directory: string, name: string): string {
+  return directory === '' ? name : `${directory}/${name}`;
+}
+
+function compareEntries(a: StorageEntry, b: StorageEntry): number {
+  if (a.kind !== b.kind) {
+    return a.kind === 'directory' ? -1 : 1;
+  }
+  return a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' });
+}
+
+/**
+ * Acesso confinado à raiz do workspace.
+ * Toda operação valida o caminho relativo, rejeita links simbólicos e
+ * garante que o destino final permaneça dentro da raiz.
+ */
+export class FileStore {
+  private constructor(private readonly root: string) {}
+
+  static async create(rootDirectory: string): Promise<FileStore> {
+    const absoluteRoot = path.resolve(rootDirectory);
+    try {
+      await mkdir(absoluteRoot, { recursive: true });
+      return new FileStore(await realpath(absoluteRoot));
+    } catch (error) {
+      throw new WorkspaceError(
+        'internal',
+        `Não foi possível preparar o workspace em "${absoluteRoot}".`,
+        { cause: error }
+      );
+    }
+  }
+
+  get workspaceRoot(): string {
+    return this.root;
+  }
+
+  async list(directory = ''): Promise<StorageEntry[]> {
+    const relativeDirectory = normalizeRelativePath(directory, { allowRoot: true });
+    const absoluteDirectory = await this.resolveWithoutSymlinks(relativeDirectory);
+
+    try {
+      const dirents = await readdir(absoluteDirectory, { withFileTypes: true });
+      const entries = await Promise.all(
+        dirents.map(async (dirent): Promise<StorageEntry | null> => {
+          const childRelative = joinRelative(relativeDirectory, dirent.name);
+          const absoluteChild = path.join(absoluteDirectory, dirent.name);
+
+          let info;
+          try {
+            info = await lstat(absoluteChild);
+          } catch (error) {
+            if (isErrnoException(error) && error.code === 'ENOENT') {
+              return null;
+            }
+            throw mapFsError(error, childRelative);
+          }
+
+          if (info.isSymbolicLink()) {
+            return null;
+          }
+
+          if (info.isDirectory()) {
+            return {
+              path: childRelative,
+              name: dirent.name,
+              kind: 'directory',
+              size: null,
+              modifiedAt: info.mtime.toISOString()
+            };
+          }
+
+          if (info.isFile() && isSupportedExtension(dirent.name)) {
+            return {
+              path: childRelative,
+              name: dirent.name,
+              kind: 'file',
+              size: info.size,
+              modifiedAt: info.mtime.toISOString()
+            };
+          }
+
+          return null;
+        })
+      );
+
+      return entries
+        .filter((entry): entry is StorageEntry => entry !== null)
+        .sort(compareEntries);
+    } catch (error) {
+      throw mapFsError(error, relativeDirectory);
+    }
+  }
+
+  async readText(relativePath: string): Promise<string> {
+    const normalized = normalizeRelativePath(relativePath);
+    assertSupportedFile(normalized);
+    const absolutePath = await this.resolveWithoutSymlinks(normalized);
+
+    try {
+      const info = await lstat(absolutePath);
+      if (!info.isFile()) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `O caminho "${normalized}" não aponta para um arquivo.`
+        );
+      }
+      return await readFile(absolutePath, 'utf8');
+    } catch (error) {
+      throw mapFsError(error, normalized);
+    }
+  }
+
+  async writeText(relativePath: string, content: string): Promise<void> {
+    const normalized = normalizeRelativePath(relativePath);
+    assertSupportedFile(normalized);
+    const absolutePath = await this.resolveWithoutSymlinks(normalized);
+    const directory = path.dirname(absolutePath);
+
+    let temporaryPath: string | null = null;
+
+    try {
+      await mkdir(directory, { recursive: true });
+      await this.resolveWithoutSymlinks(normalized);
+
+      const existing = await lstat(absolutePath).catch((error: unknown) => {
+        if (isErrnoException(error) && error.code === 'ENOENT') {
+          return null;
+        }
+        throw error;
+      });
+
+      if (existing !== null && !existing.isFile()) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `O caminho "${normalized}" já existe e não é um arquivo comum.`
+        );
+      }
+
+      temporaryPath = path.join(
+        directory,
+        `.${path.basename(absolutePath)}.${randomBytes(6).toString('hex')}.tmp`
+      );
+
+      await writeFile(temporaryPath, content, { encoding: 'utf8', flag: 'wx' });
+      await rename(temporaryPath, absolutePath);
+      temporaryPath = null;
+    } catch (error) {
+      throw mapFsError(error, normalized);
+    } finally {
+      if (temporaryPath !== null) {
+        await unlink(temporaryPath).catch(() => undefined);
+      }
+    }
+  }
+
+  async deleteFile(relativePath: string): Promise<void> {
+    const normalized = normalizeRelativePath(relativePath);
+    assertSupportedFile(normalized);
+    const absolutePath = await this.resolveWithoutSymlinks(normalized);
+
+    try {
+      const info = await lstat(absolutePath);
+      if (!info.isFile()) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `O caminho "${normalized}" não aponta para um arquivo.`
+        );
+      }
+      await unlink(absolutePath);
+    } catch (error) {
+      throw mapFsError(error, normalized);
+    }
+  }
+
+  /**
+   * Verifica cada segmento existente do caminho com lstat, sem seguir links
+   * simbólicos. Segmentos ainda inexistentes são permitidos para que a
+   * escrita possa criar diretórios intermediários.
+   */
+  private async resolveWithoutSymlinks(relativePath: string): Promise<string> {
+    if (relativePath === '') {
+      return this.root;
+    }
+
+    const segments = relativePath.split('/');
+    let current = this.root;
+
+    for (const segment of segments) {
+      current = path.join(current, segment);
+      try {
+        const info = await lstat(current);
+        if (info.isSymbolicLink()) {
+          throw new WorkspaceError(
+            'invalid_path',
+            'Links simbólicos não são permitidos dentro do workspace.'
+          );
+        }
+      } catch (error) {
+        if (error instanceof WorkspaceError) {
+          throw error;
+        }
+        if (isErrnoException(error) && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
+          break;
+        }
+        throw mapFsError(error, relativePath);
+      }
+    }
+
+    const target = path.resolve(this.root, ...segments);
+    if (target !== this.root && !target.startsWith(`${this.root}${path.sep}`)) {
+      throw new WorkspaceError('invalid_path', 'O caminho escapa da raiz do workspace.');
+    }
+    return target;
+  }
+}

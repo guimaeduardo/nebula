@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="text-scale" content="scale" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      (function () {
+        var allowed = ['dark', 'light', 'blue', 'green', 'red', 'yellow'];
+        var theme = 'dark';
+        try {
+          var stored = localStorage.getItem('nebula.theme');
+          if (allowed.indexOf(stored) !== -1) theme = stored;
+        } catch (error) {
+          // localStorage indisponível: mantém o tema padrão.
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>
