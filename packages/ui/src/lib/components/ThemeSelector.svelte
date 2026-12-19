@@ -13,8 +13,14 @@
     hasOverride ? 'Tema do projecto (override)' : 'Tema global do workspace'
   );
 
+  let pointerInteraction = false;
+
   function handleChange(event: Event & { currentTarget: HTMLSelectElement }): void {
     workspace.changeTheme(event.currentTarget.value as ThemeId);
+    if (pointerInteraction) {
+      event.currentTarget.blur();
+    }
+    pointerInteraction = false;
   }
 </script>
 
@@ -26,6 +32,9 @@
     value={themeState.current}
     aria-label={scopeLabel}
     onchange={handleChange}
+    onpointerdown={() => (pointerInteraction = true)}
+    onkeydown={() => (pointerInteraction = false)}
+    onblur={() => (pointerInteraction = false)}
   >
     {#each THEME_OPTIONS as option (option.id)}
       <option value={option.id}>{option.label}</option>
@@ -55,6 +64,11 @@
     background: var(--bg-hover);
   }
 
+  .theme-selector:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
   .theme-selector__icon {
     display: inline-flex;
     margin-left: 9px;
@@ -74,16 +88,12 @@
     font-size: 0.8rem;
     font-weight: 560;
     cursor: pointer;
+    outline: none;
   }
 
   .theme-selector__select option {
     background: var(--bg-elevated);
     color: var(--text-primary);
-  }
-
-  .theme-selector__select:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
   }
 
   .theme-selector__chevron {
