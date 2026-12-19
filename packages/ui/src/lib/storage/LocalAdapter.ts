@@ -4,6 +4,7 @@ import {
   type HealthResponse,
   type ListFilesResponse,
   type ReadFileResponse,
+  type RenameFileRequest,
   type StorageEntry,
   type StorageErrorCode,
   type WriteFileRequest
@@ -45,6 +46,19 @@ export class LocalAdapter implements StorageAdapter {
       this.buildUrl('/file', { path }),
       {
         method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      },
+      true
+    );
+  }
+
+  async renameFile(path: string, newName: string): Promise<void> {
+    const payload: RenameFileRequest = { name: newName };
+    await this.request<void>(
+      this.buildUrl('/file', { path }),
+      {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       },
@@ -136,7 +150,13 @@ export class LocalAdapter implements StorageAdapter {
 
 async function toStorageError(response: Response): Promise<StorageError> {
   const fallbackCode: StorageErrorCode =
-    response.status === 404 ? 'not_found' : response.status === 400 ? 'invalid_request' : 'internal';
+    response.status === 404
+      ? 'not_found'
+      : response.status === 409
+        ? 'conflict'
+        : response.status === 400
+          ? 'invalid_request'
+          : 'internal';
   const fallback = new StorageError(
     fallbackCode,
     `O servidor local respondeu com erro ${response.status}.`

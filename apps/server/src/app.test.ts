@@ -54,6 +54,16 @@ function putFile(app: Hono, relativePath: string, content: string): Promise<Resp
   );
 }
 
+function renameFile(app: Hono, relativePath: string, name: string): Promise<Response> {
+  return Promise.resolve(
+    app.request(fileUrl(relativePath), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    })
+  );
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
@@ -315,4 +325,101 @@ test('não trata diretórios como arquivos .md', async (t) => {
   assert.equal((await readJson<ApiErrorBody>(writeResponse)).error.code, 'invalid_path');
 
   assert.deepEqual(await readdir(workspace), ['pasta.md']);
+});
+
+test('renomeia notas e artefactos JSON na mesma pasta preservando o conteúdo', async (t) => {
+  const { app, workspace } = await createFixture(t);
+  const notePath = 'projetos/alfa/notas/ideia.md';
+  const kanbanPath = 'projetos/alfa/boards/tarefas.kanban.json';
+  const boardPath = 'projetos/alfa/boards/mapa.board.json';
+  const kanbanContent = '{\n  "id": "k1",\n  "title": "Tarefas",\n  "columns": [],\n  "cards": {}\n}\n';
+  const boardContent = '{\n  "id": "b1",\n  "title": "Mapa",\n  "width": 1920,\n  "height": 1080,\n  "blocks": [],\n  "edges": []\n}\n';
+
+  assert.equal((await putFile(app, notePath, '# Ideia\n')).status, 204);
+  assert.equal((await putFile(app, kanbanPath, kanbanContent)).status, 204);
+  assert.equal((await putFile(app, boardPath, boardContent)).status, 204);
+
+  const newNotePath = 'projetos/alfa/notas/nova-ideia.md';
+  const newKanbanPath = 'projetos/alfa/boards/backlog.kanban.json';
+  const newBoardPath = 'projetos/alfa/boards/novo-mapa.board.json';
+
+  assert.equal((await renameFile(app, notePath, 'nova-ideia.md')).status, 204);
+  assert.equal((await renameFile(app, kanbanPath, 'backlog.kanban.json')).status, 204);
+  assert.equal((await renameFile(app, boardPath, 'novo-mapa.board.json')).status, 204);
+
+  for (const [oldPath, newPath, content] of [
+    [notePath, newNotePath, '# Ideia\n'],
+    [kanbanPath, newKanbanPath, kanbanContent],
+    [boardPath, newBoardPath, boardContent]
+  ] as const) {
+    assert.equal((await app.request(fileUrl(oldPath))).status, 404);
+    const readResponse = await app.request(fileUrl(newPath));
+    assert.equal(readResponse.status, 200);
+    assert.deepEqual(await readJson<ReadFileResponse>(readResponse), { content });
+  }
+
+  assert.deepEqual(await readdir(path.join(workspace, 'projetos/alfa/notas')), ['nova-ideia.md']);
+  assert.deepEqual(
+    (await readdir(path.join(workspace, 'projetos/alfa/boards'))).sort(),
+    ['backlog.kanban.json', 'novo-mapa.board.json']
+  );
+});
+
+test('rejeita nomes inválidos, travessia e destinos existentes no rename', async (t) => {
+  const { app, workspace, outside } = await createFixture(t);
+  const notePath = 'projetos/alfa/notas/ideia.md';
+  const otherPath = 'projetos/alfa/notas/outra.md';
+
+  assert.equal((await putFile(app, notePath, '# Ideia\n')).status, 204);
+  assert.equal((await putFile(app, otherPath, '# Outra\n')).status, 204);
+
+  assert.equal((await renameFile(app, notePath, '')).status, 400);
+  for (const invalidName of [
+    '../fora.md',
+    'sub/novo.md',
+    'sub\\novo.md',
+    ' nome.md ',
+    '.',
+    '..',
+    'novo\u0000.md'
+  ]) {
+    const response = await renameFile(app, notePath, invalidName);
+    assert.equal(response.status, 400, `esperava 400 para "${invalidName}"`);
+    const body = await readJson<ApiErrorBody>(response);
+    assert.equal(body.error.code, 'invalid_path');
+  }
+
+  const unsupportedName = await renameFile(app, notePath, 'novo.txt');
+  assert.equal(unsupportedName.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(unsupportedName)).error.code, 'unsupported_file');
+
+  const invalidSource = await renameFile(app, '../fora.md', 'novo.md');
+  assert.equal(invalidSource.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(invalidSource)).error.code, 'invalid_path');
+
+  const wrongBody = await app.request(fileUrl(notePath), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 42 })
+  });
+  assert.equal(wrongBody.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(wrongBody)).error.code, 'invalid_request');
+
+  const conflict = await renameFile(app, notePath, 'outra.md');
+  assert.equal(conflict.status, 409);
+  assert.equal((await readJson<ApiErrorBody>(conflict)).error.code, 'conflict');
+  assert.equal(await readFile(path.join(workspace, notePath), 'utf8'), '# Ideia\n');
+  assert.equal(await readFile(path.join(workspace, otherPath), 'utf8'), '# Outra\n');
+
+  const missing = await renameFile(app, 'projetos/alfa/notas/nao-existe.md', 'novo.md');
+  assert.equal(missing.status, 404);
+  assert.equal((await readJson<ApiErrorBody>(missing)).error.code, 'not_found');
+
+  await writeFile(path.join(outside, 'segredo.md'), 'segredo');
+  await mkdir(path.join(workspace, 'projetos/alfa/notas'), { recursive: true });
+  await symlink(path.join(outside, 'segredo.md'), path.join(workspace, 'projetos/alfa/notas/link.md'));
+  const symlinkResponse = await renameFile(app, 'projetos/alfa/notas/link.md', 'novo.md');
+  assert.equal(symlinkResponse.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(symlinkResponse)).error.code, 'invalid_path');
+  assert.equal(await readFile(path.join(outside, 'segredo.md'), 'utf8'), 'segredo');
 });

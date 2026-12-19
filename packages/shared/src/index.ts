@@ -13,6 +13,7 @@ export {
   type HealthResponse,
   type ListFilesResponse,
   type ReadFileResponse,
+  type RenameFileRequest,
   type StorageEntry,
   type StorageEntryKind,
   type StorageErrorCode,
@@ -23,6 +24,16 @@ export {
   isValidSlug,
   slugify
 } from './naming';
+export {
+  FILE_NAME_MAX_LENGTH,
+  composeFileNameForRename,
+  isValidFileName,
+  normalizeFileBaseName,
+  splitFileNameForRename,
+  updateContentForFileRename,
+  type RenameFileNameParts,
+  type RenamedFileContent
+} from './fileNames';
 export {
   DEFAULT_WORKSPACE_SETTINGS,
   createWorkspaceSettings,

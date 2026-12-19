@@ -4,6 +4,7 @@ import type {
   HealthResponse,
   ListFilesResponse,
   ReadFileResponse,
+  RenameFileRequest,
   WriteFileRequest
 } from '@nebula/shared';
 import { WorkspaceError } from './errors';
@@ -77,6 +78,26 @@ export function createApp({ store }: AppOptions): Hono {
     return context.body(null, 204);
   });
 
+  app.patch('/api/file', async (context) => {
+    const relativePath = requireFilePath(context.req.query('path'));
+
+    let payload: unknown;
+    try {
+      payload = await context.req.json();
+    } catch (error) {
+      throw new WorkspaceError('invalid_request', 'O corpo da requisição deve ser um JSON válido.', {
+        cause: error
+      });
+    }
+
+    if (!isRenameFileRequest(payload)) {
+      throw new WorkspaceError('invalid_request', 'O campo "name" (string) é obrigatório.');
+    }
+
+    await store.renameFile(relativePath, payload.name);
+    return context.body(null, 204);
+  });
+
   app.delete('/api/file', async (context) => {
     const relativePath = requireFilePath(context.req.query('path'));
     await store.deleteFile(relativePath);
@@ -124,5 +145,14 @@ function isWriteFileRequest(value: unknown): value is WriteFileRequest {
     value !== null &&
     'content' in value &&
     typeof (value as { content?: unknown }).content === 'string'
+  );
+}
+
+function isRenameFileRequest(value: unknown): value is RenameFileRequest {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'name' in value &&
+    typeof (value as { name?: unknown }).name === 'string'
   );
 }

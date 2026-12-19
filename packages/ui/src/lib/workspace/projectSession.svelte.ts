@@ -5,7 +5,14 @@ import {
   type IndexedFile,
   type ProjectIndexSnapshot
 } from '@nebula/core-indexer';
-import { parseKanbanFile, projectFilePath, type ProjectFileKind } from '@nebula/shared';
+import {
+  composeFileNameForRename,
+  parseKanbanFile,
+  projectFilePath,
+  splitFileNameForRename,
+  updateContentForFileRename,
+  type ProjectFileKind
+} from '@nebula/shared';
 import { loadProjectSources } from '#lib/index/loadProjectSources.ts';
 import type { StorageAdapter } from '#lib/storage/index.ts';
 import {
@@ -23,9 +30,14 @@ import { buildNewArtifact } from './templates';
 export type SessionStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type NoteActionKind = 'extract' | 'kanban' | 'link';
+export type FileOperationKind = 'rename' | 'delete';
 
 export type NoteActionResult =
   | { ok: true; message: string; path?: string }
+  | { ok: false; message: string };
+
+export type FileActionResult =
+  | { ok: true; message: string; path: string | null }
   | { ok: false; message: string };
 
 export interface SelectionRange {
@@ -62,6 +74,7 @@ export class ProjectSession {
   creatingKind = $state<ProjectFileKind | null>(null);
   actionError = $state<string | null>(null);
   noteActionBusy = $state<NoteActionKind | null>(null);
+  fileOperationBusy = $state<FileOperationKind | null>(null);
 
   private indexer = new ProjectIndex();
   private sources = new Map<string, IndexSourceFile>();
@@ -82,6 +95,9 @@ export class ProjectSession {
   }
 
   async activate(slug: string): Promise<void> {
+    if (this.fileOperationBusy !== null) {
+      throw new Error('Aguarde a operação de ficheiro terminar.');
+    }
     const flushed = await this.flushPendingSave();
     if (!flushed) {
       throw new Error(this.saveError ?? 'Existe um ficheiro por guardar. Tente novamente.');
@@ -109,6 +125,9 @@ export class ProjectSession {
   }
 
   async deactivate(): Promise<void> {
+    if (this.fileOperationBusy !== null) {
+      throw new Error('Aguarde a operação de ficheiro terminar.');
+    }
     const flushed = await this.flushPendingSave();
     if (!flushed) {
       throw new Error(this.saveError ?? 'Existe um ficheiro por guardar. Tente novamente.');
@@ -121,7 +140,7 @@ export class ProjectSession {
 
   async refresh(): Promise<void> {
     const slug = this.slug;
-    if (slug === null || this.noteActionBusy !== null) {
+    if (slug === null || this.noteActionBusy !== null || this.fileOperationBusy !== null) {
       return;
     }
 
@@ -172,7 +191,11 @@ export class ProjectSession {
   }
 
   async selectFile(path: string): Promise<boolean> {
-    if (this.status !== 'ready' || this.noteActionBusy !== null) {
+    if (
+      this.status !== 'ready' ||
+      this.noteActionBusy !== null ||
+      this.fileOperationBusy !== null
+    ) {
       return false;
     }
     if (path === this.selectedPath) {
@@ -201,6 +224,9 @@ export class ProjectSession {
   }
 
   editNote(content: string): void {
+    if (this.fileOperationBusy !== null) {
+      return;
+    }
     const slug = this.slug;
     const path = this.selectedPath;
     const file = this.selectedFile;
@@ -223,6 +249,7 @@ export class ProjectSession {
     if (
       slug === null ||
       this.status !== 'ready' ||
+      this.fileOperationBusy !== null ||
       selectedPath === null ||
       selectedPath !== path ||
       file?.kind !== 'kanban'
@@ -332,7 +359,8 @@ export class ProjectSession {
       slug === null ||
       this.status !== 'ready' ||
       this.creatingKind !== null ||
-      this.noteActionBusy !== null
+      this.noteActionBusy !== null ||
+      this.fileOperationBusy !== null
     ) {
       return false;
     }
@@ -379,6 +407,222 @@ export class ProjectSession {
   }
 
   /**
+   * Renomeia um arquivo na mesma pasta, preservando a extensão do tipo e o conteúdo.
+   * Grava edições pendentes antes e só altera o índice após sucesso no disco.
+   */
+  async renameFile(path: string, rawBaseName: string): Promise<FileActionResult> {
+    const slug = this.slug;
+    const token = this.activationToken;
+    if (this.status !== 'ready' || slug === null) {
+      return { ok: false, message: 'O projeto ainda não está pronto para renomear arquivos.' };
+    }
+    if (
+      this.fileOperationBusy !== null ||
+      this.creatingKind !== null ||
+      this.noteActionBusy !== null
+    ) {
+      return { ok: false, message: 'Já existe uma operação em andamento.' };
+    }
+
+    const file = this.snapshot.files.find((entry) => entry.path === path);
+    if (!file) {
+      return { ok: false, message: 'O arquivo não existe mais no projeto.' };
+    }
+
+    const slash = path.lastIndexOf('/');
+    const directory = slash === -1 ? '' : path.slice(0, slash);
+    const fileName = slash === -1 ? path : path.slice(slash + 1);
+    const parts = splitFileNameForRename(fileName, file.kind);
+    if (parts === null) {
+      return { ok: false, message: 'Não foi possível identificar a extensão do arquivo.' };
+    }
+
+    const newName = composeFileNameForRename(parts, rawBaseName);
+    if (newName === null) {
+      return {
+        ok: false,
+        message: 'Informe um nome válido, não vazio e sem separadores ou caracteres inválidos.'
+      };
+    }
+    if (newName === fileName) {
+      return { ok: true, path, message: 'O nome do arquivo não mudou.' };
+    }
+
+    const newPath = directory === '' ? newName : `${directory}/${newName}`;
+    const normalizedNewPath = newPath.toLowerCase();
+    const duplicate = this.snapshot.files.some(
+      (entry) => entry.path !== path && entry.path.toLowerCase() === normalizedNewPath
+    );
+    if (duplicate) {
+      return {
+        ok: false,
+        message: `Já existe um arquivo com o nome “${newName}” nesta pasta.`
+      };
+    }
+
+    this.fileOperationBusy = 'rename';
+    try {
+      const flushed = await this.flushPendingSave();
+      if (!flushed) {
+        return {
+          ok: false,
+          message: this.saveError ?? 'Não foi possível guardar o arquivo antes de renomear.'
+        };
+      }
+      if (token !== this.activationToken || this.slug !== slug) {
+        return { ok: false, message: 'O projeto mudou durante a operação.' };
+      }
+
+      const source = this.sources.get(path);
+      if (!source) {
+        return { ok: false, message: 'O arquivo não está disponível no índice do projeto.' };
+      }
+
+      const renamedParts = splitFileNameForRename(newName, file.kind);
+      if (renamedParts === null) {
+        return { ok: false, message: 'Não foi possível identificar a extensão do arquivo.' };
+      }
+      const updatedContent = updateContentForFileRename(
+        source.content,
+        file.kind,
+        renamedParts.baseName
+      );
+      const oldDiskPath = projectFilePath(slug, path);
+      const newDiskPath = projectFilePath(slug, newPath);
+
+      try {
+        await this.storage.renameFile(oldDiskPath, newName);
+      } catch (error) {
+        return { ok: false, message: describeError(error, 'Não foi possível renomear o arquivo.') };
+      }
+
+      let nextContent = source.content;
+      let contentUpdated = false;
+      let titleUpdateFailed = false;
+
+      if (updatedContent.changed) {
+        try {
+          await this.storage.writeText(newDiskPath, updatedContent.content);
+          nextContent = updatedContent.content;
+          contentUpdated = true;
+        } catch (error) {
+          try {
+            await this.storage.renameFile(newDiskPath, fileName);
+            return {
+              ok: false,
+              message: describeError(
+                error,
+                'Não foi possível atualizar o título do arquivo; o rename foi desfeito.'
+              )
+            };
+          } catch {
+            // Sem rollback possível, o índice acompanha o arquivo já renomeado no disco.
+            titleUpdateFailed = true;
+          }
+        }
+      }
+
+      if (token !== this.activationToken || this.slug !== slug) {
+        return { ok: false, message: 'O projeto mudou durante a operação.' };
+      }
+
+      const moved: IndexSourceFile = {
+        ...source,
+        path: newPath,
+        content: nextContent,
+        ...(contentUpdated ? { modifiedAt: new Date().toISOString() } : {})
+      };
+      this.sources.delete(path);
+      this.sources.set(newPath, moved);
+      this.indexer.removeFile(path);
+      this.snapshot = this.indexer.upsertFile(moved);
+      this.dropStaleTagFilter();
+
+      if (this.selectedPath === path) {
+        this.selectedPath = newPath;
+      }
+
+      return {
+        ok: true,
+        path: newPath,
+        message: titleUpdateFailed
+          ? `Arquivo renomeado para “${newName}”, mas não foi possível atualizar o título interno.`
+          : `Arquivo renomeado para “${newName}”.`
+      };
+    } finally {
+      if (this.fileOperationBusy === 'rename') {
+        this.fileOperationBusy = null;
+      }
+    }
+  }
+
+  /**
+   * Exclui um arquivo do disco e do índice. Se for o arquivo aberto, limpa a seleção
+   * e o rascunho sem gravar alterações posteriores à exclusão.
+   */
+  async deleteFile(path: string): Promise<FileActionResult> {
+    const slug = this.slug;
+    const token = this.activationToken;
+    if (this.status !== 'ready' || slug === null) {
+      return { ok: false, message: 'O projeto ainda não está pronto para excluir arquivos.' };
+    }
+    if (
+      this.fileOperationBusy !== null ||
+      this.creatingKind !== null ||
+      this.noteActionBusy !== null
+    ) {
+      return { ok: false, message: 'Já existe uma operação em andamento.' };
+    }
+    if (!this.snapshot.files.some((entry) => entry.path === path)) {
+      return { ok: false, message: 'O arquivo não existe mais no projeto.' };
+    }
+
+    this.fileOperationBusy = 'delete';
+    try {
+      const flushed = await this.flushPendingSave();
+      if (!flushed) {
+        return {
+          ok: false,
+          message: this.saveError ?? 'Não foi possível guardar o arquivo antes de excluir.'
+        };
+      }
+      if (token !== this.activationToken || this.slug !== slug) {
+        return { ok: false, message: 'O projeto mudou durante a operação.' };
+      }
+
+      try {
+        await this.storage.deleteFile(projectFilePath(slug, path));
+      } catch (error) {
+        return { ok: false, message: describeError(error, 'Não foi possível excluir o arquivo.') };
+      }
+
+      if (token !== this.activationToken || this.slug !== slug) {
+        return { ok: false, message: 'O projeto mudou durante a operação.' };
+      }
+
+      this.sources.delete(path);
+      this.snapshot = this.indexer.removeFile(path);
+      this.dropStaleTagFilter();
+
+      if (this.selectedPath === path) {
+        this.selectedPath = null;
+        this.draftContent = '';
+        if (this.pendingWrite?.path === path) {
+          this.pendingWrite = null;
+        }
+        this.saveStatus = 'idle';
+        this.saveError = null;
+      }
+
+      return { ok: true, path: null, message: 'Arquivo excluído.' };
+    } finally {
+      if (this.fileOperationBusy === 'delete') {
+        this.fileOperationBusy = null;
+      }
+    }
+  }
+
+  /**
    * Resolve um wikilink contra o snapshot atual. Destinos existentes são abertos;
    * links ambíguos apenas avisam; links inexistentes criam uma nota em `notas/`.
    */
@@ -389,6 +633,9 @@ export class ProjectSession {
     }
     if (this.status !== 'ready') {
       return this.failNoteAction('O projeto ainda não está pronto para abrir links.');
+    }
+    if (this.fileOperationBusy !== null) {
+      return this.failNoteAction('Aguarde a operação de ficheiro terminar.');
     }
 
     const resolution = buildLinkResolver(toFileDescriptors(this.snapshot.files))(cleanTarget);
@@ -409,8 +656,12 @@ export class ProjectSession {
       return { ok: true, message: '' };
     }
 
-    if (this.noteActionBusy !== null || this.creatingKind !== null) {
-      return this.failNoteAction('Já existe uma operação de nota em andamento.');
+    if (
+      this.noteActionBusy !== null ||
+      this.creatingKind !== null ||
+      this.fileOperationBusy !== null
+    ) {
+      return this.failNoteAction('Já existe uma operação em andamento.');
     }
 
     const slug = this.slug;
@@ -550,8 +801,12 @@ export class ProjectSession {
     if (this.status !== 'ready' || slug === null || path === null || file?.kind !== 'note') {
       return this.failNoteAction('Não há uma nota ativa para receber a extração.');
     }
-    if (this.noteActionBusy !== null || this.creatingKind !== null) {
-      return this.failNoteAction('Já existe uma operação de nota em andamento.');
+    if (
+      this.noteActionBusy !== null ||
+      this.creatingKind !== null ||
+      this.fileOperationBusy !== null
+    ) {
+      return this.failNoteAction('Já existe uma operação em andamento.');
     }
 
     const content = this.draftContent;
@@ -677,8 +932,12 @@ export class ProjectSession {
     if (this.status !== 'ready' || slug === null || path === null || file?.kind !== 'note') {
       return this.failNoteAction('Não há uma nota ativa de onde enviar o card.');
     }
-    if (this.noteActionBusy !== null || this.creatingKind !== null) {
-      return this.failNoteAction('Já existe uma operação de nota em andamento.');
+    if (
+      this.noteActionBusy !== null ||
+      this.creatingKind !== null ||
+      this.fileOperationBusy !== null
+    ) {
+      return this.failNoteAction('Já existe uma operação em andamento.');
     }
 
     const content = this.draftContent;
@@ -818,6 +1077,7 @@ export class ProjectSession {
     this.creatingKind = null;
     this.actionError = null;
     this.noteActionBusy = null;
+    this.fileOperationBusy = null;
     this.error = null;
   }
 }

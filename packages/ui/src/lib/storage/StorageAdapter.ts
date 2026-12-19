@@ -9,6 +9,8 @@ export interface StorageAdapter {
   list(directory?: string): Promise<StorageEntry[]>;
   readText(path: string): Promise<string>;
   writeText(path: string, content: string): Promise<void>;
+  /** Renomeia um arquivo na mesma pasta, sem sobrescrever o destino. */
+  renameFile(path: string, newName: string): Promise<void>;
   deleteFile(path: string): Promise<void>;
   readJson<T>(path: string): Promise<T>;
   writeJson<T>(path: string, value: T): Promise<void>;

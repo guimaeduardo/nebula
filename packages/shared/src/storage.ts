@@ -5,6 +5,7 @@ export const STORAGE_ERROR_CODES = [
   'unsupported_file',
   'invalid_request',
   'not_found',
+  'conflict',
   'internal',
   'unavailable',
   'invalid_json'
@@ -47,6 +48,11 @@ export interface ReadFileResponse {
 
 export interface WriteFileRequest {
   content: string;
+}
+
+export interface RenameFileRequest {
+  /** Novo nome do arquivo, na mesma pasta do caminho atual. */
+  name: string;
 }
 
 export function isStorageErrorCode(value: unknown): value is StorageErrorCode {

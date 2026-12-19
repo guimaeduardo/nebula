@@ -2,13 +2,14 @@ import type { StorageErrorCode } from '@nebula/shared';
 
 export type ServerErrorCode = Exclude<StorageErrorCode, 'unavailable' | 'invalid_json'>;
 
-export type ServerErrorStatus = 400 | 404 | 500;
+export type ServerErrorStatus = 400 | 404 | 409 | 500;
 
 const STATUS_BY_CODE: Record<ServerErrorCode, ServerErrorStatus> = {
   invalid_path: 400,
   unsupported_file: 400,
   invalid_request: 400,
   not_found: 404,
+  conflict: 409,
   internal: 500
 };
 

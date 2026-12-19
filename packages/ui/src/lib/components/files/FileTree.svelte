@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { IndexedFileKind } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
+  import ConfirmDialog from '#lib/components/common/ConfirmDialog.svelte';
+  import ContextMenu, { type ContextMenuItem } from '#lib/components/common/ContextMenu.svelte';
+  import RenameFileDialog from '#lib/components/files/RenameFileDialog.svelte';
   import { buildFileTreeSections } from '#lib/workspace/fileTree.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
@@ -28,6 +31,160 @@
   const sections = $derived(
     buildFileTreeSections(visibleFiles).filter((section) => section.rows.length > 0)
   );
+
+  interface FileMenuState {
+    x: number;
+    y: number;
+    path: string;
+  }
+
+  interface RenameTarget {
+    path: string;
+    kind: IndexedFileKind;
+    error: string | null;
+  }
+
+  interface DeleteTarget {
+    path: string;
+    error: string | null;
+  }
+
+  let menu = $state<FileMenuState | null>(null);
+  let renameTarget = $state<RenameTarget | null>(null);
+  let deleteTarget = $state<DeleteTarget | null>(null);
+
+  const operationsBlocked = $derived(
+    session.status !== 'ready' ||
+      session.creatingKind !== null ||
+      session.noteActionBusy !== null ||
+      session.fileOperationBusy !== null
+  );
+
+  const menuItems = $derived.by((): ContextMenuItem[] => {
+    const current = menu;
+    if (current === null) {
+      return [];
+    }
+    const file = session.snapshot.files.find((entry) => entry.path === current.path);
+    if (!file) {
+      return [];
+    }
+    const fileName = baseFileName(current.path);
+    return [
+      {
+        id: 'rename',
+        label: 'Renomear',
+        description: fileName,
+        disabled: operationsBlocked,
+        onSelect: () => beginRename(file.path, file.kind)
+      },
+      {
+        id: 'delete',
+        label: 'Excluir',
+        description: 'Remover o arquivo permanentemente',
+        danger: true,
+        separatorBefore: true,
+        disabled: operationsBlocked,
+        onSelect: () => beginDelete(file.path)
+      }
+    ];
+  });
+
+  const deleteMessage = $derived(
+    deleteTarget === null
+      ? ''
+      : `Excluir “${baseFileName(deleteTarget.path)}” permanentemente? Esta ação não pode ser desfeita.`
+  );
+
+  function baseFileName(path: string): string {
+    const slash = path.lastIndexOf('/');
+    return slash === -1 ? path : path.slice(slash + 1);
+  }
+
+  function openMenuAt(x: number, y: number, path: string): void {
+    menu = { x, y, path };
+  }
+
+  function closeMenu(): void {
+    menu = null;
+  }
+
+  function handleContextMenu(event: MouseEvent, path: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    openMenuAt(event.clientX, event.clientY, path);
+  }
+
+  function handleRowKeydown(event: KeyboardEvent, path: string): void {
+    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) {
+      return;
+    }
+    event.preventDefault();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    openMenuAt(rect.left + 8, rect.bottom + 4, path);
+  }
+
+  function beginRename(path: string, kind: IndexedFileKind): void {
+    menu = null;
+    renameTarget = { path, kind, error: null };
+  }
+
+  function beginDelete(path: string): void {
+    menu = null;
+    deleteTarget = { path, error: null };
+  }
+
+  function cancelRename(): void {
+    if (session.fileOperationBusy === null) {
+      renameTarget = null;
+    }
+  }
+
+  function clearRenameError(): void {
+    if (renameTarget !== null && renameTarget.error !== null) {
+      renameTarget = { ...renameTarget, error: null };
+    }
+  }
+
+  async function confirmRename(baseName: string): Promise<void> {
+    const target = renameTarget;
+    if (target === null) {
+      return;
+    }
+    renameTarget = { ...target, error: null };
+    const result = await session.renameFile(target.path, baseName);
+    if (renameTarget === null || renameTarget.path !== target.path) {
+      return;
+    }
+    if (result.ok) {
+      renameTarget = null;
+    } else {
+      renameTarget = { ...target, error: result.message };
+    }
+  }
+
+  function cancelDelete(): void {
+    if (session.fileOperationBusy === null) {
+      deleteTarget = null;
+    }
+  }
+
+  async function confirmDelete(): Promise<void> {
+    const target = deleteTarget;
+    if (target === null) {
+      return;
+    }
+    deleteTarget = { ...target, error: null };
+    const result = await session.deleteFile(target.path);
+    if (deleteTarget === null || deleteTarget.path !== target.path) {
+      return;
+    }
+    if (result.ok) {
+      deleteTarget = null;
+    } else {
+      deleteTarget = { ...target, error: result.message };
+    }
+  }
 
   async function openFile(path: string): Promise<void> {
     await session.selectFile(path);
@@ -95,6 +252,8 @@
                     aria-current={session.selectedPath === row.path ? 'true' : undefined}
                     title={row.file.path}
                     onclick={() => void openFile(row.path)}
+                    oncontextmenu={(event) => handleContextMenu(event, row.path)}
+                    onkeydown={(event) => handleRowKeydown(event, row.path)}
                   >
                     <span class="row__icon row__icon--{row.kind}" aria-hidden="true">
                       <Icon name={KIND_ICON[row.kind]} size={14} />
@@ -115,6 +274,45 @@
     </nav>
   {/if}
 </div>
+
+{#if menu}
+  {#key `${menu.path}:${menu.x}:${menu.y}`}
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      items={menuItems}
+      ariaLabel="Ações do arquivo"
+      onClose={closeMenu}
+    />
+  {/key}
+{/if}
+
+{#if renameTarget}
+  {#key renameTarget.path}
+    <RenameFileDialog
+      path={renameTarget.path}
+      kind={renameTarget.kind}
+      busy={session.fileOperationBusy === 'rename'}
+      error={renameTarget.error}
+      onConfirm={confirmRename}
+      onCancel={cancelRename}
+      onInput={clearRenameError}
+    />
+  {/key}
+{/if}
+
+{#if deleteTarget}
+  <ConfirmDialog
+    title="Excluir arquivo"
+    message={deleteMessage}
+    confirmLabel="Excluir"
+    danger
+    busy={session.fileOperationBusy === 'delete'}
+    error={deleteTarget.error}
+    onConfirm={() => void confirmDelete()}
+    onCancel={cancelDelete}
+  />
+{/if}
 
 <style>
   .file-tree {

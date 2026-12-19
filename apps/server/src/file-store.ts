@@ -10,7 +10,7 @@ import {
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
-import { isSupportedExtension, type StorageEntry } from '@nebula/shared';
+import { isSupportedExtension, isValidFileName, type StorageEntry } from '@nebula/shared';
 import { WorkspaceError, isErrnoException, mapFsError } from './errors';
 import { assertSupportedFile, normalizeRelativePath } from './paths';
 
@@ -178,6 +178,61 @@ export class FileStore {
       await mkdir(absoluteDirectory, { recursive: true });
       // Revalida depois do mkdir para detectar links simbólicos criados entretanto.
       await this.resolveWithoutSymlinks(normalized);
+    } catch (error) {
+      throw mapFsError(error, normalized);
+    }
+  }
+
+  async renameFile(relativePath: string, newName: string): Promise<void> {
+    const normalized = normalizeRelativePath(relativePath);
+    assertSupportedFile(normalized);
+    if (!isValidFileName(newName)) {
+      throw new WorkspaceError(
+        'invalid_path',
+        'O novo nome deve ser um único nome de arquivo, sem separadores ou caracteres inválidos.'
+      );
+    }
+
+    const slash = normalized.lastIndexOf('/');
+    const parent = slash === -1 ? '' : normalized.slice(0, slash);
+    const targetRelative = normalizeRelativePath(
+      parent === '' ? newName : `${parent}/${newName}`
+    );
+    assertSupportedFile(targetRelative);
+
+    const absolutePath = await this.resolveWithoutSymlinks(normalized);
+    const targetPath = await this.resolveWithoutSymlinks(targetRelative);
+
+    try {
+      const info = await lstat(absolutePath);
+      if (!info.isFile()) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `O caminho "${normalized}" não aponta para um arquivo.`
+        );
+      }
+
+      if (targetPath === absolutePath) {
+        return;
+      }
+
+      const existing = await lstat(targetPath).catch((error: unknown) => {
+        if (isErrnoException(error) && error.code === 'ENOENT') {
+          return null;
+        }
+        throw error;
+      });
+      if (existing !== null) {
+        throw new WorkspaceError(
+          'conflict',
+          `Já existe um arquivo ou pasta com o nome "${newName}" nesta pasta.`
+        );
+      }
+
+      // Revalida antes da operação para detectar links simbólicos criados entretanto.
+      await this.resolveWithoutSymlinks(normalized);
+      await this.resolveWithoutSymlinks(targetRelative);
+      await rename(absolutePath, targetPath);
     } catch (error) {
       throw mapFsError(error, normalized);
     }
