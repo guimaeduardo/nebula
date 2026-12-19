@@ -242,6 +242,62 @@ test('bloqueia leitura e escrita através de links simbólicos e os omite da lis
   assert.deepEqual(list.entries, []);
 });
 
+function directoryUrl(relativePath: string): string {
+  return `/api/directory?${new URLSearchParams({ path: relativePath }).toString()}`;
+}
+
+function putDirectory(app: Hono, relativePath: string): Promise<Response> {
+  return Promise.resolve(app.request(directoryUrl(relativePath), { method: 'PUT' }));
+}
+
+test('cria directórios vazios de forma idempotente e com intermediários', async (t) => {
+  const { app, workspace } = await createFixture(t);
+
+  const first = await putDirectory(app, 'projetos/meu-projeto/notas');
+  assert.equal(first.status, 204);
+  const second = await putDirectory(app, 'projetos/meu-projeto/notas');
+  assert.equal(second.status, 204);
+
+  await putDirectory(app, 'projetos/meu-projeto/anexos');
+  await putDirectory(app, 'projetos/meu-projeto/boards');
+  await putDirectory(app, 'projetos/meu-projeto/grafos');
+
+  assert.deepEqual((await readdir(path.join(workspace, 'projetos', 'meu-projeto'))).sort(), [
+    'anexos',
+    'boards',
+    'grafos',
+    'notas'
+  ]);
+
+  const listed = await readJson<ListFilesResponse>(await app.request(listUrl('projetos/meu-projeto/notas')));
+  assert.deepEqual(listed.entries, []);
+});
+
+test('rejeita directórios com caminhos inválidos, ficheiros existentes e links simbólicos', async (t) => {
+  const { app, workspace, outside } = await createFixture(t);
+  await writeFile(path.join(workspace, 'arquivo.json'), '{}');
+  await symlink(outside, path.join(workspace, 'atalho'));
+
+  for (const invalidPath of ['', '../fora', '/absoluto', 'pasta\\sub', 'pasta//sub']) {
+    const response = await putDirectory(app, invalidPath);
+    assert.equal(response.status, 400, `esperava 400 para "${invalidPath}"`);
+    assert.equal((await readJson<ApiErrorBody>(response)).error.code, 'invalid_path');
+  }
+
+  const missingParam = await app.request('/api/directory', { method: 'PUT' });
+  assert.equal(missingParam.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(missingParam)).error.code, 'invalid_path');
+
+  const overFile = await putDirectory(app, 'arquivo.json');
+  assert.equal(overFile.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(overFile)).error.code, 'invalid_path');
+
+  const viaSymlink = await putDirectory(app, 'atalho/novo-directorio');
+  assert.equal(viaSymlink.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(viaSymlink)).error.code, 'invalid_path');
+  await assert.rejects(() => readdir(path.join(outside, 'novo-directorio')), /ENOENT/);
+});
+
 test('não trata diretórios como arquivos .md', async (t) => {
   const { app, workspace } = await createFixture(t);
   await mkdir(path.join(workspace, 'pasta.md'));

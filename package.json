@@ -13,6 +13,6 @@
     "dev:ui": "pnpm --filter @nebula/ui dev",
     "build": "pnpm --filter @nebula/ui build",
     "check": "pnpm -r --if-present check",
-    "test": "pnpm --filter @nebula/server test"
+    "test": "pnpm -r --if-present test"
   }
 }

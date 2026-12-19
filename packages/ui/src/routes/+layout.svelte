@@ -4,11 +4,17 @@
   import type { LayoutProps } from './$types';
   import { LocalAdapter, setStorageAdapter } from '#lib/storage/index.ts';
   import { initTheme } from '#lib/themes/theme.svelte.ts';
+  import { WorkspaceController } from '#lib/workspace/workspace.svelte.ts';
+  import { setWorkspaceController } from '#lib/workspace/context.ts';
 
   let { children }: LayoutProps = $props();
 
   initTheme();
-  setStorageAdapter(new LocalAdapter());
+  const storage = new LocalAdapter();
+  setStorageAdapter(storage);
+  const workspace = new WorkspaceController(storage);
+  setWorkspaceController(workspace);
+  void workspace.boot();
 </script>
 
 <svelte:head>

@@ -83,6 +83,18 @@ export function createApp({ store }: AppOptions): Hono {
     return context.body(null, 204);
   });
 
+  app.put('/api/directory', async (context) => {
+    const relativeDirectory = context.req.query('path');
+    if (relativeDirectory === undefined || relativeDirectory === '') {
+      throw new WorkspaceError(
+        'invalid_path',
+        'Informe o parâmetro "path" com o caminho relativo do diretório.'
+      );
+    }
+    await store.ensureDirectory(relativeDirectory);
+    return context.body(null, 204);
+  });
+
   app.notFound((context) => {
     const body: ApiErrorBody = {
       error: {

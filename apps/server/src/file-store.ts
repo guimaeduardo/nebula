@@ -170,6 +170,19 @@ export class FileStore {
     }
   }
 
+  async ensureDirectory(relativeDirectory: string): Promise<void> {
+    const normalized = normalizeRelativePath(relativeDirectory);
+    const absoluteDirectory = await this.resolveWithoutSymlinks(normalized);
+
+    try {
+      await mkdir(absoluteDirectory, { recursive: true });
+      // Revalida depois do mkdir para detectar links simbólicos criados entretanto.
+      await this.resolveWithoutSymlinks(normalized);
+    } catch (error) {
+      throw mapFsError(error, normalized);
+    }
+  }
+
   async deleteFile(relativePath: string): Promise<void> {
     const normalized = normalizeRelativePath(relativePath);
     assertSupportedFile(normalized);

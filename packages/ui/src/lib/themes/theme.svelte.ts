@@ -1,6 +1,7 @@
 import { browser } from '$app/env';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from '@nebula/shared';
 
+/** Cache do tema efectivo para o script de pré-pintura e fallback offline. */
 export const THEME_STORAGE_KEY = 'nebula.theme';
 
 export interface ThemeOption {
@@ -19,7 +20,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
 
 export const themeState = $state<{ current: ThemeId }>({ current: DEFAULT_THEME });
 
-function readStoredTheme(): ThemeId | null {
+export function readCachedTheme(): ThemeId | null {
   if (!browser) {
     return null;
   }
@@ -46,17 +47,18 @@ export function initTheme(): void {
   if (!browser) {
     return;
   }
-  applyTheme(readStoredTheme() ?? readDocumentTheme() ?? DEFAULT_THEME);
+  applyTheme(readCachedTheme() ?? readDocumentTheme() ?? DEFAULT_THEME, { cache: false });
 }
 
-export function setTheme(theme: ThemeId): void {
+/**
+ * Aplica o tema à UI e actualiza a cache local. A decisão de qual tema usar
+ * (global ou override do projecto) pertence ao controlador do workspace.
+ */
+export function applyTheme(theme: ThemeId, options: { cache?: boolean } = {}): void {
   if (!isThemeId(theme)) {
     return;
   }
-  applyTheme(theme);
-}
 
-function applyTheme(theme: ThemeId): void {
   themeState.current = theme;
 
   if (!browser) {
@@ -65,9 +67,13 @@ function applyTheme(theme: ThemeId): void {
 
   document.documentElement.dataset.theme = theme;
 
+  if (options.cache === false) {
+    return;
+  }
+
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
-    // Sem persistência local: o tema continua aplicado apenas nesta sessão.
+    // Sem cache local: o tema continua aplicado apenas nesta sessão.
   }
 }

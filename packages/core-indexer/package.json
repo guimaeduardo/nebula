@@ -8,9 +8,14 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json --noEmit"
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@nebula/shared": "workspace:*"
   },
   "devDependencies": {
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }

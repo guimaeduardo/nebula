@@ -1,4 +1,4 @@
-import type { StorageEntry, StorageErrorCode } from '@nebula/shared';
+import type { HealthResponse, StorageEntry, StorageErrorCode } from '@nebula/shared';
 
 /**
  * Fronteira única entre a UI e o armazenamento do workspace.
@@ -12,6 +12,10 @@ export interface StorageAdapter {
   deleteFile(path: string): Promise<void>;
   readJson<T>(path: string): Promise<T>;
   writeJson<T>(path: string, value: T): Promise<void>;
+  /** Cria um diretório e os seus intermediários; é idempotente se já existir. */
+  ensureDirectory(directory: string): Promise<void>;
+  /** Confirma que o servidor está disponível e devolve a raiz configurada. */
+  getWorkspaceInfo(): Promise<HealthResponse>;
 }
 
 export class StorageError extends Error {

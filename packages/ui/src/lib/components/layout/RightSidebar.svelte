@@ -1,11 +1,17 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import InspectorPanel from '#lib/components/inspector/InspectorPanel.svelte';
+  import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   interface Props {
     onCollapse: () => void;
   }
 
   let { onCollapse }: Props = $props();
+
+  const workspace = getWorkspaceController();
+  const session = workspace.session;
+  const selected = $derived(session.selectedFile);
 </script>
 
 <aside id="right-sidebar" class="inspector" aria-label="Inspetor contextual">
@@ -26,28 +32,32 @@
   </div>
 
   <div class="inspector__body">
-    <div class="inspector__empty">
-      <span class="inspector__empty-icon"><Icon name="sliders" size={20} /></span>
-      <p class="inspector__empty-title">Nada selecionado</p>
-      <p class="inspector__empty-text">
-        Selecione uma nota, card ou bloco para ver detalhes e conexões.
-      </p>
-    </div>
+    {#if selected}
+      <InspectorPanel />
+    {:else}
+      <div class="inspector__empty">
+        <span class="inspector__empty-icon"><Icon name="sliders" size={20} /></span>
+        <p class="inspector__empty-title">Nada selecionado</p>
+        <p class="inspector__empty-text">
+          Seleccione uma nota, kanban ou board para ver links, backlinks e tags.
+        </p>
+      </div>
 
-    <ul class="inspector__hints" aria-label="Informações que aparecerão aqui">
-      <li>
-        <span class="inspector__hint-icon"><Icon name="link" size={15} /></span>
-        <span>Links de saída e backlinks</span>
-      </li>
-      <li>
-        <span class="inspector__hint-icon"><Icon name="hash" size={15} /></span>
-        <span>Tags do arquivo</span>
-      </li>
-      <li>
-        <span class="inspector__hint-icon"><Icon name="sliders" size={15} /></span>
-        <span>Propriedades do item</span>
-      </li>
-    </ul>
+      <ul class="inspector__hints" aria-label="Informações que aparecerão aqui">
+        <li>
+          <span class="inspector__hint-icon"><Icon name="link" size={15} /></span>
+          <span>Links de saída e backlinks</span>
+        </li>
+        <li>
+          <span class="inspector__hint-icon"><Icon name="hash" size={15} /></span>
+          <span>Tags do ficheiro</span>
+        </li>
+        <li>
+          <span class="inspector__hint-icon"><Icon name="sliders" size={15} /></span>
+          <span>Propriedades do item</span>
+        </li>
+      </ul>
+    {/if}
   </div>
 </aside>
 
@@ -96,8 +106,8 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding: 20px 16px;
+    gap: 18px;
+    padding: 18px 16px 22px;
   }
 
   .inspector__empty {

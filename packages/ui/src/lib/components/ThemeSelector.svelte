@@ -1,17 +1,32 @@
 <script lang="ts">
   import type { ThemeId } from '@nebula/shared';
-  import { setTheme, THEME_OPTIONS, themeState } from '#lib/themes/theme.svelte.ts';
+  import { THEME_OPTIONS, themeState } from '#lib/themes/theme.svelte.ts';
+  import { getWorkspaceController } from '#lib/workspace/context.ts';
   import Icon from './Icon.svelte';
 
+  const workspace = getWorkspaceController();
+
+  const hasOverride = $derived(
+    workspace.activeProject !== null && workspace.activeProject.manifest.theme !== null
+  );
+  const scopeLabel = $derived(
+    hasOverride ? 'Tema do projecto (override)' : 'Tema global do workspace'
+  );
+
   function handleChange(event: Event & { currentTarget: HTMLSelectElement }): void {
-    setTheme(event.currentTarget.value as ThemeId);
+    workspace.changeTheme(event.currentTarget.value as ThemeId);
   }
 </script>
 
-<label class="theme-selector" title="Tema da interface">
+<label class="theme-selector" title={scopeLabel}>
   <span class="theme-selector__icon" aria-hidden="true"><Icon name="sun" size={16} /></span>
-  <span class="sr-only">Tema da interface</span>
-  <select class="theme-selector__select" value={themeState.current} onchange={handleChange}>
+  <span class="sr-only">{scopeLabel}</span>
+  <select
+    class="theme-selector__select"
+    value={themeState.current}
+    aria-label={scopeLabel}
+    onchange={handleChange}
+  >
     {#each THEME_OPTIONS as option (option.id)}
       <option value={option.id}>{option.label}</option>
     {/each}

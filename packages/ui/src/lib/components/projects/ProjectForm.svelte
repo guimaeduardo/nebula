@@ -1,0 +1,461 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import {
+    PROJECT_NAME_MAX_LENGTH,
+    cleanProjectName,
+    type ThemeId
+  } from '@nebula/shared';
+  import { THEME_OPTIONS } from '#lib/themes/theme.svelte.ts';
+
+  export interface ProjectFormValues {
+    name: string;
+    icon: string | null;
+    color: string | null;
+    theme: ThemeId | null;
+    withExample: boolean;
+    initialTheme?: ThemeId;
+  }
+
+  export interface ProjectFormInitial {
+    name: string;
+    icon: string | null;
+    color: string | null;
+    theme: ThemeId | null;
+  }
+
+  interface Props {
+    submitLabel: string;
+    busy: boolean;
+    error: string | null;
+    showInitialTheme?: boolean;
+    initialTheme?: ThemeId;
+    showExample?: boolean;
+    showThemeOverride?: boolean;
+    initial?: ProjectFormInitial;
+    onSubmit: (values: ProjectFormValues) => void | Promise<void>;
+    onCancel?: () => void;
+  }
+
+  let {
+    submitLabel,
+    busy,
+    error,
+    showInitialTheme = false,
+    initialTheme = 'dark',
+    showExample = true,
+    showThemeOverride = true,
+    initial,
+    onSubmit,
+    onCancel
+  }: Props = $props();
+
+  const ICONS = ['', '🚀', '📚', '💡', '🎯', '🛠️', '🌱', '🎨'];
+  const COLORS: ReadonlyArray<{ value: string | null; label: string }> = [
+    { value: null, label: 'Sem cor' },
+    { value: '#9285ff', label: 'Violeta' },
+    { value: '#58a6ff', label: 'Azul' },
+    { value: '#5cd68d', label: 'Verde' },
+    { value: '#f2c14e', label: 'Amarelo' },
+    { value: '#ff8f73', label: 'Coral' },
+    { value: '#f47c7c', label: 'Vermelho' }
+  ];
+
+  let name = $state(untrack(() => initial?.name ?? ''));
+  let icon = $state(untrack(() => initial?.icon ?? ''));
+  let color = $state<string | null>(untrack(() => initial?.color ?? null));
+  let themeMode = $state<'inherit' | ThemeId>(untrack(() => initial?.theme ?? 'inherit'));
+  let onboardingTheme = $state<ThemeId>(untrack(() => initialTheme));
+  let withExample = $state(false);
+  let localError = $state<string | null>(null);
+  let nameInput: HTMLInputElement | null = $state(null);
+
+  const displayError = $derived(localError ?? error);
+
+  onMount(() => {
+    nameInput?.focus();
+  });
+
+  async function handleSubmit(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (busy) {
+      return;
+    }
+
+    const cleanName = cleanProjectName(name);
+    if (cleanName === null) {
+      localError = `Informe um nome com até ${PROJECT_NAME_MAX_LENGTH} caracteres.`;
+      return;
+    }
+
+    localError = null;
+    try {
+      await onSubmit({
+        name: cleanName,
+        icon: icon.length > 0 ? icon : null,
+        color,
+        theme: showThemeOverride ? (themeMode === 'inherit' ? null : themeMode) : null,
+        withExample,
+        ...(showInitialTheme ? { initialTheme: onboardingTheme } : {})
+      });
+    } catch (submitError) {
+      localError =
+        submitError instanceof Error && submitError.message.length > 0
+          ? submitError.message
+          : 'Não foi possível concluir a operação.';
+    }
+  }
+</script>
+
+<form class="project-form" onsubmit={handleSubmit}>
+  <div class="field">
+    <label class="field__label" for="project-name">Nome do universo</label>
+    <input
+      id="project-name"
+      class="text-input"
+      type="text"
+      maxlength={PROJECT_NAME_MAX_LENGTH}
+      placeholder="Ex.: Estudos, Trabalho, Ideias"
+      autocomplete="off"
+      bind:this={nameInput}
+      value={name}
+      oninput={(event) => {
+        name = event.currentTarget.value;
+        localError = null;
+      }}
+    />
+    <p class="field__hint">A pasta será criada automaticamente com um slug único.</p>
+  </div>
+
+  <div class="field-grid">
+    <fieldset class="field fieldset">
+      <legend class="field__label">Ícone <span class="field__optional">opcional</span></legend>
+      <div class="icon-options" role="group" aria-label="Ícone do projecto">
+        {#each ICONS as option (option)}
+          <button
+            type="button"
+            class="icon-option"
+            class:icon-option--selected={icon === option}
+            aria-label={option === '' ? 'Sem ícone' : `Ícone ${option}`}
+            aria-pressed={icon === option}
+            onclick={() => (icon = option)}
+          >
+            {#if option === ''}
+              <span class="icon-option__none">—</span>
+            {:else}
+              <span aria-hidden="true">{option}</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    </fieldset>
+
+    <fieldset class="field fieldset">
+      <legend class="field__label">Cor <span class="field__optional">opcional</span></legend>
+      <div class="color-options" role="group" aria-label="Cor do projecto">
+        {#each COLORS as option (option.label)}
+          <button
+            type="button"
+            class="color-option"
+            class:color-option--selected={color === option.value}
+            style:--swatch={option.value ?? 'transparent'}
+            aria-label={option.label}
+            title={option.label}
+            aria-pressed={color === option.value}
+            onclick={() => (color = option.value)}
+          >
+            {#if option.value === null}
+              <span class="color-option__none">—</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    </fieldset>
+  </div>
+
+  {#if showInitialTheme}
+    <div class="field">
+      <label class="field__label" for="project-initial-theme">Tema inicial do workspace</label>
+      <select
+        id="project-initial-theme"
+        class="select-input"
+        value={onboardingTheme}
+        onchange={(event) => {
+          onboardingTheme = event.currentTarget.value as ThemeId;
+        }}
+      >
+        {#each THEME_OPTIONS as option (option.id)}
+          <option value={option.id}>{option.label}</option>
+        {/each}
+      </select>
+    </div>
+  {/if}
+
+  {#if showThemeOverride}
+    <div class="field">
+      <label class="field__label" for="project-theme">Tema deste universo</label>
+      <select
+        id="project-theme"
+        class="select-input"
+        value={themeMode}
+        onchange={(event) => {
+          themeMode = event.currentTarget.value as 'inherit' | ThemeId;
+        }}
+      >
+        <option value="inherit">Usar o tema global</option>
+        {#each THEME_OPTIONS as option (option.id)}
+          <option value={option.id}>Tema fixo: {option.label}</option>
+        {/each}
+      </select>
+      <p class="field__hint">
+        Com um tema fixo, o selector da barra superior passa a alterar o override deste universo.
+      </p>
+    </div>
+  {/if}
+
+  {#if showExample}
+    <label class="checkbox-field">
+      <input type="checkbox" bind:checked={withExample} />
+      <span>
+        <strong>Criar com exemplo pronto</strong>
+        <small>Três notas conectadas, um kanban e um board para testar tags e backlinks.</small>
+      </span>
+    </label>
+  {/if}
+
+  {#if displayError}
+    <p class="form-error" role="alert">{displayError}</p>
+  {/if}
+
+  <div class="form-actions">
+    {#if onCancel}
+      <button type="button" class="button button--ghost" disabled={busy} onclick={onCancel}>
+        Cancelar
+      </button>
+    {/if}
+    <button type="submit" class="button button--primary" disabled={busy}>
+      {busy ? 'A criar…' : submitLabel}
+    </button>
+  </div>
+</form>
+
+<style>
+  .project-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .field__label {
+    padding: 0;
+    font-size: 0.78rem;
+    font-weight: 620;
+    color: var(--text-secondary);
+  }
+
+  .field__optional {
+    margin-left: 4px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .field__hint {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .text-input,
+  .select-input {
+    width: 100%;
+    height: 38px;
+    padding: 0 11px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 0.86rem;
+    outline: none;
+    transition: border-color var(--transition-fast);
+  }
+
+  .text-input:focus,
+  .select-input:focus {
+    border-color: var(--accent);
+  }
+
+  .icon-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .icon-option,
+  .color-option {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 1rem;
+    transition:
+      border-color var(--transition-fast),
+      background var(--transition-fast);
+  }
+
+  .icon-option:hover,
+  .color-option:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-hover);
+  }
+
+  .icon-option--selected,
+  .color-option--selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg-accent-soft);
+  }
+
+  .icon-option__none,
+  .color-option__none {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+
+  .color-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .color-option {
+    position: relative;
+    border-radius: 50%;
+    background: var(--bg-input);
+    overflow: hidden;
+  }
+
+  .color-option::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 50%;
+    background: var(--swatch);
+    border: 1px solid var(--border-strong);
+  }
+
+  .color-option__none {
+    position: relative;
+    z-index: 1;
+  }
+
+  .checkbox-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-input);
+    cursor: pointer;
+  }
+
+  .checkbox-field input {
+    margin-top: 3px;
+    accent-color: var(--accent);
+  }
+
+  .checkbox-field strong {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 620;
+    color: var(--text-primary);
+  }
+
+  .checkbox-field small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  .form-error {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  .button {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition:
+      background var(--transition-fast),
+      border-color var(--transition-fast);
+  }
+
+  .button:disabled {
+    opacity: 0.6;
+  }
+
+  .button--primary {
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  .button--primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .button--ghost {
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--text-secondary);
+  }
+
+  .button--ghost:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+
+  @media (max-width: 520px) {
+    .field-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

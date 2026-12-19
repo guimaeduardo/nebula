@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import { layoutState } from '#lib/state/layout.svelte.ts';
+  import { getWorkspaceController } from '#lib/workspace/context.ts';
   import CenterStage from './CenterStage.svelte';
   import LeftSidebar from './LeftSidebar.svelte';
   import PomodoroPill from './PomodoroPill.svelte';
@@ -9,7 +11,15 @@
 
   const NARROW_QUERY = '(max-width: 880px)';
 
+  const workspace = getWorkspaceController();
+
   let narrow = $state(false);
+
+  const leftOpen = $derived(!layoutState.leftCollapsed);
+  const rightOpen = $derived(!layoutState.rightCollapsed);
+  const anyOpen = $derived(leftOpen || rightOpen);
+  const showChrome = $derived(workspace.phase === 'ready');
+  const notice = $derived(workspace.notice);
 
   onMount(() => {
     const mediaQuery = window.matchMedia(NARROW_QUERY);
@@ -30,6 +40,7 @@
       if (
         event.key === 'Escape' &&
         narrow &&
+        showChrome &&
         (!layoutState.leftCollapsed || !layoutState.rightCollapsed)
       ) {
         layoutState.leftCollapsed = true;
@@ -38,15 +49,24 @@
     };
     window.addEventListener('keydown', handleKeydown);
 
+    const flushDraft = () => {
+      void workspace.session.flushPendingSave();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushDraft();
+      }
+    };
+    window.addEventListener('pagehide', flushDraft);
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       mediaQuery.removeEventListener('change', syncViewport);
       window.removeEventListener('keydown', handleKeydown);
+      window.removeEventListener('pagehide', flushDraft);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   });
-
-  const leftOpen = $derived(!layoutState.leftCollapsed);
-  const rightOpen = $derived(!layoutState.rightCollapsed);
-  const anyOpen = $derived(leftOpen || rightOpen);
 
   function toggleLeft(): void {
     const opening = layoutState.leftCollapsed;
@@ -81,8 +101,23 @@
 <div class="app-shell">
   <TopBar {leftOpen} {rightOpen} onToggleLeft={toggleLeft} onToggleRight={toggleRight} />
 
+  {#if notice}
+    <div class="workspace-notice" role="alert">
+      <Icon name="warning" size={15} />
+      <span>{notice}</span>
+      <button
+        type="button"
+        aria-label="Fechar aviso"
+        title="Fechar aviso"
+        onclick={() => workspace.dismissNotice()}
+      >
+        <Icon name="x" size={14} />
+      </button>
+    </div>
+  {/if}
+
   <div class="workspace">
-    {#if leftOpen}
+    {#if showChrome && leftOpen}
       <div class="sidebar-slot sidebar-slot--left">
         <LeftSidebar onCollapse={collapseLeft} />
       </div>
@@ -92,13 +127,13 @@
       <CenterStage />
     </main>
 
-    {#if rightOpen}
+    {#if showChrome && rightOpen}
       <div class="sidebar-slot sidebar-slot--right">
         <RightSidebar onCollapse={collapseRight} />
       </div>
     {/if}
 
-    {#if anyOpen}
+    {#if showChrome && anyOpen}
       <button
         type="button"
         class="sidebar-scrim"
@@ -109,7 +144,7 @@
     {/if}
   </div>
 
-  {#if !leftOpen}
+  {#if showChrome && !leftOpen}
     <PomodoroPill />
   {/if}
 </div>
@@ -123,6 +158,41 @@
     overflow: hidden;
     background: var(--bg-app);
     color: var(--text-primary);
+  }
+
+  .workspace-notice {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--danger);
+    background: color-mix(in srgb, var(--danger) 11%, var(--bg-sidebar));
+    color: var(--danger);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .workspace-notice span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .workspace-notice button {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: inherit;
+  }
+
+  .workspace-notice button:hover {
+    background: var(--bg-hover);
   }
 
   .workspace {

@@ -1,4 +1,14 @@
-// O índice em memória (notas, backlinks, tags, datas e arestas do grafo)
-// será implementado na Etapa 2. Este pacote existe desde o scaffold para
-// manter a fronteira de responsabilidades definida em AGENTS.md.
-export {};
+export { ProjectIndex } from './indexer';
+export { buildLinkResolver, nameKey, stripArtifactExtension } from './resolve';
+export type {
+  FileIssueCode,
+  IndexSourceFile,
+  IndexedBacklink,
+  IndexedFile,
+  IndexedFileIssue,
+  IndexedFileKind,
+  IndexedOutgoingLink,
+  LinkStatus,
+  ProjectIndexSnapshot,
+  TagSummary
+} from './types';

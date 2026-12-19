@@ -208,19 +208,32 @@ importers:
         version: 6.0.3
 
   packages/core-indexer:
+    dependencies:
+      '@nebula/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
 
   packages/shared:
     devDependencies:
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
 
   packages/ui:
     dependencies:
+      '@nebula/core-indexer':
+        specifier: workspace:*
+        version: link:../core-indexer
       '@nebula/shared':
         specifier: workspace:*
         version: link:../shared

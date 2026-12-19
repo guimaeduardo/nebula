@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import ProjectSwitcher from '#lib/components/projects/ProjectSwitcher.svelte';
   import ThemeSelector from '#lib/components/ThemeSelector.svelte';
+  import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   interface Props {
     leftOpen: boolean;
@@ -10,6 +12,33 @@
   }
 
   let { leftOpen, rightOpen, onToggleLeft, onToggleRight }: Props = $props();
+
+  const workspace = getWorkspaceController();
+  const selected = $derived(workspace.session.selectedFile);
+
+  const title = $derived(
+    selected?.title ??
+      workspace.activeProject?.manifest.name ??
+      (workspace.phase === 'onboarding'
+        ? 'Primeiro acesso'
+        : workspace.phase === 'picker'
+          ? 'Seleccionar projecto'
+          : 'Início')
+  );
+
+  const titleIcon = $derived(
+    selected?.kind === 'note'
+      ? 'note'
+      : selected?.kind === 'kanban'
+        ? 'kanban'
+        : selected?.kind === 'board'
+          ? 'board'
+          : 'home'
+  );
+
+  const showThemeSelector = $derived(
+    workspace.phase === 'ready' || workspace.phase === 'picker'
+  );
 </script>
 
 <header class="topbar">
@@ -33,22 +62,13 @@
 
     <span class="topbar__divider" aria-hidden="true"></span>
 
-    <button
-      type="button"
-      class="project-switcher"
-      disabled
-      title="Seletor de projeto — disponível em breve"
-    >
-      <Icon name="layers" size={16} />
-      <span class="project-switcher__label">Nenhum projeto</span>
-      <Icon name="chevron-down" size={14} />
-    </button>
+    <ProjectSwitcher />
   </div>
 
   <div class="topbar__title">
-    <span class="current-tab">
-      <span class="current-tab__icon"><Icon name="home" size={15} /></span>
-      <span class="current-tab__label">Início</span>
+    <span class="current-tab" title={title}>
+      <span class="current-tab__icon"><Icon name={titleIcon} size={15} /></span>
+      <span class="current-tab__label">{title}</span>
     </span>
   </div>
 
@@ -86,7 +106,9 @@
       </button>
     </div>
 
-    <ThemeSelector />
+    {#if showThemeSelector}
+      <ThemeSelector />
+    {/if}
 
     <button
       type="button"
@@ -158,31 +180,6 @@
     height: 22px;
     margin: 0 4px;
     background: var(--border-subtle);
-  }
-
-  .project-switcher {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 34px;
-    padding: 0 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-input);
-    color: var(--text-secondary);
-    font-size: 0.82rem;
-    font-weight: 550;
-    white-space: nowrap;
-  }
-
-  .project-switcher:disabled {
-    opacity: 1;
-  }
-
-  .project-switcher__label {
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .topbar__title {
@@ -285,8 +282,7 @@
     }
 
     .brand__name,
-    .topbar__divider,
-    .project-switcher {
+    .topbar__divider {
       display: none;
     }
   }

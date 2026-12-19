@@ -23,7 +23,10 @@
     | 'pause'
     | 'sliders'
     | 'x'
-    | 'link';
+    | 'link'
+    | 'check'
+    | 'refresh'
+    | 'warning';
 
   interface Props {
     name: IconName;
@@ -124,5 +127,14 @@
   {:else if name === 'link'}
     <path d="M10.5 13.5a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4l-1.4 1.4" />
     <path d="M13.5 10.5a4.5 4.5 0 0 0-6.4-.4l-2.4 2.4a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4" />
+  {:else if name === 'check'}
+    <path d="m5 12.5 4.5 4.5L19 7" />
+  {:else if name === 'refresh'}
+    <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+    <path d="M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+    <path d="M20 20v-4h-4" />
+  {:else if name === 'warning'}
+    <path d="M12 4 2.8 20h18.4L12 4Z" />
+    <path d="M12 10v4M12 17.2v.2" />
   {/if}
 </svg>

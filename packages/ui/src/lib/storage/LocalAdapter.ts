@@ -1,6 +1,7 @@
 import {
   isStorageErrorCode,
   type ApiErrorBody,
+  type HealthResponse,
   type ListFilesResponse,
   type ReadFileResponse,
   type StorageEntry,
@@ -9,7 +10,7 @@ import {
 } from '@nebula/shared';
 import { StorageError, type StorageAdapter } from './StorageAdapter';
 
-type Endpoint = '/files' | '/file';
+type Endpoint = '/files' | '/file' | '/directory';
 
 /**
  * Implementação do StorageAdapter que conversa com o servidor local do Nebula.
@@ -77,6 +78,18 @@ export class LocalAdapter implements StorageAdapter {
     }
 
     await this.writeText(path, `${serialized}\n`);
+  }
+
+  async ensureDirectory(directory: string): Promise<void> {
+    await this.request<void>(
+      this.buildUrl('/directory', { path: directory }),
+      { method: 'PUT' },
+      true
+    );
+  }
+
+  async getWorkspaceInfo(): Promise<HealthResponse> {
+    return this.request<HealthResponse>(`${this.baseUrl}/health`, { method: 'GET' });
   }
 
   private buildUrl(endpoint: Endpoint, query: Record<string, string>): string {

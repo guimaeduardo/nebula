@@ -1,5 +1,9 @@
 <script lang="ts">
+  import type { ProjectFileKind } from '@nebula/shared';
+  import FileTree from '#lib/components/files/FileTree.svelte';
+  import TagList from '#lib/components/files/TagList.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import { getWorkspaceController } from '#lib/workspace/context.ts';
   import PomodoroWidget from './PomodoroWidget.svelte';
 
   interface Props {
@@ -8,17 +12,33 @@
 
   let { onCollapse }: Props = $props();
 
-  const quickActions = [
-    { label: 'Nota', icon: 'note', description: 'Criar nota — disponível em breve' },
-    { label: 'Kanban', icon: 'kanban', description: 'Criar Kanban — disponível em breve' },
-    { label: 'Board', icon: 'board', description: 'Criar Board — disponível em breve' }
-  ] as const;
+  const workspace = getWorkspaceController();
+  const session = workspace.session;
+
+  const quickActions: ReadonlyArray<{
+    kind: ProjectFileKind;
+    label: string;
+    icon: 'note' | 'kanban' | 'board';
+  }> = [
+    { kind: 'note', label: 'Nota', icon: 'note' },
+    { kind: 'kanban', label: 'Kanban', icon: 'kanban' },
+    { kind: 'board', label: 'Board', icon: 'board' }
+  ];
+
+  const ready = $derived(session.status === 'ready');
+  const actionsBlocked = $derived(!ready || session.creatingKind !== null || workspace.busy);
+
+  async function create(kind: ProjectFileKind): Promise<void> {
+    await session.createFile(kind);
+  }
 </script>
 
 <aside id="left-sidebar" class="sidebar sidebar--left" aria-label="Navegação do workspace">
   <div class="sidebar__scroll">
     <div class="sidebar__topline">
-      <span class="sidebar__eyebrow">Workspace</span>
+      <span class="sidebar__eyebrow" title={workspace.activeProject?.slug}>
+        {workspace.activeProject?.manifest.name ?? 'Workspace'}
+      </span>
       <button
         type="button"
         class="icon-button icon-button--small"
@@ -33,38 +53,84 @@
     <section class="sidebar__section" aria-labelledby="quick-actions-title">
       <div class="sidebar__section-header">
         <h2 id="quick-actions-title" class="sidebar__section-title">Criar</h2>
-        <span class="sidebar__section-note">em breve</span>
       </div>
 
       <div class="quick-actions">
-        {#each quickActions as action (action.label)}
+        {#each quickActions as action (action.kind)}
           <button
             type="button"
             class="quick-action"
-            disabled
-            title={action.description}
-            aria-label={action.description}
+            disabled={actionsBlocked}
+            aria-busy={session.creatingKind === action.kind}
+            title={`Criar ${action.label.toLowerCase()} em ${action.kind === 'note' ? 'notas/' : 'boards/'}`}
+            onclick={() => void create(action.kind)}
           >
             <span class="quick-action__icon"><Icon name={action.icon} size={18} /></span>
-            <span class="quick-action__label">{action.label}</span>
+            <span class="quick-action__label">
+              {session.creatingKind === action.kind ? 'A criar…' : action.label}
+            </span>
             <span class="quick-action__plus" aria-hidden="true"><Icon name="plus" size={11} /></span>
           </button>
         {/each}
       </div>
+
+      {#if session.actionError}
+        <div class="sidebar-error" role="alert">
+          <span>{session.actionError}</span>
+          <button
+            type="button"
+            aria-label="Fechar aviso"
+            title="Fechar aviso"
+            onclick={() => session.clearActionError()}
+          >
+            <Icon name="x" size={13} />
+          </button>
+        </div>
+      {/if}
     </section>
 
     <section class="sidebar__section sidebar__section--grow" aria-labelledby="project-files-title">
       <div class="sidebar__section-header">
-        <h2 id="project-files-title" class="sidebar__section-title">Arquivos e tags</h2>
+        <h2 id="project-files-title" class="sidebar__section-title">Arquivos</h2>
+        <button
+          type="button"
+          class="icon-button icon-button--small"
+          disabled={session.status === 'loading' || session.creatingKind !== null}
+          aria-label="Actualizar ficheiros do projecto"
+          title="Actualizar ficheiros do projecto"
+          onclick={() => void session.refresh()}
+        >
+          <Icon name="refresh" size={14} />
+        </button>
       </div>
 
-      <div class="empty-panel">
-        <span class="empty-panel__icon"><Icon name="folder" size={19} /></span>
-        <p class="empty-panel__title">Nenhum projeto aberto</p>
-        <p class="empty-panel__text">
-          Quando um projeto estiver ativo, a árvore de notas, boards e tags aparece aqui.
-        </p>
+      {#if session.status === 'loading'}
+        <div class="empty-panel">
+          <span class="empty-panel__icon"><Icon name="refresh" size={18} /></span>
+          <p class="empty-panel__title">A carregar ficheiros…</p>
+          <p class="empty-panel__text">A ler notas e boards do projecto.</p>
+        </div>
+      {:else if session.status === 'error'}
+        <div class="empty-panel" role="alert">
+          <span class="empty-panel__icon empty-panel__icon--error">
+            <Icon name="warning" size={18} />
+          </span>
+          <p class="empty-panel__title">Erro ao carregar</p>
+          <p class="empty-panel__text">{session.error ?? 'Não foi possível ler os ficheiros.'}</p>
+          <button type="button" class="retry-button" onclick={() => void session.refresh()}>
+            Tentar novamente
+          </button>
+        </div>
+      {:else}
+        <FileTree />
+      {/if}
+    </section>
+
+    <section class="sidebar__section" aria-labelledby="project-tags-title">
+      <div class="sidebar__section-header">
+        <h2 id="project-tags-title" class="sidebar__section-title">Tags</h2>
       </div>
+      <TagList />
     </section>
   </div>
 
@@ -94,7 +160,7 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 18px;
     padding: 12px 14px 18px;
   }
 
@@ -108,9 +174,13 @@
   }
 
   .sidebar__eyebrow {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.69rem;
     font-weight: 650;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--text-muted);
   }
@@ -118,7 +188,8 @@
   .sidebar__section {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
+    min-width: 0;
   }
 
   .sidebar__section--grow {
@@ -130,6 +201,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-height: 26px;
     padding: 0 2px;
   }
 
@@ -139,16 +211,6 @@
     font-weight: 620;
     letter-spacing: 0.01em;
     color: var(--text-secondary);
-  }
-
-  .sidebar__section-note {
-    padding: 2px 6px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-input);
-    color: var(--text-muted);
-    font-size: 0.66rem;
-    font-weight: 560;
   }
 
   .quick-actions {
@@ -172,10 +234,19 @@
     color: var(--text-secondary);
     font-size: 0.75rem;
     font-weight: 560;
+    transition:
+      border-color var(--transition-fast),
+      background var(--transition-fast);
+  }
+
+  .quick-action:hover:not(:disabled) {
+    border-color: var(--border-accent);
+    background: var(--bg-hover);
+    color: var(--text-primary);
   }
 
   .quick-action:disabled {
-    opacity: 0.72;
+    opacity: 0.62;
   }
 
   .quick-action__icon {
@@ -201,6 +272,37 @@
     color: var(--text-muted);
   }
 
+  .sidebar-error {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 8px 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .sidebar-error button {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: inherit;
+  }
+
+  .sidebar-error button:hover {
+    background: var(--bg-hover);
+  }
+
   .empty-panel {
     display: flex;
     flex-direction: column;
@@ -223,6 +325,10 @@
     color: var(--text-muted);
   }
 
+  .empty-panel__icon--error {
+    color: var(--warning);
+  }
+
   .empty-panel__title {
     margin: 0;
     font-size: 0.8rem;
@@ -235,6 +341,22 @@
     font-size: 0.75rem;
     line-height: 1.55;
     color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .retry-button {
+    margin-top: 8px;
+    padding: 5px 10px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .retry-button:hover {
+    background: var(--bg-hover);
   }
 
   .sidebar__footer {
