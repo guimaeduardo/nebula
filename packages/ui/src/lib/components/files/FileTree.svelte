@@ -101,6 +101,14 @@
     return slash === -1 ? path : path.slice(slash + 1);
   }
 
+  function fileLabel(kind: IndexedFileKind, path: string, title: string): string {
+    if (kind !== 'note') {
+      return title;
+    }
+    const fileName = baseFileName(path);
+    return fileName.toLowerCase().endsWith('.md') ? fileName.slice(0, -3) : fileName;
+  }
+
   function openMenuAt(x: number, y: number, path: string): void {
     menu = { x, y, path };
   }
@@ -258,7 +266,7 @@
                     <span class="row__icon row__icon--{row.kind}" aria-hidden="true">
                       <Icon name={KIND_ICON[row.kind]} size={14} />
                     </span>
-                    <span class="row__label">{row.file.title}</span>
+                    <span class="row__label">{fileLabel(row.kind, row.path, row.file.title)}</span>
                     {#if row.file.issue}
                       <span class="row__warning" title={row.file.issue.message}>
                         <Icon name="warning" size={13} />
