@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
   import ProjectSwitcher from '#lib/components/projects/ProjectSwitcher.svelte';
   import ThemeSelector from '#lib/components/ThemeSelector.svelte';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -20,7 +21,7 @@
 
   const title = $derived(
     graphOpen
-      ? 'Gráfico de nós'
+      ? copy.starMap.title
       : calendarOpen
         ? 'Calendário'
         : (selected?.title ??
@@ -28,7 +29,7 @@
           (workspace.phase === 'onboarding'
             ? 'Primeiro acesso'
             : workspace.phase === 'picker'
-              ? 'Seleccionar projecto'
+              ? copy.sector.select
               : 'Início'))
   );
 
@@ -108,8 +109,8 @@
         class:icon-button--active={graphOpen}
         disabled={!graphAvailable}
         aria-pressed={graphOpen}
-        title={graphOpen ? 'Voltar ao arquivo' : 'Abrir gráfico de nós'}
-        aria-label={graphOpen ? 'Voltar ao arquivo' : 'Abrir gráfico de nós'}
+        title={graphOpen ? 'Voltar ao arquivo' : copy.starMap.open}
+        aria-label={graphOpen ? 'Voltar ao arquivo' : copy.starMap.open}
         onclick={() => workspace.session.toggleGraph()}
       >
         <Icon name="graph" />

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
   import InspectorPanel from '#lib/components/inspector/InspectorPanel.svelte';
+  import { copy } from '#lib/copy.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   interface Props {
@@ -14,11 +15,11 @@
   const selected = $derived(session.selectedFile);
 </script>
 
-<aside id="right-sidebar" class="inspector" aria-label="Inspetor contextual">
+<aside id="right-sidebar" class="inspector" aria-label={copy.probe.ariaLabel}>
   <div class="inspector__header">
     <div class="inspector__title">
       <span class="inspector__title-icon"><Icon name="sliders" size={16} /></span>
-      <span>Inspetor</span>
+      <span>{copy.probe.title}</span>
     </div>
     <button
       type="button"

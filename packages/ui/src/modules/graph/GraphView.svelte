@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import type { GraphNodeKind, ProjectGraph } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
   import GraphCanvas from './GraphCanvas.svelte';
   import GraphControls from './GraphControls.svelte';
   import GraphNodeCard from './GraphNodeCard.svelte';
@@ -129,7 +130,7 @@
   const orphanCount = $derived(graphIndex.orphans.size);
 </script>
 
-<section class="graph-view" aria-label="Gráfico de nós do projeto">
+<section class="graph-view" aria-label={copy.starMap.ariaLabel}>
   <div class="graph-view__canvas">
     <GraphCanvas
       bind:this={canvas}
@@ -173,15 +174,13 @@
     <div class="graph-view__empty">
       <span class="graph-view__empty-icon"><Icon name="graph" size={24} /></span>
       <p class="graph-view__empty-title">Ainda não há nós neste projeto</p>
-      <p class="graph-view__empty-text">
-        Crie uma nota, kanban ou board para começar a construir o grafo.
-      </p>
+      <p class="graph-view__empty-text">{copy.starMap.buildHint}</p>
     </div>
   {:else if visible.nodes.length === 0}
     <div class="graph-view__empty">
       <span class="graph-view__empty-icon"><Icon name="graph" size={24} /></span>
       <p class="graph-view__empty-title">Nenhum nó corresponde aos filtros</p>
-      <p class="graph-view__empty-text">Ajuste os tipos, a tag ou a visibilidade dos órfãos.</p>
+      <p class="graph-view__empty-text">{copy.starMap.filteredEmptyHint}</p>
       {#if hasActiveFilters}
         <button type="button" class="graph-view__empty-action" onclick={clearFilters}>
           Limpar filtros

@@ -2,6 +2,7 @@
   import { onMount, type Component } from 'svelte';
   import type { ProjectGraph } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
 
   interface Props {
     slug: string;
@@ -40,12 +41,12 @@
 {:else if failed}
   <section class="graph-loader" role="alert">
     <span class="graph-loader__icon"><Icon name="warning" size={22} /></span>
-    <p>Não foi possível carregar o módulo Gráfico.</p>
+    <p>{copy.starMap.loadError}</p>
   </section>
 {:else}
   <section class="graph-loader" aria-live="polite">
     <span class="graph-loader__icon"><Icon name="graph" size={22} /></span>
-    <p>A carregar o gráfico…</p>
+    <p>{copy.starMap.loading}</p>
   </section>
 {/if}
 

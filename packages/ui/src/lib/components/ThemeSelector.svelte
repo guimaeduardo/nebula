@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ThemeId } from '@nebula/shared';
+  import { copy } from '#lib/copy.ts';
   import { THEME_OPTIONS, themeState } from '#lib/themes/theme.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import Icon from './Icon.svelte';
@@ -10,7 +11,7 @@
     workspace.activeProject !== null && workspace.activeProject.manifest.theme !== null
   );
   const scopeLabel = $derived(
-    hasOverride ? 'Tema do projecto (override)' : 'Tema global do workspace'
+    hasOverride ? copy.sector.themeOverride : copy.sector.globalTheme
   );
 
   let pointerInteraction = false;

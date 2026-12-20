@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
 
@@ -22,10 +23,10 @@
 <section class="onboarding" aria-labelledby="onboarding-title">
   <div class="onboarding__intro">
     <span class="onboarding__eyebrow"><Icon name="orbit" size={14} /> Nebula · primeiro acesso</span>
-    <h1 id="onboarding-title" class="onboarding__title">Crie o seu primeiro universo</h1>
+    <h1 id="onboarding-title" class="onboarding__title">{copy.sector.onboardingTitle}</h1>
     <p class="onboarding__text">
-      Um universo reúne notas, kanbans e boards numa pasta própria. Tudo fica em ficheiros
-      <code>.md</code> e <code>.json</code> no seu workspace local.
+      Um setor reúne notas, kanbans e boards numa pasta própria. Tudo fica em ficheiros
+      <code>.md</code> e <code>.json</code> na sua pasta local.
     </p>
   </div>
 
@@ -54,7 +55,7 @@
 
   <div class="onboarding__card">
     <ProjectForm
-      submitLabel="Criar universo"
+      submitLabel={copy.sector.createSubmit}
       busy={workspace.busy}
       error={workspace.operationError}
       showInitialTheme

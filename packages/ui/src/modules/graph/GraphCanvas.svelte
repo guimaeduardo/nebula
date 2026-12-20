@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { copy } from '#lib/copy.ts';
   import {
     clampZoom,
     drawGraph,
@@ -108,7 +109,7 @@
       selectedId === null
         ? null
         : (visible.nodes.find((node) => node.id === selectedId)?.title ?? null);
-    const base = `Gráfico de ${visible.nodes.length} nós e ${visible.edges.length} conexões. Arraste para mover, use a roda para ampliar.`;
+    const base = copy.starMap.describe(visible.nodes.length, visible.edges.length);
     return selected === null
       ? base
       : `${base} Nó focado: ${selected}. Pressione Enter para abrir.`;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Modal from '#lib/components/common/Modal.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
   import ProjectSettingsDialog from './ProjectSettingsDialog.svelte';
@@ -20,7 +21,7 @@
 
   const label = $derived(
     workspace.activeProject?.manifest.name ??
-      (workspace.projects.length > 0 ? 'Selecionar projecto' : 'Nenhum projecto')
+      (workspace.projects.length > 0 ? copy.sector.select : copy.sector.none)
   );
 
   async function choose(slug: string): Promise<void> {
@@ -84,7 +85,7 @@
     disabled={disabled}
     aria-haspopup="menu"
     aria-expanded={open}
-    title={disabled ? 'Projecto disponível após o onboarding' : 'Seleccionar projecto'}
+    title={disabled ? copy.sector.unavailable : copy.sector.select}
     onclick={() => (open = !open)}
   >
     {#if workspace.activeProject?.manifest.icon}
@@ -97,8 +98,8 @@
   </button>
 
   {#if open}
-    <div class="menu" role="menu" aria-label="Projectos do workspace">
-      <p class="menu__heading">Universos</p>
+    <div class="menu" role="menu" aria-label={copy.sector.menuLabel}>
+      <p class="menu__heading">{copy.sector.heading}</p>
       <div class="menu__list">
         {#each workspace.projects as project (project.slug)}
           <button
@@ -133,12 +134,12 @@
 
       <button type="button" class="menu__action" role="menuitem" onclick={openCreate}>
         <Icon name="plus" size={15} />
-        <span>Novo projecto</span>
+        <span>{copy.sector.create}</span>
       </button>
       {#if workspace.activeProject}
         <button type="button" class="menu__action" role="menuitem" onclick={openSettings}>
           <Icon name="sliders" size={15} />
-          <span>Definições do projecto</span>
+          <span>{copy.sector.settings}</span>
         </button>
       {/if}
     </div>
@@ -146,9 +147,9 @@
 </div>
 
 {#if showCreate}
-  <Modal title="Novo projecto" onClose={() => (showCreate = false)}>
+  <Modal title={copy.sector.create} onClose={() => (showCreate = false)}>
     <ProjectForm
-      submitLabel="Criar projecto"
+      submitLabel={copy.sector.createSubmit}
       busy={workspace.busy}
       error={workspace.operationError}
       showExample

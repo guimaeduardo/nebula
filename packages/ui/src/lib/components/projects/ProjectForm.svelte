@@ -5,7 +5,9 @@
     cleanProjectName,
     type ThemeId
   } from '@nebula/shared';
+  import { copy } from '#lib/copy.ts';
   import { THEME_OPTIONS } from '#lib/themes/theme.svelte.ts';
+  import { getProjectIconChoices } from './projectIcons.ts';
 
   export interface ProjectFormValues {
     name: string;
@@ -49,7 +51,6 @@
     onCancel
   }: Props = $props();
 
-  const ICONS = ['', '🚀', '📚', '💡', '🎯', '🛠️', '🌱', '🎨'];
   const COLORS: ReadonlyArray<{ value: string | null; label: string }> = [
     { value: null, label: 'Sem cor' },
     { value: '#9285ff', label: 'Violeta' },
@@ -70,6 +71,7 @@
   let nameInput: HTMLInputElement | null = $state(null);
 
   const displayError = $derived(localError ?? error);
+  const iconChoices = $derived(getProjectIconChoices(initial?.icon));
 
   onMount(() => {
     nameInput?.focus();
@@ -108,7 +110,7 @@
 
 <form class="project-form" onsubmit={handleSubmit}>
   <div class="field">
-    <label class="field__label" for="project-name">Nome do universo</label>
+    <label class="field__label" for="project-name">{copy.sector.name}</label>
     <input
       id="project-name"
       class="text-input"
@@ -129,20 +131,25 @@
   <div class="field-grid">
     <fieldset class="field fieldset">
       <legend class="field__label">Ícone <span class="field__optional">opcional</span></legend>
-      <div class="icon-options" role="group" aria-label="Ícone do projecto">
-        {#each ICONS as option (option)}
+      <div class="icon-options" role="group" aria-label={copy.sector.iconLabel}>
+        {#each iconChoices as option (option.value)}
           <button
             type="button"
             class="icon-option"
-            class:icon-option--selected={icon === option}
-            aria-label={option === '' ? 'Sem ícone' : `Ícone ${option}`}
-            aria-pressed={icon === option}
-            onclick={() => (icon = option)}
+            class:icon-option--selected={icon === option.value}
+            aria-label={option.value === ''
+              ? 'Sem ícone'
+              : option.isLegacy
+                ? `${copy.sector.savedIcon} ${option.value}`
+                : `Ícone ${option.value}`}
+            title={option.isLegacy ? copy.sector.savedIcon : undefined}
+            aria-pressed={icon === option.value}
+            onclick={() => (icon = option.value)}
           >
-            {#if option === ''}
+            {#if option.value === ''}
               <span class="icon-option__none">—</span>
             {:else}
-              <span aria-hidden="true">{option}</span>
+              <span aria-hidden="true">{option.value}</span>
             {/if}
           </button>
         {/each}
@@ -151,7 +158,7 @@
 
     <fieldset class="field fieldset">
       <legend class="field__label">Cor <span class="field__optional">opcional</span></legend>
-      <div class="color-options" role="group" aria-label="Cor do projecto">
+      <div class="color-options" role="group" aria-label={copy.sector.colorLabel}>
         {#each COLORS as option (option.label)}
           <button
             type="button"
@@ -174,7 +181,7 @@
 
   {#if showInitialTheme}
     <div class="field">
-      <label class="field__label" for="project-initial-theme">Tema inicial do workspace</label>
+      <label class="field__label" for="project-initial-theme">{copy.sector.initialTheme}</label>
       <select
         id="project-initial-theme"
         class="select-input"
@@ -192,7 +199,7 @@
 
   {#if showThemeOverride}
     <div class="field">
-      <label class="field__label" for="project-theme">Tema deste universo</label>
+      <label class="field__label" for="project-theme">{copy.sector.theme}</label>
       <select
         id="project-theme"
         class="select-input"
@@ -206,9 +213,7 @@
           <option value={option.id}>Tema fixo: {option.label}</option>
         {/each}
       </select>
-      <p class="field__hint">
-        Com um tema fixo, o selector da barra superior passa a alterar o override deste universo.
-      </p>
+      <p class="field__hint">{copy.sector.themeHint}</p>
     </div>
   {/if}
 

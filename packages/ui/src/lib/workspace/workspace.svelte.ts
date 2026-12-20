@@ -191,7 +191,7 @@ export class WorkspaceController {
       this.projects = sortProjects([...this.projects, project]);
       return await this.openProject(project);
     } catch (error) {
-      this.operationError = describeError(error, 'Não foi possível criar o projecto.');
+      this.operationError = describeError(error, 'Não foi possível criar o setor.');
       return false;
     } finally {
       this.busy = false;
@@ -206,7 +206,7 @@ export class WorkspaceController {
 
     const name = cleanProjectName(update.name);
     if (name === null) {
-      this.operationError = 'Informe um nome de projecto com até 80 caracteres.';
+      this.operationError = 'Informe um nome de setor com até 80 caracteres.';
       return false;
     }
 
@@ -354,7 +354,7 @@ export class WorkspaceController {
         } catch (error) {
           this.projectWriteError = describeError(
             error,
-            'Não foi possível guardar as alterações do projecto.'
+            'Não foi possível guardar as alterações do setor.'
           );
         }
       }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
   import Modal from '#lib/components/common/Modal.svelte';
+  import { copy } from '#lib/copy.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
 
@@ -42,10 +43,10 @@
 
 <section class="picker" aria-labelledby="picker-title">
   <div class="picker__intro">
-    <span class="picker__eyebrow"><Icon name="layers" size={14} /> Universos</span>
-    <h1 id="picker-title" class="picker__title">Selecione um projecto</h1>
+    <span class="picker__eyebrow"><Icon name="layers" size={14} /> {copy.sector.pickerEyebrow}</span>
+    <h1 id="picker-title" class="picker__title">{copy.sector.pickerTitle}</h1>
     <p class="picker__text">
-      Escolha um universo para continuar ou crie um novo. A selecção actual é guardada em
+      {copy.sector.pickerDescription}
       <code>settings.json</code>.
     </p>
   </div>
@@ -96,14 +97,14 @@
   <button type="button" class="new-project" onclick={openCreate}>
     <span class="new-project__icon"><Icon name="plus" size={16} /></span>
     <span>
-      <strong>Novo projecto</strong>
-      <small>Criar outro universo neste workspace</small>
+      <strong>{copy.sector.create}</strong>
+      <small>{copy.sector.newHint}</small>
     </span>
   </button>
 
   <p class="picker__footnote">
     {#if workspace.workspaceRoot}
-      Workspace: <code>{workspace.workspaceRoot}</code>
+      {copy.sector.rootLabel} <code>{workspace.workspaceRoot}</code>
     {:else}
       Raiz configurada pelo servidor local.
     {/if}
@@ -111,9 +112,9 @@
 </section>
 
 {#if showCreate}
-  <Modal title="Novo projecto" onClose={() => (showCreate = false)}>
+  <Modal title={copy.sector.create} onClose={() => (showCreate = false)}>
     <ProjectForm
-      submitLabel="Criar projecto"
+      submitLabel={copy.sector.createSubmit}
       busy={workspace.busy}
       error={workspace.operationError}
       showExample

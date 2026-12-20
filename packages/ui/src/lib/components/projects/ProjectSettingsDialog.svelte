@@ -1,6 +1,7 @@
 <script lang="ts">
   import Modal from '#lib/components/common/Modal.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
 
@@ -29,7 +30,7 @@
 </script>
 
 {#if project}
-  <Modal title="Definições do projecto" {onClose}>
+  <Modal title={copy.sector.settings} {onClose}>
     <div class="settings">
       <div class="settings__meta">
         <span class="settings__meta-icon"><Icon name="folder" size={15} /></span>

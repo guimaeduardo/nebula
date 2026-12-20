@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GraphNodeKind } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
   import {
     GRAPH_NODE_KINDS,
     graphHasActiveFilters,
@@ -47,7 +48,7 @@
   }
 </script>
 
-<div class="graph-controls" role="toolbar" aria-label="Filtros do gráfico">
+<div class="graph-controls" role="toolbar" aria-label={copy.starMap.filtersLabel}>
   <div class="graph-controls__group" role="group" aria-label="Tipos de nó">
     {#each GRAPH_NODE_KINDS as kind (kind)}
       <button
@@ -81,7 +82,7 @@
       checked={filters.hideOrphans}
       onchange={onToggleOrphans}
     />
-    <span>Ocultar órfãos ({orphanCount})</span>
+    <span>{copy.starMap.hideIsolated(orphanCount)}</span>
   </label>
 
   {#if hasActiveFilters}

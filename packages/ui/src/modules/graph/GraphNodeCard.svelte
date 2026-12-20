@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GraphNode } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
+  import { copy } from '#lib/copy.ts';
   import { GRAPH_KIND_LABELS } from './graphModel';
 
   interface Props {
@@ -34,7 +35,7 @@
   <p class="node-card__meta">
     {visibleNeighborCount} {visibleNeighborCount === 1 ? 'vizinho visível' : 'vizinhos visíveis'}
     {#if node.degree !== visibleNeighborCount}
-      <span>· {node.degree} no grafo completo</span>
+      <span>· {copy.starMap.degreeInFullMap(node.degree)}</span>
     {/if}
   </p>
 

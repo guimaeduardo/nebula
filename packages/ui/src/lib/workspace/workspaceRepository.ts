@@ -164,7 +164,7 @@ export async function createProjectOnDisk(
 ): Promise<Project> {
   const name = cleanProjectName(input.name);
   if (name === null) {
-    throw new Error('Informe um nome de projecto com até 80 caracteres.');
+    throw new Error('Informe um nome de setor com até 80 caracteres.');
   }
 
   const existing = new Set([...existingSlugs]);
@@ -221,7 +221,7 @@ export async function createProjectOnDisk(
         // Limpeza best-effort: o erro original é mais relevante para o utilizador.
       }
     }
-    throw new Error(describeError(error, 'Não foi possível criar o projecto no workspace.'));
+    throw new Error(describeError(error, 'Não foi possível criar o setor na pasta local.'));
   }
 }
 
