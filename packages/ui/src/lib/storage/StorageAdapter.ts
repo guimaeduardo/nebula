@@ -14,6 +14,10 @@ export interface StorageAdapter {
   deleteFile(path: string): Promise<void>;
   readJson<T>(path: string): Promise<T>;
   writeJson<T>(path: string, value: T): Promise<void>;
+  /** Lê um anexo binário (imagens em `anexos/`) sem passar pelo codificador de texto. */
+  readBinary(path: string): Promise<Blob>;
+  /** Grava um anexo binário de forma atómica; usado apenas em `anexos/`. */
+  writeBinary(path: string, data: Blob): Promise<void>;
   /** Cria um diretório e os seus intermediários; é idempotente se já existir. */
   ensureDirectory(directory: string): Promise<void>;
   /** Confirma que o servidor está disponível e devolve a raiz configurada. */

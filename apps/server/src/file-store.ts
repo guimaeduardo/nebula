@@ -10,9 +10,19 @@ import {
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
-import { isSupportedExtension, isValidFileName, type StorageEntry } from '@nebula/shared';
+import {
+  MAX_ATTACHMENT_BYTES,
+  isSupportedAttachmentExtension,
+  isSupportedExtension,
+  isValidFileName,
+  type StorageEntry
+} from '@nebula/shared';
 import { WorkspaceError, isErrnoException, mapFsError } from './errors';
-import { assertSupportedFile, normalizeRelativePath } from './paths';
+import {
+  assertSupportedFile,
+  normalizeAttachmentPath,
+  normalizeRelativePath
+} from './paths';
 
 function joinRelative(directory: string, name: string): string {
   return directory === '' ? name : `${directory}/${name}`;
@@ -86,7 +96,10 @@ export class FileStore {
             };
           }
 
-          if (info.isFile() && isSupportedExtension(dirent.name)) {
+          if (
+            info.isFile() &&
+            (isSupportedExtension(dirent.name) || isSupportedAttachmentExtension(dirent.name))
+          ) {
             return {
               path: childRelative,
               name: dirent.name,
@@ -159,6 +172,78 @@ export class FileStore {
       );
 
       await writeFile(temporaryPath, content, { encoding: 'utf8', flag: 'wx' });
+      await rename(temporaryPath, absolutePath);
+      temporaryPath = null;
+    } catch (error) {
+      throw mapFsError(error, normalized);
+    } finally {
+      if (temporaryPath !== null) {
+        await unlink(temporaryPath).catch(() => undefined);
+      }
+    }
+  }
+
+  async readAttachment(
+    relativePath: string
+  ): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string }> {
+    const { normalized, contentType } = normalizeAttachmentPath(relativePath);
+    const absolutePath = await this.resolveWithoutSymlinks(normalized);
+
+    try {
+      const info = await lstat(absolutePath);
+      if (!info.isFile()) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `O caminho "${normalized}" não aponta para um ficheiro.`
+        );
+      }
+      const fileBytes = await readFile(absolutePath);
+      const bytes = new Uint8Array(fileBytes.byteLength);
+      bytes.set(fileBytes);
+      return { bytes, contentType };
+    } catch (error) {
+      throw mapFsError(error, normalized);
+    }
+  }
+
+  async writeAttachment(relativePath: string, bytes: Uint8Array): Promise<void> {
+    const { normalized } = normalizeAttachmentPath(relativePath);
+    if (bytes.byteLength === 0) {
+      throw new WorkspaceError('invalid_request', 'O anexo enviado está vazio.');
+    }
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
+      throw new WorkspaceError(
+        'invalid_request',
+        'O anexo excede o limite de 10 MiB permitido por ficheiro.'
+      );
+    }
+
+    const absolutePath = await this.resolveWithoutSymlinks(normalized);
+    const directory = path.dirname(absolutePath);
+    let temporaryPath: string | null = null;
+
+    try {
+      await mkdir(directory, { recursive: true });
+      await this.resolveWithoutSymlinks(normalized);
+
+      const existing = await lstat(absolutePath).catch((error: unknown) => {
+        if (isErrnoException(error) && error.code === 'ENOENT') {
+          return null;
+        }
+        throw error;
+      });
+      if (existing !== null && !existing.isFile()) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `O caminho "${normalized}" já existe e não é um ficheiro comum.`
+        );
+      }
+
+      temporaryPath = path.join(
+        directory,
+        `.${path.basename(absolutePath)}.${randomBytes(6).toString('hex')}.tmp`
+      );
+      await writeFile(temporaryPath, bytes, { flag: 'wx' });
       await rename(temporaryPath, absolutePath);
       temporaryPath = null;
     } catch (error) {

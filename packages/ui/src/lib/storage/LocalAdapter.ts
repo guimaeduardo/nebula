@@ -11,7 +11,7 @@ import {
 } from '@nebula/shared';
 import { StorageError, type StorageAdapter } from './StorageAdapter';
 
-type Endpoint = '/files' | '/file' | '/directory';
+type Endpoint = '/files' | '/file' | '/directory' | '/attachment';
 
 /**
  * Implementação do StorageAdapter que conversa com o servidor local do Nebula.
@@ -92,6 +92,36 @@ export class LocalAdapter implements StorageAdapter {
     }
 
     await this.writeText(path, `${serialized}\n`);
+  }
+
+  async readBinary(path: string): Promise<Blob> {
+    const url = this.buildUrl('/attachment', { path });
+    let response: Response;
+    try {
+      response = await fetch(url, { method: 'GET', headers: { Accept: 'image/*' } });
+    } catch {
+      throw new StorageError(
+        'unavailable',
+        'Não foi possível conectar ao servidor local do Nebula. Verifique se ele está em execução.'
+      );
+    }
+    if (!response.ok) {
+      throw await toStorageError(response);
+    }
+    return await response.blob();
+  }
+
+  async writeBinary(path: string, data: Blob): Promise<void> {
+    const url = this.buildUrl('/attachment', { path });
+    await this.request<void>(
+      url,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': data.type || 'application/octet-stream' },
+        body: data
+      },
+      true
+    );
   }
 
   async ensureDirectory(directory: string): Promise<void> {

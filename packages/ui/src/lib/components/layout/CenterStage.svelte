@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import CanvasLoader from '../../../modules/canvas/CanvasLoader.svelte';
   import KanbanBoard from '../../../modules/kanban/KanbanBoard.svelte';
   import NoteEditor from '../../../modules/notes/NoteEditor.svelte';
   import Onboarding from '#lib/components/projects/Onboarding.svelte';
@@ -21,8 +22,6 @@
     };
   });
 
-  const selectedKindLabel = $derived(selected?.kind === 'board' ? 'Board' : 'Kanban');
-  const selectedKindStage = 'Etapa 6';
 </script>
 
 {#if workspace.phase === 'loading'}
@@ -89,27 +88,10 @@
   {#key `${project?.slug ?? ''}:${selected.path}`}
     <KanbanBoard />
   {/key}
-{:else if selected}
-  <section class="center-stage center-stage--center" aria-labelledby="stage-title">
-    <div class="artifact">
-      <span class="artifact__icon artifact__icon--{selected.kind}" aria-hidden="true">
-        <Icon name="board" size={28} />
-      </span>
-      <p class="stage-status__eyebrow">{selectedKindLabel}</p>
-      <h1 id="stage-title" class="artifact__title">{selected.title}</h1>
-      <code class="artifact__path">{selected.path}</code>
-      <p class="artifact__text">
-        O ficheiro já existe em disco e está indexado. O editor visual deste módulo chega na
-        {selectedKindStage}; para já pode consultar links, backlinks e tags no inspector.
-      </p>
-      {#if selected.issue}
-        <p class="artifact__warning" role="alert">
-          <Icon name="warning" size={15} />
-          {selected.issue.message}
-        </p>
-      {/if}
-    </div>
-  </section>
+{:else if selected?.kind === 'board'}
+  {#key `${project?.slug ?? ''}:${selected.path}`}
+    <CanvasLoader />
+  {/key}
 {:else if project}
   <section class="center-stage center-stage--center" aria-labelledby="stage-title">
     <div class="stage-empty">
@@ -354,70 +336,5 @@
   .stage-empty__theme strong {
     color: var(--text-secondary);
     font-weight: 600;
-  }
-
-  .artifact {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    max-width: 560px;
-    text-align: center;
-  }
-
-  .artifact__icon {
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 18px;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow-sm);
-  }
-
-  .artifact__icon--kanban {
-    color: var(--pomodoro);
-  }
-
-  .artifact__icon--board {
-    color: var(--success);
-  }
-
-  .artifact__title {
-    font-size: clamp(1.5rem, 2.6vw, 2rem);
-    font-weight: 680;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    overflow-wrap: anywhere;
-  }
-
-  .artifact__path {
-    margin-top: 8px;
-    color: var(--text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.73rem;
-    overflow-wrap: anywhere;
-  }
-
-  .artifact__text {
-    margin-top: 14px;
-    color: var(--text-secondary);
-    font-size: 0.88rem;
-    line-height: 1.65;
-    text-wrap: pretty;
-  }
-
-  .artifact__warning {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    margin-top: 16px;
-    padding: 8px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--warning);
-    background: color-mix(in srgb, var(--warning) 9%, transparent);
-    color: var(--warning);
-    font-size: 0.75rem;
   }
 </style>

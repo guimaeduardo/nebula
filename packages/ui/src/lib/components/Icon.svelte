@@ -16,6 +16,7 @@
     | 'note'
     | 'kanban'
     | 'board'
+    | 'image'
     | 'folder'
     | 'hash'
     | 'timer'
@@ -109,6 +110,10 @@
   {:else if name === 'board'}
     <rect x="3" y="4" width="18" height="16" rx="2.5" />
     <path d="M3 9.5h18M9.5 9.5V20" />
+  {:else if name === 'image'}
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <circle cx="8.5" cy="9.5" r="1.6" />
+    <path d="m4 17 5-4.5 3.5 3 2.5-2 5 4.5" />
   {:else if name === 'folder'}
     <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h4l2 2.5h7A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-10Z" />
   {:else if name === 'hash'}

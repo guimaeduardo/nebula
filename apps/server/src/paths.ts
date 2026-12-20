@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { isSupportedExtension } from '@nebula/shared';
+import { attachmentContentType, isSupportedExtension } from '@nebula/shared';
 import { WorkspaceError } from './errors';
 
 const WINDOWS_DRIVE_PREFIX = /^[a-zA-Z]:/;
@@ -53,4 +53,35 @@ export function assertSupportedFile(relativePath: string): void {
       'Somente arquivos .md e .json podem ser acessados por esta API.'
     );
   }
+}
+
+export interface AttachmentPathInfo {
+  normalized: string;
+  contentType: string;
+}
+
+/** Valida um anexo de imagem restrito a `projetos/<slug>/anexos/`. */
+export function normalizeAttachmentPath(input: string): AttachmentPathInfo {
+  const normalized = normalizeRelativePath(input);
+  const segments = normalized.split('/');
+  if (
+    segments.length < 4 ||
+    segments[0] !== 'projetos' ||
+    segments[1] === '' ||
+    segments[2] !== 'anexos' ||
+    segments[3] === ''
+  ) {
+    throw new WorkspaceError(
+      'invalid_path',
+      'Anexos devem ficar em "projetos/<slug>/anexos/".'
+    );
+  }
+  const contentType = attachmentContentType(path.posix.basename(normalized));
+  if (contentType === null) {
+    throw new WorkspaceError(
+      'unsupported_file',
+      'Somente imagens PNG, JPEG, WEBP e GIF são aceitas como anexos.'
+    );
+  }
+  return { normalized, contentType };
 }

@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
-import type {
-  ApiErrorBody,
-  HealthResponse,
-  ListFilesResponse,
-  ReadFileResponse,
-  RenameFileRequest,
-  WriteFileRequest
+import {
+  MAX_ATTACHMENT_BYTES,
+  type ApiErrorBody,
+  type HealthResponse,
+  type ListFilesResponse,
+  type ReadFileResponse,
+  type RenameFileRequest,
+  type WriteFileRequest
 } from '@nebula/shared';
 import { WorkspaceError } from './errors';
 import type { FileStore } from './file-store';
@@ -101,6 +102,29 @@ export function createApp({ store }: AppOptions): Hono {
   app.delete('/api/file', async (context) => {
     const relativePath = requireFilePath(context.req.query('path'));
     await store.deleteFile(relativePath);
+    return context.body(null, 204);
+  });
+
+  app.get('/api/attachment', async (context) => {
+    const relativePath = requireFilePath(context.req.query('path'));
+    const { bytes, contentType } = await store.readAttachment(relativePath);
+    return context.body(bytes, 200, {
+      'Content-Type': contentType,
+      'Content-Length': String(bytes.byteLength),
+      'Cache-Control': 'no-store'
+    });
+  });
+
+  app.put('/api/attachment', async (context) => {
+    const relativePath = requireFilePath(context.req.query('path'));
+    const buffer = await context.req.arrayBuffer();
+    if (buffer.byteLength > MAX_ATTACHMENT_BYTES) {
+      throw new WorkspaceError(
+        'invalid_request',
+        'O anexo excede o limite de 10 MiB permitido por ficheiro.'
+      );
+    }
+    await store.writeAttachment(relativePath, new Uint8Array(buffer));
     return context.body(null, 204);
   });
 

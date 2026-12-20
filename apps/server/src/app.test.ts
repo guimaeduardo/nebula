@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import type { Hono } from 'hono';
-import type {
-  ApiErrorBody,
-  HealthResponse,
-  ListFilesResponse,
-  ReadFileResponse
+import {
+  MAX_ATTACHMENT_BYTES,
+  type ApiErrorBody,
+  type HealthResponse,
+  type ListFilesResponse,
+  type ReadFileResponse
 } from '@nebula/shared';
 import { createApp } from './app';
 import { FileStore } from './file-store';
@@ -50,6 +51,25 @@ function putFile(app: Hono, relativePath: string, content: string): Promise<Resp
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content })
+    })
+  );
+}
+
+function attachmentUrl(relativePath: string): string {
+  return `/api/attachment?${new URLSearchParams({ path: relativePath }).toString()}`;
+}
+
+function putAttachment(
+  app: Hono,
+  relativePath: string,
+  bytes: Uint8Array,
+  contentType = 'image/png'
+): Promise<Response> {
+  return Promise.resolve(
+    app.request(attachmentUrl(relativePath), {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: bytes
     })
   );
 }
@@ -158,6 +178,53 @@ test('aceita extensões suportadas sem diferenciar maiúsculas e rejeita as dema
 
   const entries = await readdir(workspace);
   assert.deepEqual(entries, ['NOTAS.MD']);
+});
+
+test('grava e lê anexos binários apenas em projetos/<slug>/anexos', async (t) => {
+  const { app } = await createFixture(t);
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const imagePath = 'projetos/alfa/anexos/foto.png';
+
+  assert.equal((await putAttachment(app, imagePath, pngBytes)).status, 204);
+
+  const readResponse = await app.request(attachmentUrl(imagePath));
+  assert.equal(readResponse.status, 200);
+  assert.equal(readResponse.headers.get('content-type'), 'image/png');
+  assert.deepEqual(new Uint8Array(await readResponse.arrayBuffer()), pngBytes);
+
+  const list = await readJson<ListFilesResponse>(
+    await app.request(listUrl('projetos/alfa/anexos'))
+  );
+  assert.deepEqual(
+    list.entries.map((entry) => [entry.path, entry.size]),
+    [[imagePath, pngBytes.byteLength]]
+  );
+
+  const outsideAnexos = await putAttachment(app, 'projetos/alfa/notas/foto.png', pngBytes);
+  assert.equal(outsideAnexos.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(outsideAnexos)).error.code, 'invalid_path');
+
+  for (const unsupported of [
+    'projetos/alfa/anexos/vetor.svg',
+    'projetos/alfa/anexos/script.js',
+    'projetos/alfa/anexos/sem-extensao'
+  ]) {
+    const response = await putAttachment(app, unsupported, pngBytes);
+    assert.equal(response.status, 400);
+    assert.equal((await readJson<ApiErrorBody>(response)).error.code, 'unsupported_file');
+  }
+
+  const empty = await putAttachment(app, 'projetos/alfa/anexos/vazio.webp', new Uint8Array());
+  assert.equal(empty.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(empty)).error.code, 'invalid_request');
+
+  const tooLarge = await putAttachment(
+    app,
+    'projetos/alfa/anexos/grande.png',
+    new Uint8Array(MAX_ATTACHMENT_BYTES + 1)
+  );
+  assert.equal(tooLarge.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(tooLarge)).error.code, 'invalid_request');
 });
 
 test('rejeita path traversal, caminhos absolutos e formatos inválidos', async (t) => {

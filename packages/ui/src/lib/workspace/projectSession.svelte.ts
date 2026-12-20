@@ -6,9 +6,16 @@ import {
   type ProjectIndexSnapshot
 } from '@nebula/core-indexer';
 import {
+  MAX_ATTACHMENT_BYTES,
+  addImageBlock,
+  applyBoardMutation,
+  attachmentContentType,
   composeFileNameForRename,
+  parseBoardFile,
   parseKanbanFile,
   projectFilePath,
+  projectRootPath,
+  slugify,
   splitFileNameForRename,
   updateContentForFileRename,
   type ProjectFileKind
@@ -30,7 +37,7 @@ import { buildNewArtifact } from './templates';
 export type SessionStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type NoteActionKind = 'extract' | 'kanban' | 'link';
-export type FileOperationKind = 'rename' | 'delete';
+export type FileOperationKind = 'rename' | 'delete' | 'image';
 
 export type NoteActionResult =
   | { ok: true; message: string; path?: string }
@@ -45,6 +52,17 @@ export interface SelectionRange {
   to: number;
 }
 
+export interface BoardImagePlacement {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type BoardImageResult =
+  | { ok: true; ref: string; blockId: string }
+  | { ok: false; message: string };
+
 interface PendingWrite {
   slug: string;
   path: string;
@@ -56,6 +74,29 @@ const EMPTY_SNAPSHOT: ProjectIndexSnapshot = { files: [], tags: [] };
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback;
+}
+
+function uniqueAttachmentRef(fileName: string, existingNames: Iterable<string>): string | null {
+  const dot = fileName.lastIndexOf('.');
+  if (dot <= 0) {
+    return null;
+  }
+  const extension = fileName.slice(dot).toLowerCase();
+  if (attachmentContentType(`imagem${extension}`) === null) {
+    return null;
+  }
+  const base = slugify(fileName.slice(0, dot), 'imagem');
+  const taken = new Set([...existingNames].map((name) => name.toLowerCase()));
+  let candidate = `anexos/${base}${extension}`;
+  let counter = 1;
+  while (taken.has(candidate.slice('anexos/'.length))) {
+    counter += 1;
+    if (counter > 10_000) {
+      return null;
+    }
+    candidate = `anexos/${base}-${counter}${extension}`;
+  }
+  return candidate;
 }
 
 /**
@@ -269,6 +310,148 @@ export class ProjectSession {
 
     this.stageContentEdit(slug, path, 'kanban', content, file.modifiedAt);
     return true;
+  }
+
+  /**
+   * Atualiza o canvas selecionado de forma otimista. Rejeita conteúdo que
+   * deixe de respeitar o schema, preservando o último estado válido.
+   */
+  editBoard(path: string, content: string): boolean {
+    const slug = this.slug;
+    const selectedPath = this.selectedPath;
+    const file = this.selectedFile;
+    if (
+      slug === null ||
+      this.status !== 'ready' ||
+      this.fileOperationBusy !== null ||
+      selectedPath === null ||
+      selectedPath !== path ||
+      file?.kind !== 'board'
+    ) {
+      return false;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      return false;
+    }
+    if (parseBoardFile(parsed) === null) {
+      return false;
+    }
+
+    this.stageContentEdit(slug, path, 'board', content, file.modifiedAt);
+    return true;
+  }
+
+  /**
+   * Grava uma imagem em `anexos/`, cria o bloco `image` no board ativo e
+   * atualiza o índice de forma otimista. A escrita do anexo acontece antes
+   * da atualização do board para nunca referenciar um ficheiro inexistente.
+   */
+  async addBoardImage(file: File, placement: BoardImagePlacement): Promise<BoardImageResult> {
+    const slug = this.slug;
+    const path = this.selectedPath;
+    const token = this.activationToken;
+    if (
+      slug === null ||
+      this.status !== 'ready' ||
+      path === null ||
+      this.sources.get(path)?.kind !== 'board'
+    ) {
+      return { ok: false, message: 'Não há um canvas ativo para receber a imagem.' };
+    }
+    if (
+      this.fileOperationBusy !== null ||
+      this.creatingKind !== null ||
+      this.noteActionBusy !== null
+    ) {
+      return { ok: false, message: 'Já existe uma operação em andamento.' };
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      return { ok: false, message: 'A imagem excede o limite de 10 MiB.' };
+    }
+
+    this.fileOperationBusy = 'image';
+    try {
+      const flushed = await this.flushPendingSave();
+      if (!flushed) {
+        return {
+          ok: false,
+          message: this.saveError ?? 'Não foi possível guardar o canvas antes de adicionar a imagem.'
+        };
+      }
+      if (token !== this.activationToken || this.slug !== slug || this.selectedPath !== path) {
+        return { ok: false, message: 'O projeto ou o canvas mudou durante o envio da imagem.' };
+      }
+
+      const directory = `${projectRootPath(slug)}/anexos`;
+      await this.storage.ensureDirectory(directory);
+      const entries = await this.storage.list(directory);
+      const ref = uniqueAttachmentRef(
+        file.name,
+        entries.map((entry) => entry.name)
+      );
+      if (ref === null) {
+        return {
+          ok: false,
+          message: 'Use uma imagem PNG, JPEG, WEBP ou GIF com um nome de ficheiro válido.'
+        };
+      }
+
+      await this.storage.writeBinary(projectFilePath(slug, ref), file);
+
+      if (token !== this.activationToken || this.slug !== slug || this.selectedPath !== path) {
+        return { ok: false, message: 'O projeto mudou durante o envio da imagem.' };
+      }
+
+      const raw = this.sources.get(path)?.content;
+      if (raw === undefined) {
+        return { ok: false, message: 'O conteúdo do canvas não está disponível.' };
+      }
+
+      let blockId: string | null = null;
+      const next = applyBoardMutation(raw, (board) => {
+        const added = addImageBlock(board, ref, placement);
+        blockId = added.blockId;
+        return added.board;
+      });
+      if (next === null || blockId === null) {
+        return { ok: false, message: 'Não foi possível inserir a imagem no canvas.' };
+      }
+
+      this.stageContentEdit(slug, path, 'board', next, new Date().toISOString());
+      return { ok: true, ref, blockId };
+    } catch (error) {
+      return {
+        ok: false,
+        message: describeError(error, 'Não foi possível gravar a imagem em anexos/.')
+      };
+    } finally {
+      if (this.fileOperationBusy === 'image') {
+        this.fileOperationBusy = null;
+      }
+    }
+  }
+
+  /** Lê um anexo do projeto ativo, restrito à pasta `anexos/`. */
+  async readAttachment(relativePath: string): Promise<Blob> {
+    const slug = this.slug;
+    if (slug === null || this.status !== 'ready') {
+      throw new Error('Não há um projeto ativo para ler o anexo.');
+    }
+    const clean = relativePath.trim();
+    const segments = clean.split('/');
+    if (
+      segments[0] !== 'anexos' ||
+      segments.length < 2 ||
+      clean.includes('\\') ||
+      segments.some((segment) => segment === '' || segment === '.' || segment === '..')
+    ) {
+      throw new Error('Caminho de anexo inválido.');
+    }
+    return this.storage.readBinary(projectFilePath(slug, clean));
   }
 
   private stageContentEdit(

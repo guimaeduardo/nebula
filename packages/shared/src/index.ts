@@ -5,9 +5,13 @@ export {
   type ThemeId
 } from './theme';
 export {
+  MAX_ATTACHMENT_BYTES,
   STORAGE_ERROR_CODES,
+  SUPPORTED_ATTACHMENT_EXTENSIONS,
   SUPPORTED_FILE_EXTENSIONS,
+  attachmentContentType,
   isStorageErrorCode,
+  isSupportedAttachmentExtension,
   isSupportedExtension,
   type ApiErrorBody,
   type HealthResponse,
@@ -85,6 +89,12 @@ export {
   type ProjectFileKind
 } from './artifacts';
 export {
+  parseBlockMarkdown,
+  parseInlineMarkdown,
+  type MarkdownBlock,
+  type MarkdownInlineToken
+} from './markdown';
+export {
   extractFirstHeading,
   extractTags,
   extractWikilinks,
@@ -94,6 +104,23 @@ export {
   type TagOccurrence,
   type WikilinkOccurrence
 } from './content';
+export {
+  BOARD_BLOCK_DEFAULTS,
+  BOARD_BLOCK_MIN_HEIGHT,
+  BOARD_BLOCK_MIN_WIDTH,
+  addEdge,
+  addImageBlock,
+  addNoteRefBlock,
+  addTextBlock,
+  applyBoardMutation,
+  removeBlock,
+  removeEdge,
+  updateBlock,
+  updateEdge,
+  type BoardBlockPatch,
+  type BoardWithBlock,
+  type BoardWithEdge
+} from './board';
 export {
   addCard,
   addChecklistItem,

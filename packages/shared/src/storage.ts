@@ -1,4 +1,28 @@
 export const SUPPORTED_FILE_EXTENSIONS = ['.md', '.json'] as const;
+export const SUPPORTED_ATTACHMENT_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'] as const;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+const ATTACHMENT_CONTENT_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif'
+};
+
+export function attachmentContentType(fileName: string): string | null {
+  const lower = fileName.toLowerCase();
+  for (const extension of SUPPORTED_ATTACHMENT_EXTENSIONS) {
+    if (lower.endsWith(extension)) {
+      return ATTACHMENT_CONTENT_TYPES[extension] ?? null;
+    }
+  }
+  return null;
+}
+
+export function isSupportedAttachmentExtension(fileName: string): boolean {
+  return attachmentContentType(fileName) !== null;
+}
 
 export const STORAGE_ERROR_CODES = [
   'invalid_path',
