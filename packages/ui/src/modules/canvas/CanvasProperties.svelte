@@ -2,6 +2,8 @@
   import { untrack } from 'svelte';
   import type { BoardBlock, BoardBlockPatch, BoardEdge } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
 
   interface NoteOption {
     path: string;
@@ -22,6 +24,9 @@
   let { block, edge, notes, onUpdateBlock, onUpdateEdge, onDelete, onEditText, onOpenNote }: Props =
     $props();
 
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
+
   let tagDraft = $state('');
   let labelDraft = $state(untrack(() => edge?.label ?? ''));
 
@@ -29,10 +34,10 @@
     block === null
       ? ''
       : block.type === 'text'
-        ? 'Bloco de texto'
+        ? t.canvas.properties.typeText
         : block.type === 'note-ref'
-          ? 'Nota vinculada'
-          : 'Bloco de imagem'
+          ? t.canvas.properties.typeNote
+          : t.canvas.properties.typeImage
   );
 
   const selectedNoteExists = $derived(
@@ -74,7 +79,7 @@
   }
 </script>
 
-<aside class="canvas-properties" aria-label="Propriedades do canvas">
+<aside class="canvas-properties" aria-label={t.canvas.properties.panelAria}>
   {#if block !== null}
     <header class="canvas-properties__header">
       <span class="canvas-properties__eyebrow">{typeLabel}</span>
@@ -83,18 +88,16 @@
 
     <section class="canvas-properties__section">
       {#if block.type === 'text'}
-        <p class="canvas-properties__hint">
-          Duplo clique no bloco para editar o texto. Aceita [[wikilinks]] e #tags.
-        </p>
+        <p class="canvas-properties__hint">{t.canvas.properties.textHint}</p>
         <button
           type="button"
           class="canvas-properties__button"
           onclick={() => onEditText()}
         >
-          Editar texto
+          {t.canvas.properties.editText}
         </button>
       {:else if block.type === 'note-ref'}
-        <label class="canvas-properties__label" for="canvas-note-ref">Nota vinculada</label>
+        <label class="canvas-properties__label" for="canvas-note-ref">{t.canvas.properties.linkedNote}</label>
         <select
           id="canvas-note-ref"
           class="canvas-properties__control"
@@ -103,7 +106,7 @@
         >
           {#if !selectedNoteExists}
             <option value={block.ref ?? ''}>
-              {block.ref ? `${block.ref} (ausente)` : 'Selecione uma nota…'}
+              {block.ref ? t.canvas.properties.missingRef(block.ref) : t.canvas.properties.selectNote}
             </option>
           {/if}
           {#each notes as note (note.path)}
@@ -116,19 +119,19 @@
             class="canvas-properties__button"
             onclick={() => onOpenNote(block.ref ?? '')}
           >
-            Abrir nota
+            {t.canvas.properties.openNote}
           </button>
         {/if}
       {:else}
         <p class="canvas-properties__hint">
-          A imagem é carregada de <code>anexos/</code> através do adaptador de armazenamento.
+          {t.canvas.properties.imageHintBefore} <code>anexos/</code> {t.canvas.properties.imageHintAfter}
         </p>
-        <code class="canvas-properties__ref">{block.ref ?? 'sem referência'}</code>
+        <code class="canvas-properties__ref">{block.ref ?? t.canvas.block.noReference}</code>
       {/if}
     </section>
 
     <section class="canvas-properties__section">
-      <span class="canvas-properties__label">Tags do bloco</span>
+      <span class="canvas-properties__label">{t.canvas.properties.tagsLabel}</span>
       {#if block.tags.length > 0}
         <div class="canvas-properties__tags">
           {#each block.tags as tag (tag)}
@@ -136,8 +139,8 @@
               #{tag}
               <button
                 type="button"
-                aria-label={`Remover tag ${tag}`}
-                title={`Remover #${tag}`}
+                aria-label={t.canvas.properties.removeTagAria(tag)}
+                title={t.canvas.properties.removeTagTitle(tag)}
                 onclick={() => removeTag(tag)}
               >
                 <Icon name="x" size={10} />
@@ -149,35 +152,35 @@
       <input
         class="canvas-properties__control"
         type="text"
-        placeholder="Adicionar tag e Enter"
-        aria-label="Adicionar tag"
+        placeholder={t.canvas.properties.addTagPlaceholder}
+        aria-label={t.canvas.properties.addTagAria}
         bind:value={tagDraft}
         onkeydown={handleTagKeydown}
       />
     </section>
 
     <section class="canvas-properties__section canvas-properties__section--meta">
-      <span>x {block.x} · y {block.y}</span>
-      <span>{block.w} × {block.h}</span>
+      <span>x {formatNumber(block.x, locale)} · y {formatNumber(block.y, locale)}</span>
+      <span>{formatNumber(block.w, locale)} × {formatNumber(block.h, locale)}</span>
     </section>
 
     <button type="button" class="canvas-properties__delete" onclick={() => onDelete()}>
       <Icon name="trash" size={14} />
-      Excluir bloco
+      {t.canvas.properties.deleteBlock}
     </button>
   {:else if edge !== null}
     <header class="canvas-properties__header">
-      <span class="canvas-properties__eyebrow">Ligação</span>
+      <span class="canvas-properties__eyebrow">{t.canvas.properties.edge}</span>
       <code class="canvas-properties__id">{edge.id}</code>
     </header>
 
     <section class="canvas-properties__section">
-      <label class="canvas-properties__label" for="canvas-edge-label">Rótulo</label>
+      <label class="canvas-properties__label" for="canvas-edge-label">{t.canvas.properties.label}</label>
       <input
         id="canvas-edge-label"
         class="canvas-properties__control"
         type="text"
-        placeholder="Ex.: detalha"
+        placeholder={t.canvas.properties.labelPlaceholder}
         bind:value={labelDraft}
         onblur={commitEdgeLabel}
         onkeydown={(event) => {
@@ -193,16 +196,13 @@
 
     <button type="button" class="canvas-properties__delete" onclick={() => onDelete()}>
       <Icon name="trash" size={14} />
-      Excluir ligação
+      {t.canvas.properties.deleteEdge}
     </button>
   {:else}
     <div class="canvas-properties__empty">
       <span class="canvas-properties__empty-icon"><Icon name="board" size={20} /></span>
-      <strong>Nenhum item selecionado</strong>
-      <p>
-        Clique num bloco ou ligação para ver as propriedades. Arraste do círculo de um bloco
-        selecionado para criar uma seta.
-      </p>
+      <strong>{t.canvas.properties.emptyTitle}</strong>
+      <p>{t.canvas.properties.emptyHint}</p>
     </div>
   {/if}
 </aside>

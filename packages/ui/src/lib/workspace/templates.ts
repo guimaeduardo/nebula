@@ -28,7 +28,7 @@ export function serializeJson(value: unknown): string {
 export function createEmptyKanban(): KanbanFile {
   return {
     id: createArtifactId('kanban'),
-    title: 'Novo kanban',
+    title: 'Novo Kanban',
     columns: [{ id: 'col-todo', title: 'A fazer', cardIds: [] }],
     cards: {}
   };
@@ -37,7 +37,7 @@ export function createEmptyKanban(): KanbanFile {
 export function createEmptyBoard(): BoardFile {
   return {
     id: createArtifactId('board'),
-    title: 'Novo board',
+    title: 'Novo Board',
     width: 1920,
     height: 1080,
     blocks: [],
@@ -60,7 +60,7 @@ function uniquePath(
     }
     counter += 1;
   }
-  throw new Error('Não foi possível gerar um nome único para o novo ficheiro.');
+  throw new Error('Não foi possível gerar um nome único para o novo arquivo.');
 }
 
 export interface NewArtifact {
@@ -69,7 +69,7 @@ export interface NewArtifact {
   content: string;
 }
 
-/** Gera o nome e o conteúdo mínimo de um novo ficheiro sem tocar no disco. */
+/** Gera o nome e o conteúdo mínimo de um novo arquivo sem tocar no disco. */
 export function buildNewArtifact(
   kind: ProjectFileKind,
   existingPaths: Iterable<string>
@@ -101,7 +101,7 @@ export function buildNewArtifact(
 
 const BEM_VINDO = `# Bem-vindo ao Nebula
 
-Este é um projecto de exemplo para explorar o workspace local-first.
+Este é um projeto de exemplo para explorar o workspace local-first.
 
 - Veja [[Como organizar o projeto]] para entender a estrutura em disco.
 - Siga os [[Primeiros passos]] para começar a criar.
@@ -111,7 +111,7 @@ Este é um projecto de exemplo para explorar o workspace local-first.
 
 const COMO_ORGANIZAR = `# Como organizar o projeto
 
-Cada universo vive numa pasta dentro de \`projetos/\`. As notas ficam em \`notas/\` e os quadros em \`boards/\`.
+Cada universo vive numa pasta dentro de \`projetos/\`. As notas ficam em \`notas/\` e os Boards em \`boards/\`.
 
 Use [[Bem-vindo ao Nebula]] como ponto de partida e consulte os [[Primeiros passos]] quando quiser experimentar.
 
@@ -121,7 +121,7 @@ Use [[Bem-vindo ao Nebula]] como ponto de partida e consulte os [[Primeiros pass
 const PRIMEIROS_PASSOS = `# Primeiros passos
 
 1. Crie notas com **+ Nota** e conecte-as usando \`[[wikilinks]]\`.
-2. Organize o trabalho no kanban de exemplo em [[Tarefas do Projeto]] ou abra o board [[Mapa de Ideias]].
+2. Organize o trabalho no Kanban de exemplo em [[Tarefas do Projeto]] ou abra o Board [[Mapa de Ideias]].
 3. Volte ao [[Bem-vindo ao Nebula]] sempre que precisar.
 
 #nebula #produtividade

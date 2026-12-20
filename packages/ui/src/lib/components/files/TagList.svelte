@@ -1,30 +1,34 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 </script>
 
 <div class="tag-list">
   {#if session.snapshot.tags.length === 0}
     <p class="tag-list__empty">
-      As tags escritas como <code>#ideia</code> nas notas, cards e blocos aparecem aqui.
+      {t.tagList.emptyBefore} <code>#ideia</code> {t.tagList.emptyAfter}
     </p>
   {:else}
-    <div class="tag-list__items" role="group" aria-label="Tags do projecto">
+    <div class="tag-list__items" role="group" aria-label={t.tagList.groupAria}>
       {#each session.snapshot.tags as tag (tag.tag)}
         <button
           type="button"
           class="tag"
           class:tag--active={session.tagFilter === tag.tag}
           aria-pressed={session.tagFilter === tag.tag}
-          title={`Filtrar ficheiros com #${tag.tag}`}
+          title={t.tagList.filterTitle(tag.tag)}
           onclick={() => session.toggleTag(tag.tag)}
         >
           <span class="tag__hash" aria-hidden="true"><Icon name="hash" size={12} /></span>
           <span class="tag__name">{tag.tag}</span>
-          <span class="tag__count">{tag.count}</span>
+          <span class="tag__count">{formatNumber(tag.count, locale)}</span>
         </button>
       {/each}
     </div>

@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { GraphNodeKind } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import {
     GRAPH_NODE_KINDS,
     graphHasActiveFilters,
@@ -34,12 +35,8 @@
     onClose
   }: Props = $props();
 
-  const kindLabels: Record<GraphNodeKind, string> = {
-    note: 'Notas',
-    kanban: 'Kanbans',
-    board: 'Boards'
-  };
-
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
   const hasActiveFilters = $derived(graphHasActiveFilters(filters));
 
   function handleTagChange(event: Event): void {
@@ -48,8 +45,8 @@
   }
 </script>
 
-<div class="graph-controls" role="toolbar" aria-label={copy.starMap.filtersLabel}>
-  <div class="graph-controls__group" role="group" aria-label="Tipos de nó">
+<div class="graph-controls" role="toolbar" aria-label={t.starMap.filtersLabel}>
+  <div class="graph-controls__group" role="group" aria-label={t.starMap.filterKindsAria}>
     {#each GRAPH_NODE_KINDS as kind (kind)}
       <button
         type="button"
@@ -59,7 +56,7 @@
         onclick={() => onToggleKind(kind)}
       >
         <span class="filter-chip__mark" aria-hidden="true"></span>
-        {kindLabels[kind]}
+        {t.starMap.kindFilters[kind]}
       </button>
     {/each}
   </div>
@@ -67,9 +64,9 @@
   <span class="graph-controls__divider" aria-hidden="true"></span>
 
   <label class="graph-controls__field">
-    <span class="graph-controls__label">Tag</span>
+    <span class="graph-controls__label">{t.starMap.tag}</span>
     <select class="graph-controls__select" value={filters.tag ?? ''} onchange={handleTagChange}>
-      <option value="">Todas</option>
+      <option value="">{t.starMap.allTags}</option>
       {#each tags as tag (tag)}
         <option value={tag}>#{tag}</option>
       {/each}
@@ -82,24 +79,24 @@
       checked={filters.hideOrphans}
       onchange={onToggleOrphans}
     />
-    <span>{copy.starMap.hideIsolated(orphanCount)}</span>
+    <span>{t.starMap.hideIsolatedCount(formatNumber(orphanCount, locale))}</span>
   </label>
 
   {#if hasActiveFilters}
     <button type="button" class="graph-controls__clear" onclick={onClearFilters}>
-      Limpar filtros
+      {t.starMap.clearFilters}
     </button>
   {/if}
 
   <span class="graph-controls__count" aria-live="polite">
-    {visibleCount} de {totalCount} nós
+    {t.starMap.countVisible(formatNumber(visibleCount, locale), formatNumber(totalCount, locale))}
   </span>
 
   <button
     type="button"
     class="graph-controls__close"
-    aria-label="Voltar ao arquivo"
-    title="Voltar ao arquivo"
+    aria-label={t.topBar.backToFile}
+    title={t.topBar.backToFile}
     onclick={onClose}
   >
     <Icon name="x" size={15} />

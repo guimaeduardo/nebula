@@ -5,6 +5,8 @@
     type MarkdownInlineToken
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import CanvasImage from './CanvasImage.svelte';
   import type { CanvasRect } from './canvasGeometry';
   import type { CanvasWikilinkResolution } from './canvasWikilinks';
@@ -46,9 +48,15 @@
     resolveWikilink,
     onOpenWikilink
   }: Props = $props();
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   const typeLabel = $derived(
-    block.type === 'text' ? 'Texto' : block.type === 'note-ref' ? 'Nota' : 'Imagem'
+    block.type === 'text'
+      ? t.canvas.block.typeText
+      : block.type === 'note-ref'
+        ? t.canvas.block.typeNote
+        : t.canvas.block.typeImage
   );
 
   const markdownBlocks = $derived(
@@ -79,7 +87,7 @@
 </script>
 
 {#snippet inlineTokens(tokens: MarkdownInlineToken[])}
-  {#each tokens as token, index (index)}{@const resolution = token.type === 'wikilink' ? resolveWikilink(token.target) : null}{#if token.type === 'text'}{token.text}{:else if token.type === 'code'}<code class="canvas-md__code">{token.text}</code>{:else if token.type === 'strong'}<strong class="canvas-md__strong">{token.text}</strong>{:else if token.type === 'em'}<em class="canvas-md__em">{token.text}</em>{:else if token.type === 'tag'}<span class="canvas-md__tag" title={`#${token.tag}`}>{token.raw}</span>{:else if token.type === 'wikilink' && resolution !== null}<button type="button" class="canvas-md__wikilink" class:canvas-md__wikilink--missing={resolution.status !== 'resolved'} title={resolution.status === 'resolved' ? `Abrir ${resolution.path}` : resolution.status === 'ambiguous' ? `Wikilink ambíguo: [[${token.target}]]` : `Nota não encontrada: [[${token.target}]]`} onpointerdown={(event) => event.stopPropagation()} onclick={(event) => { event.stopPropagation(); onOpenWikilink(token.target); }}>{token.label}</button>{/if}{/each}
+  {#each tokens as token, index (index)}{@const resolution = token.type === 'wikilink' ? resolveWikilink(token.target) : null}{#if token.type === 'text'}{token.text}{:else if token.type === 'code'}<code class="canvas-md__code">{token.text}</code>{:else if token.type === 'strong'}<strong class="canvas-md__strong">{token.text}</strong>{:else if token.type === 'em'}<em class="canvas-md__em">{token.text}</em>{:else if token.type === 'tag'}<span class="canvas-md__tag" title={`#${token.tag}`}>{token.raw}</span>{:else if token.type === 'wikilink' && resolution !== null}<button type="button" class="canvas-md__wikilink" class:canvas-md__wikilink--missing={resolution.status !== 'resolved'} title={resolution.status === 'resolved' ? t.canvas.block.openWikilinkTitle(resolution.path) : resolution.status === 'ambiguous' ? t.canvas.block.ambiguousWikilinkTitle(token.target) : t.canvas.block.missingWikilinkTitle(token.target)} onpointerdown={(event) => event.stopPropagation()} onclick={(event) => { event.stopPropagation(); onOpenWikilink(token.target); }}>{token.label}</button>{/if}{/each}
 {/snippet}
 
 <div
@@ -92,13 +100,13 @@
   data-canvas-block
   data-block-id={block.id}
   role="group"
-  aria-label={`${typeLabel}: ${block.type === 'text' ? (block.content ?? 'vazio') : (block.ref ?? 'sem referência')}`}
+  aria-label={`${typeLabel}: ${block.type === 'text' ? (block.content ?? t.canvas.block.emptyContent) : (block.ref ?? t.canvas.block.noReference)}`}
   onpointerdown={(event) => onPointerDown(event, block)}
 >
   {#if block.type === 'note-ref' || block.tags.length > 0}
     <div class="canvas-block__header">
       {#if block.type === 'note-ref'}
-        <span class="canvas-block__type" title="Nota vinculada">
+        <span class="canvas-block__type" title={t.canvas.block.linkedNote}>
           <Icon name="note" size={12} />
         </span>
       {/if}
@@ -108,7 +116,7 @@
             <span class="canvas-block__tag">#{tag}</span>
           {/each}
           {#if block.tags.length > 3}
-            <span class="canvas-block__tag">+{block.tags.length - 3}</span>
+            <span class="canvas-block__tag">+{formatNumber(block.tags.length - 3, locale)}</span>
           {/if}
         </span>
       {/if}
@@ -121,7 +129,7 @@
         <textarea
           class="canvas-block__editor"
           value={draft}
-          aria-label="Conteúdo do bloco de texto"
+          aria-label={t.canvas.block.editorAria}
           use:focusEditor
           oninput={(event) => onDraftInput(event.currentTarget.value)}
           onblur={onCommitEdit}
@@ -144,7 +152,7 @@
           {/each}
         </div>
       {:else}
-        <p class="canvas-block__empty">Duplo clique para escrever…</p>
+        <p class="canvas-block__empty">{t.canvas.block.doubleClickEdit}</p>
       {/if}
     {:else if block.type === 'note-ref'}
       {#if block.ref && noteTitle !== null}
@@ -157,15 +165,15 @@
             onpointerdown={(event) => event.stopPropagation()}
             onclick={() => onOpenNote(block.ref ?? '')}
           >
-            Abrir nota
+            {t.canvas.block.openNote}
           </button>
         </div>
       {:else}
         <div class="canvas-block__note canvas-block__note--missing">
           <span class="canvas-block__note-title">
-            <Icon name="warning" size={13} /> Nota não encontrada
+            <Icon name="warning" size={13} /> {t.canvas.block.noteNotFound}
           </span>
-          <code class="canvas-block__note-path">{block.ref ?? 'sem referência'}</code>
+          <code class="canvas-block__note-path">{block.ref ?? t.canvas.block.noReference}</code>
         </div>
       {/if}
     {:else}
@@ -177,15 +185,15 @@
     <button
       type="button"
       class="canvas-block__port"
-      title="Arrastar para ligar a outro bloco"
-      aria-label="Criar ligação a partir deste bloco"
+      title={t.canvas.block.connectTitle}
+      aria-label={t.canvas.block.connectAria}
       onpointerdown={(event) => onConnectPointerDown(event, block)}
     ></button>
     <button
       type="button"
       class="canvas-block__resize"
-      title="Redimensionar bloco"
-      aria-label="Redimensionar bloco"
+      title={t.canvas.block.resizeTitle}
+      aria-label={t.canvas.block.resizeAria}
       onpointerdown={(event) => onResizePointerDown(event, block)}
     ></button>
   {/if}

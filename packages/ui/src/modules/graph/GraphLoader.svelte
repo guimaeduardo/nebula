@@ -2,7 +2,7 @@
   import { onMount, type Component } from 'svelte';
   import type { ProjectGraph } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
 
   interface Props {
     slug: string;
@@ -13,6 +13,7 @@
   }
 
   let { slug, graph, selectedPath, onOpenFile, onClose }: Props = $props();
+  const t = $derived(i18n.catalog);
 
   let GraphView = $state<Component<Props> | null>(null);
   let failed = $state(false);
@@ -41,12 +42,12 @@
 {:else if failed}
   <section class="graph-loader" role="alert">
     <span class="graph-loader__icon"><Icon name="warning" size={22} /></span>
-    <p>{copy.starMap.loadError}</p>
+    <p>{t.starMap.loadError}</p>
   </section>
 {:else}
   <section class="graph-loader" aria-live="polite">
     <span class="graph-loader__icon"><Icon name="graph" size={22} /></span>
-    <p>{copy.starMap.loading}</p>
+    <p>{t.starMap.loading}</p>
   </section>
 {/if}
 

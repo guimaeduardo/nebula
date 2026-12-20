@@ -15,7 +15,7 @@
     title,
     message,
     confirmLabel,
-    cancelLabel = 'Cancelar',
+    cancelLabel,
     danger = false,
     onConfirm,
     onCancel

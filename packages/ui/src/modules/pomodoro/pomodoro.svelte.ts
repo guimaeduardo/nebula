@@ -209,7 +209,7 @@ export class PomodoroController {
     return true;
   }
 
-  /** Carrega preferências do disco sem disparar nova gravação. */
+  /** Carrega preferências do disco sem disparar novo salvamento. */
   syncPreferences(next: PomodoroPreferences): void {
     const normalized = normalizePomodoroPreferences(next);
     if (normalized === null) {

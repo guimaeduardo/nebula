@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import type { EditorView } from '@codemirror/view';
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import type { SelectionRange } from '#lib/workspace/projectSession.svelte.ts';
   import {
@@ -36,6 +37,7 @@
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
+  const t = $derived(i18n.catalog);
 
   const notePath = session.selectedPath;
   const file = $derived(session.selectedFile);
@@ -49,12 +51,12 @@
 
   const saveLabel = $derived(
     session.saveStatus === 'saving'
-      ? 'A guardar…'
+      ? t.common.saveSaving
       : session.saveStatus === 'saved'
-        ? 'Guardado'
+        ? t.common.saveSaved
         : session.saveStatus === 'error'
-          ? 'Não guardado'
-          : 'Sem alterações'
+          ? t.common.saveNotSaved
+          : t.common.saveIdle
   );
 
   $effect(() => {
@@ -86,51 +88,51 @@
     const canLink = wikilinkTargetFromSelection(text) !== null;
     const canTag = tagFromSelection(text) !== null;
     const hasText = text.trim().length > 0;
-    const busyReason = 'Aguarde a operação atual.';
+    const busyReason = t.notes.busy;
 
     const kanbanDescription = busy
       ? busyReason
       : kanban.available
-        ? `Adicionar a “${kanban.title}” · ${kanban.columnTitle}`
+        ? t.notes.kanbanTarget(kanban.title ?? '', kanban.columnTitle ?? '')
         : kanban.reason;
 
     return [
       {
         id: 'bold',
-        label: 'Negrito',
+        label: t.notes.bold,
         disabled: busy,
         onSelect: () => runFormat(formatBold)
       },
       {
         id: 'italic',
-        label: 'Itálico',
+        label: t.notes.italic,
         disabled: busy,
         onSelect: () => runFormat(formatItalic)
       },
       {
         id: 'heading',
-        label: 'Título',
-        description: 'Aplicar ou remover título nas linhas selecionadas',
+        label: t.notes.heading,
+        description: t.notes.headingDescription,
         disabled: busy,
         actions: [
           {
             id: 'h1',
             label: 'H1',
-            title: 'Título 1 (#)',
+            title: t.notes.h1Title,
             disabled: busy,
             onSelect: () => runFormat(formatHeading(1))
           },
           {
             id: 'h2',
             label: 'H2',
-            title: 'Título 2 (##)',
+            title: t.notes.h2Title,
             disabled: busy,
             onSelect: () => runFormat(formatHeading(2))
           },
           {
             id: 'h3',
             label: 'H3',
-            title: 'Título 3 (###)',
+            title: t.notes.h3Title,
             disabled: busy,
             onSelect: () => runFormat(formatHeading(3))
           }
@@ -138,22 +140,22 @@
       },
       {
         id: 'wikilink',
-        label: '[[Link]]',
+        label: t.notes.wikilinkLabel,
         separatorBefore: true,
         disabled: busy || !canLink,
-        description: canLink ? undefined : 'Selecione um texto numa só linha.',
+        description: canLink ? undefined : t.notes.wikilinkUnavailable,
         onSelect: () => runFormat(formatWikilink)
       },
       {
         id: 'tag',
-        label: '#tag',
+        label: t.notes.tagLabel,
         disabled: busy || !canTag,
-        description: canTag ? undefined : 'A seleção não forma uma tag válida.',
+        description: canTag ? undefined : t.notes.tagUnavailable,
         onSelect: () => runFormat(formatTag)
       },
       {
         id: 'extract',
-        label: 'Extrair para nova nota',
+        label: t.notes.extract,
         separatorBefore: true,
         disabled: busy || !hasText,
         onSelect: () => {
@@ -162,9 +164,9 @@
       },
       {
         id: 'kanban',
-        label: 'Enviar para Kanban',
+        label: t.notes.sendToKanban,
         disabled: busy || !hasText || !kanban.available,
-        description: hasText ? kanbanDescription : 'A seleção está vazia.',
+        description: hasText ? kanbanDescription : t.notes.selectionEmpty,
         onSelect: () => {
           void performKanban();
         }
@@ -295,7 +297,7 @@
     const mountedPath = notePath;
     view = createNoteEditor(host, {
       doc: session.draftContent,
-      ariaLabel: `Conteúdo da nota ${file?.title ?? ''}`,
+      ariaLabel: i18n.catalog.notes.contentAria(file?.title ?? ''),
       getFiles: () => session.snapshot.files,
       getCurrentPath: () => session.selectedPath,
       onOpenWikilink: (target) => {
@@ -325,7 +327,7 @@
       <span class="note-editor__icon" aria-hidden="true"><Icon name="note" size={17} /></span>
       <div class="note-editor__meta">
         <span class="note-editor__path">{file.path}</span>
-        <span class="note-editor__hint">Markdown Live Preview · edição directa</span>
+        <span class="note-editor__hint">{t.notes.livePreviewHint}</span>
       </div>
       <span class="save-state save-state--{session.saveStatus}" role="status" aria-live="polite">
         <span class="save-state__dot" aria-hidden="true"></span>
@@ -337,7 +339,7 @@
       <div class="note-editor__error" role="alert">
         <span>{session.saveError}</span>
         <button type="button" onclick={() => void session.flushPendingSave()}>
-          Tentar novamente
+          {t.common.tryAgain}
         </button>
       </div>
     {/if}
@@ -348,7 +350,7 @@
         role={notice.tone === 'error' ? 'alert' : 'status'}
       >
         <span>{notice.text}</span>
-        <button type="button" aria-label="Fechar aviso" title="Fechar aviso" onclick={() => showNotice(null)}>
+        <button type="button" aria-label={t.common.closeNotice} title={t.common.closeNotice} onclick={() => showNotice(null)}>
           <Icon name="x" size={13} />
         </button>
       </div>
@@ -358,16 +360,16 @@
       <div
         class="note-editor__host"
         role="group"
-        aria-label="Área do editor"
+        aria-label={t.notes.editorAreaAria}
         bind:this={host}
         oncontextmenu={handleContextMenu}
       ></div>
     </div>
 
     <footer class="note-editor__footer">
-      <span>Markdown · gravação automática após uma pausa</span>
+      <span>{t.notes.autoSaveHint}</span>
       <span class="note-editor__footer-hint">
-        Ctrl/Cmd+Clique abre wikilinks na linha activa
+        {t.notes.wikilinkHint}
       </span>
     </footer>
 

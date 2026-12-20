@@ -1,17 +1,18 @@
 <script lang="ts">
   import type { ThemeId } from '@nebula/shared';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { THEME_OPTIONS, themeState } from '#lib/themes/theme.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import Icon from './Icon.svelte';
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
 
   const hasOverride = $derived(
     workspace.activeProject !== null && workspace.activeProject.manifest.theme !== null
   );
   const scopeLabel = $derived(
-    hasOverride ? copy.sector.themeOverride : copy.sector.globalTheme
+    hasOverride ? t.sector.themeOverride : t.sector.globalTheme
   );
 
   let pointerInteraction = false;

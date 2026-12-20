@@ -1,12 +1,13 @@
 <script lang="ts">
   import Modal from '#lib/components/common/Modal.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
   import ProjectSettingsDialog from './ProjectSettingsDialog.svelte';
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
 
   let open = $state(false);
   let container: HTMLDivElement | null = $state(null);
@@ -21,7 +22,7 @@
 
   const label = $derived(
     workspace.activeProject?.manifest.name ??
-      (workspace.projects.length > 0 ? copy.sector.select : copy.sector.none)
+      (workspace.projects.length > 0 ? t.sector.select : t.sector.none)
   );
 
   async function choose(slug: string): Promise<void> {
@@ -85,7 +86,7 @@
     disabled={disabled}
     aria-haspopup="menu"
     aria-expanded={open}
-    title={disabled ? copy.sector.unavailable : copy.sector.select}
+    title={disabled ? t.sector.unavailable : t.sector.select}
     onclick={() => (open = !open)}
   >
     {#if workspace.activeProject?.manifest.icon}
@@ -98,8 +99,8 @@
   </button>
 
   {#if open}
-    <div class="menu" role="menu" aria-label={copy.sector.menuLabel}>
-      <p class="menu__heading">{copy.sector.heading}</p>
+    <div class="menu" role="menu" aria-label={t.sector.menuLabel}>
+      <p class="menu__heading">{t.sector.heading}</p>
       <div class="menu__list">
         {#each workspace.projects as project (project.slug)}
           <button
@@ -134,12 +135,12 @@
 
       <button type="button" class="menu__action" role="menuitem" onclick={openCreate}>
         <Icon name="plus" size={15} />
-        <span>{copy.sector.create}</span>
+        <span>{t.sector.create}</span>
       </button>
       {#if workspace.activeProject}
         <button type="button" class="menu__action" role="menuitem" onclick={openSettings}>
           <Icon name="sliders" size={15} />
-          <span>{copy.sector.settings}</span>
+          <span>{t.sector.settings}</span>
         </button>
       {/if}
     </div>
@@ -147,9 +148,9 @@
 </div>
 
 {#if showCreate}
-  <Modal title={copy.sector.create} onClose={() => (showCreate = false)}>
+  <Modal title={t.sector.create} onClose={() => (showCreate = false)}>
     <ProjectForm
-      submitLabel={copy.sector.createSubmit}
+      submitLabel={t.sector.createSubmit}
       busy={workspace.busy}
       error={workspace.operationError}
       showExample

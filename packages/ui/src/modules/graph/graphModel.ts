@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, type LocaleId } from '@nebula/shared';
 import type {
   GraphEdge,
   GraphNode,
@@ -6,12 +7,6 @@ import type {
 } from '@nebula/core-indexer';
 
 export const GRAPH_NODE_KINDS: readonly GraphNodeKind[] = ['note', 'kanban', 'board'];
-
-export const GRAPH_KIND_LABELS: Record<GraphNodeKind, string> = {
-  note: 'Nota',
-  kanban: 'Kanban',
-  board: 'Board'
-};
 
 export interface GraphFilters {
   kinds: Record<GraphNodeKind, boolean>;
@@ -125,14 +120,17 @@ export function visibleNeighbors(
   return result;
 }
 
-export function collectGraphTags(graph: ProjectGraph): string[] {
+export function collectGraphTags(
+  graph: ProjectGraph,
+  locale: LocaleId = DEFAULT_LOCALE
+): string[] {
   const tags = new Set<string>();
   for (const node of graph.nodes) {
     for (const tag of node.tags) {
       tags.add(tag);
     }
   }
-  return [...tags].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+  return [...tags].sort((a, b) => a.localeCompare(b, locale, { sensitivity: 'base' }));
 }
 
 export function graphHasActiveFilters(filters: GraphFilters): boolean {

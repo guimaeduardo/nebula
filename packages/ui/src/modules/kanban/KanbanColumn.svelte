@@ -4,6 +4,8 @@
     KanbanColumn as KanbanColumnModel
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import type { DropTarget } from './kanbanDrag.svelte.ts';
   import KanbanCard from './KanbanCard.svelte';
 
@@ -54,6 +56,9 @@
     onCardDragStart,
     onColumnDragStart
   }: Props = $props();
+
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   let menuOpen = $state(false);
   let menuEl = $state<HTMLDivElement | null>(null);
@@ -177,14 +182,14 @@
   class:column--drop-end={columnDropEnd}
   class:column--drop-active={cardDrop !== null}
   data-kanban-column={column.id}
-  aria-label={`Coluna ${column.title}`}
+  aria-label={t.kanban.column.aria(column.title)}
 >
   <header class="column__header">
     <button
       type="button"
       class="column__handle"
-      aria-label={`Arrastar coluna ${column.title}`}
-      title="Arrastar coluna"
+      aria-label={t.kanban.column.dragAria(column.title)}
+      title={t.kanban.column.dragTitle}
       onpointerdown={handleColumnDragPointerDown}
     >
       <Icon name="grip" size={14} />
@@ -195,27 +200,32 @@
         bind:this={renameInput}
         class="column__rename"
         type="text"
-        aria-label="Nome da coluna"
+        aria-label={t.kanban.column.nameAria}
         bind:value={titleDraft}
         onkeydown={handleRenameKeydown}
         onblur={handleRenameBlur}
       />
     {:else}
-      <h3 class="column__title" title="Duplo clique para renomear" ondblclick={startRename}>
+      <h3 class="column__title" title={t.kanban.column.renameHint} ondblclick={startRename}>
         {column.title}
       </h3>
     {/if}
 
-    <span class="column__count" title={`${cards.length} cartões`}>{cards.length}</span>
+    <span
+      class="column__count"
+      title={t.kanban.column.countTitle(cards.length, formatNumber(cards.length, locale))}
+    >
+      {formatNumber(cards.length, locale)}
+    </span>
 
     <div class="column__menu-wrap">
       <button
         type="button"
         class="icon-button icon-button--small"
-        aria-label={`Opções da coluna ${column.title}`}
+        aria-label={t.kanban.column.optionsAria(column.title)}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        title="Opções da coluna"
+        title={t.kanban.column.optionsTitle}
         onclick={() => (menuOpen = !menuOpen)}
       >
         <Icon name="more" size={16} />
@@ -229,7 +239,7 @@
             role="menuitem"
             onclick={() => handleMenuAction(startRename)}
           >
-            Renomear coluna
+            {t.kanban.column.rename}
           </button>
           <button
             type="button"
@@ -238,7 +248,7 @@
             disabled={index === 0}
             onclick={() => handleMenuAction(() => onMoveColumn(column.id, -1))}
           >
-            Mover para esquerda
+            {t.kanban.column.moveLeft}
           </button>
           <button
             type="button"
@@ -247,7 +257,7 @@
             disabled={index === totalColumns - 1}
             onclick={() => handleMenuAction(() => onMoveColumn(column.id, 1))}
           >
-            Mover para direita
+            {t.kanban.column.moveRight}
           </button>
           <div class="column__menu-separator" role="separator"></div>
           <button
@@ -256,7 +266,7 @@
             role="menuitem"
             onclick={() => handleMenuAction(() => onDeleteColumn(column.id))}
           >
-            Excluir coluna{cards.length > 0 ? ` (${cards.length} cartões)` : ''}
+            {t.kanban.column.delete(cards.length, formatNumber(cards.length, locale))}
           </button>
         </div>
       {/if}
@@ -278,7 +288,7 @@
     {/each}
 
     {#if cards.length === 0 && !composerOpen}
-      <p class="column__empty">Sem cartões</p>
+      <p class="column__empty">{t.kanban.column.empty}</p>
     {/if}
   </div>
 
@@ -289,22 +299,22 @@
           bind:this={composerInput}
           class="composer__input"
           type="text"
-          placeholder="Título do cartão"
-          aria-label={`Novo cartão em ${column.title}`}
+          placeholder={t.kanban.column.cardTitlePlaceholder}
+          aria-label={t.kanban.column.newCardAria(column.title)}
           bind:value={newCardTitle}
           onkeydown={handleComposerKeydown}
         />
         <div class="composer__actions">
-          <span class="composer__hint">Enter adiciona · Esc fecha</span>
+          <span class="composer__hint">{t.kanban.column.composerHint}</span>
           <button type="submit" class="composer__submit" disabled={newCardTitle.trim().length === 0}>
-            Adicionar
+            {t.kanban.column.add}
           </button>
         </div>
       </form>
     {:else}
       <button type="button" class="column__add" onclick={() => (composerOpen = true)}>
         <Icon name="plus" size={13} />
-        Adicionar cartão
+        {t.kanban.column.addCard}
       </button>
     {/if}
   </footer>

@@ -14,6 +14,10 @@ export const ptBR = {
     saveChanges: 'Salvar alterações',
     creating: 'Criando…',
     opening: 'Abrindo…',
+    saveSaving: 'Salvando…',
+    saveSaved: 'Salvo',
+    saveNotSaved: 'Não salvo',
+    saveIdle: 'Sem alterações',
     optional: 'opcional'
   },
   starMap: {
@@ -28,7 +32,44 @@ export const ptBR = {
     filteredEmptyHint: 'Ajuste os tipos, a tag ou a visibilidade dos astros isolados.',
     describe: (nodes: number, edges: number) =>
       `Mapa estelar de ${nodes} nós e ${edges} conexões. Arraste para mover, use a roda para ampliar.`,
-    degreeInFullMap: (degree: number) => `${degree} no mapa estelar completo`
+    degreeInFullMap: (degree: number) => `${degree} no mapa estelar completo`,
+    openError: 'Não foi possível abrir o arquivo selecionado. Tente novamente.',
+    emptyTitle: 'Ainda não há nós neste projeto',
+    filteredEmptyTitle: 'Nenhum nó corresponde aos filtros',
+    clearFilters: 'Limpar filtros',
+    focusFileTitle: 'Focar o arquivo atualmente aberto',
+    focusFile: 'Focar arquivo aberto',
+    zoomControlsAria: 'Controle de zoom',
+    zoomIn: 'Aproximar',
+    zoomOut: 'Afastar',
+    fitAllAria: 'Enquadrar todos os nós visíveis',
+    fitAllTitle: 'Enquadrar (0)',
+    fit: 'Enquadrar',
+    filterKindsAria: 'Tipos de nó',
+    kinds: {
+      note: 'Nota',
+      kanban: 'Kanban',
+      board: 'Board'
+    },
+    kindFilters: {
+      note: 'Notas',
+      kanban: 'Kanbans',
+      board: 'Boards'
+    },
+    tag: 'Tag',
+    allTags: 'Todas',
+    countVisible: (visible: string, total: string) => `${visible} de ${total} nós`,
+    hideIsolatedCount: (count: string) => `Ocultar astros isolados (${count})`,
+    degreeInFullMapCount: (degree: string) => `${degree} no mapa estelar completo`,
+    describeCounts: (nodes: string, edges: string) =>
+      `Mapa estelar de ${nodes} nós e ${edges} conexões. Arraste para mover, use a roda para ampliar.`,
+    focusHint: (title: string) => `Nó focado: ${title}. Pressione Enter para abrir.`,
+    nodeCardAria: 'Nó focado',
+    clearFocus: 'Limpar foco',
+    nodeTagsAria: 'Tags do nó',
+    neighbors: (count: number, formatted: string) =>
+      count === 1 ? `${formatted} vizinho visível` : `${formatted} vizinhos visíveis`,
+    openFile: 'Abrir arquivo'
   },
   probe: {
     title: 'Sonda',
@@ -265,6 +306,288 @@ export const ptBR = {
       label: 'Calendário',
       aria: (date: string) => `Voltar ao calendário · ${date}`
     }
+  },
+  notes: {
+    livePreviewHint: 'Markdown Live Preview · edição direta',
+    autoSaveHint: 'Markdown · salvamento automático após uma pausa',
+    wikilinkHint: 'Ctrl/Cmd+Clique abre wikilinks na linha ativa',
+    editorAreaAria: 'Área do editor',
+    contentAria: (title: string) =>
+      title.length > 0 ? `Conteúdo da nota ${title}` : 'Conteúdo da nota',
+    menuAria: 'Ações da seleção',
+    bold: 'Negrito',
+    italic: 'Itálico',
+    heading: 'Título',
+    headingDescription: 'Aplicar ou remover título nas linhas selecionadas',
+    h1Title: 'Título 1 (#)',
+    h2Title: 'Título 2 (##)',
+    h3Title: 'Título 3 (###)',
+    wikilinkLabel: '[[Link]]',
+    wikilinkUnavailable: 'Selecione um texto em uma só linha.',
+    tagLabel: '#tag',
+    tagUnavailable: 'A seleção não forma uma tag válida.',
+    extract: 'Extrair para nova nota',
+    sendToKanban: 'Enviar para Kanban',
+    selectionEmpty: 'A seleção está vazia.',
+    busy: 'Aguarde a operação atual.',
+    kanbanTarget: (kanbanTitle: string, columnTitle: string) =>
+      `Adicionar a “${kanbanTitle}” · ${columnTitle}`,
+    checkboxComplete: 'Concluir tarefa',
+    checkboxReopen: 'Reabrir tarefa',
+    openWikilinkTitle: (target: string) => `Abrir ${target}`,
+    kinds: {
+      note: 'Nota',
+      kanban: 'Kanban',
+      board: 'Board'
+    }
+  },
+  kanban: {
+    label: 'Kanban',
+    unavailable: 'Kanban indisponível',
+    invalidFile: 'O arquivo .kanban.json não contém uma estrutura válida.',
+    contentUnavailable: 'O conteúdo do Kanban não está disponível.',
+    contentUnavailableSession: 'O conteúdo do Kanban não está disponível na sessão.',
+    updateUnsafe: 'Não foi possível atualizar o Kanban com segurança.',
+    updateFailed: 'Não foi possível atualizar o Kanban.',
+    newColumn: 'Nova coluna',
+    linkedNoteMissing: (path: string) => `Nota vinculada não encontrada: ${path}`,
+    openLinkedFailed: 'Não foi possível abrir a nota vinculada.',
+    pomodoroBusy:
+      'Já existe um Pomodoro em andamento. Conclua ou reinicie o ciclo atual antes de focar outro Card.',
+    footerHint:
+      'Arraste pelo ícone de alça · menu da coluna e seletor no Card como alternativa',
+    autoSaveHint: 'Salvamento automático após uma pausa',
+    deleteColumnTitle: 'Excluir coluna',
+    deleteColumnMessage: (title: string, count: number, formattedCount: string) =>
+      `Excluir a coluna “${title}” e ${formattedCount} ${count === 1 ? 'Card' : 'Cards'} nela? Esta ação não pode ser desfeita.`,
+    deleteColumnConfirm: 'Excluir coluna e Cards',
+    column: {
+      aria: (title: string) => `Coluna ${title}`,
+      dragAria: (title: string) => `Arrastar coluna ${title}`,
+      dragTitle: 'Arrastar coluna',
+      nameAria: 'Nome da coluna',
+      renameHint: 'Duplo clique para renomear',
+      optionsAria: (title: string) => `Opções da coluna ${title}`,
+      optionsTitle: 'Opções da coluna',
+      rename: 'Renomear coluna',
+      moveLeft: 'Mover para a esquerda',
+      moveRight: 'Mover para a direita',
+      delete: (count: number, formattedCount: string) =>
+        count > 0
+          ? `Excluir coluna (${formattedCount} ${count === 1 ? 'Card' : 'Cards'})`
+          : 'Excluir coluna',
+      countTitle: (count: number, formattedCount: string) =>
+        `${formattedCount} ${count === 1 ? 'Card' : 'Cards'}`,
+      empty: 'Sem Cards',
+      cardTitlePlaceholder: 'Título do Card',
+      newCardAria: (columnTitle: string) => `Novo Card em ${columnTitle}`,
+      composerHint: 'Enter adiciona · Esc fecha',
+      add: 'Adicionar',
+      addCard: 'Adicionar Card'
+    },
+    card: {
+      editAria: (title: string) => `Editar Card ${title}`,
+      dragAria: (title: string) => `Arrastar Card ${title}`,
+      dragTitle: 'Arrastar Card',
+      openTitle: (path: string) => `Abrir ${path}`,
+      moreTags: (count: string) => `+${count}`
+    },
+    editor: {
+      title: 'Editar Card',
+      titleLabel: 'Título',
+      titlePlaceholder: 'Título do Card',
+      descriptionLabel: 'Descrição · Markdown, [[wikilinks]] e #tags',
+      descriptionPlaceholder: 'Descreva o Card…',
+      previewAria: 'Pré-visualização da descrição',
+      preview: 'Pré-visualização',
+      checklist: 'Checklist',
+      completeItemAria: (text: string) => `Concluir ${text}`,
+      removeItemAria: (text: string) => `Remover item ${text}`,
+      removeItemTitle: 'Remover item',
+      addItemPlaceholder: 'Adicionar item e pressionar Enter',
+      newItemAria: 'Novo item da checklist',
+      add: 'Adicionar',
+      tagsLabel: 'Tags do Card',
+      removeTagAria: (tag: string) => `Remover tag ${tag}`,
+      removeTagTitle: 'Remover tag',
+      addTagPlaceholder: '#tag (Enter ou vírgula para adicionar)',
+      addTagAria: 'Adicionar tag',
+      invalidTag: 'Tag inválida. Use letras, números, -, _ ou / e sem espaços.',
+      tagsHint:
+        'As #tags escritas no título/descrição também são indexadas automaticamente.',
+      dueDateLabel: 'Data / prazo',
+      columnLabel: 'Coluna',
+      noColumn: 'Sem coluna',
+      linkedNoteLabel: 'Nota vinculada',
+      noLinkedNote: 'Sem nota vinculada',
+      linkedMissing: (path: string) => `${path} (não encontrada)`,
+      chooseNoteTitle: 'Selecione uma nota',
+      open: 'Abrir',
+      confirmDeleteQuestion: 'Excluir este Card?',
+      confirmDelete: 'Confirmar exclusão',
+      deleteCard: 'Excluir Card',
+      focusTitle: 'Vincular este Card e iniciar um ciclo de foco',
+      focus: 'Focar (Pomodoro)',
+      close: 'Fechar'
+    },
+    richText: {
+      empty: 'Sem descrição.'
+    }
+  },
+  canvas: {
+    label: 'Canvas',
+    unavailable: 'Canvas indisponível',
+    invalidFile: 'O arquivo .board.json não contém uma estrutura válida.',
+    contentUnavailable: 'O conteúdo do Canvas não está disponível.',
+    contentUnavailableSession: 'O conteúdo do Canvas não está disponível na sessão.',
+    updateUnsafe: 'Não foi possível atualizar o Canvas com segurança.',
+    updateFailed: 'Não foi possível atualizar o Canvas.',
+    imageAdded: 'Imagem adicionada ao Canvas.',
+    openWikilinkError: 'Não foi possível abrir a nota do wikilink.',
+    ambiguousWikilink: (target: string) =>
+      `Wikilink ambíguo: [[${target}]]. Use um caminho mais específico.`,
+    missingWikilink: (target: string) => `Nota não encontrada para [[${target}]].`,
+    linkedNoteMissing: (path: string) => `Nota vinculada não encontrada: ${path}`,
+    openLinkedError: 'Não foi possível abrir a nota vinculada.',
+    text: 'Texto',
+    linkedNotePlaceholder: 'Nota vinculada…',
+    image: 'Imagem',
+    sending: 'Enviando…',
+    addLinkedNoteAria: 'Adicionar nota vinculada',
+    chooseImageAria: 'Escolher imagem para anexar',
+    zoomOut: 'Diminuir zoom',
+    zoomResetTitle: 'Zoom 100%',
+    zoomIn: 'Aumentar zoom',
+    fitTitle: 'Ajustar Board à área visível',
+    fit: 'Ajustar',
+    interactiveAreaAria: 'Área interativa do Canvas',
+    edgesAria: 'Ligações entre blocos',
+    edgeAria: (from: string, to: string) => `Ligação de ${from} para ${to}`,
+    footerMoveHint:
+      'Arraste o fundo para mover · Espaço ou botão do meio também movem · Duplo clique edita texto',
+    footerZoomHint: 'Ctrl + roda faz zoom · salvamento automático após uma pausa',
+    block: {
+      typeText: 'Texto',
+      typeNote: 'Nota',
+      typeImage: 'Imagem',
+      emptyContent: 'vazio',
+      noReference: 'sem referência',
+      linkedNote: 'Nota vinculada',
+      openWikilinkTitle: (path: string) => `Abrir ${path}`,
+      ambiguousWikilinkTitle: (target: string) =>
+        `Wikilink ambíguo: [[${target}]]`,
+      missingWikilinkTitle: (target: string) =>
+        `Nota não encontrada: [[${target}]]`,
+      editorAria: 'Conteúdo do bloco de texto',
+      doubleClickEdit: 'Duplo clique para escrever…',
+      openNote: 'Abrir nota',
+      noteNotFound: 'Nota não encontrada',
+      connectTitle: 'Arrastar para ligar a outro bloco',
+      connectAria: 'Criar ligação a partir deste bloco',
+      resizeTitle: 'Redimensionar bloco',
+      resizeAria: 'Redimensionar bloco'
+    },
+    imageView: {
+      alt: 'Imagem do Canvas',
+      loading: 'Carregando imagem…',
+      missing: 'Imagem ausente'
+    },
+    loader: {
+      loadError: 'Não foi possível carregar o módulo Canvas.',
+      loading: 'Carregando o Canvas…'
+    },
+    properties: {
+      panelAria: 'Propriedades do Canvas',
+      typeText: 'Bloco de texto',
+      typeNote: 'Nota vinculada',
+      typeImage: 'Bloco de imagem',
+      textHint:
+        'Duplo clique no bloco para editar o texto. Aceita [[wikilinks]] e #tags.',
+      editText: 'Editar texto',
+      linkedNote: 'Nota vinculada',
+      missingRef: (ref: string) => `${ref} (ausente)`,
+      selectNote: 'Selecione uma nota…',
+      openNote: 'Abrir nota',
+      imageHintBefore: 'A imagem é carregada de',
+      imageHintAfter: 'através do adaptador de armazenamento.',
+      tagsLabel: 'Tags do bloco',
+      removeTagAria: (tag: string) => `Remover tag ${tag}`,
+      removeTagTitle: (tag: string) => `Remover #${tag}`,
+      addTagPlaceholder: 'Adicionar tag e Enter',
+      addTagAria: 'Adicionar tag',
+      deleteBlock: 'Excluir bloco',
+      edge: 'Ligação',
+      label: 'Rótulo',
+      labelPlaceholder: 'Ex.: detalha',
+      deleteEdge: 'Excluir ligação',
+      emptyTitle: 'Nenhum item selecionado',
+      emptyHint:
+        'Clique em um bloco ou ligação para ver as propriedades. Arraste do círculo de um bloco selecionado para criar uma seta.'
+    }
+  },
+  tagList: {
+    emptyBefore: 'As tags escritas como',
+    emptyAfter: 'nas notas, Cards e blocos aparecem aqui.',
+    groupAria: 'Tags do projeto',
+    filterTitle: (tag: string) => `Filtrar arquivos com #${tag}`
+  },
+  inspector: {
+    summaryAria: 'Arquivo selecionado',
+    kinds: {
+      note: 'Nota',
+      kanban: 'Kanban',
+      board: 'Board'
+    },
+    notFound: 'não encontrado',
+    ambiguous: (formatted: string) => `ambíguo (${formatted})`,
+    openTitle: (path: string) => `Abrir ${path}`,
+    linkOutside: 'Este link não aponta para um arquivo do projeto',
+    outgoing: 'Links de saída',
+    outgoingEmpty: 'Nenhum wikilink neste arquivo.',
+    backlinks: 'Backlinks',
+    backlinksEmpty: 'Nenhum outro arquivo aponta para este.',
+    fileTags: 'Tags do arquivo',
+    fileTagsEmpty: 'Este arquivo ainda não tem tags.'
+  },
+  pomodoro: {
+    label: 'Pomodoro',
+    modes: {
+      focus: 'Foco',
+      shortBreak: 'Pausa curta',
+      longBreak: 'Pausa longa'
+    },
+    shortModes: {
+      focus: 'Foco',
+      shortBreak: 'Curta',
+      longBreak: 'Longa'
+    },
+    pause: 'Pausar Pomodoro',
+    resume: 'Retomar Pomodoro',
+    start: 'Iniciar Pomodoro',
+    configureAria: 'Configurar durações do Pomodoro',
+    configureTitle: 'Configurar durações',
+    resetAria: 'Reiniciar ciclo atual',
+    cycleAria: 'Ciclo do Pomodoro',
+    modeButtonAria: (label: string) =>
+      `${label} — selecionar e reiniciar o temporizador`,
+    noTask: 'Sem tarefa vinculada',
+    unlinkAria: 'Desvincular tarefa do Pomodoro',
+    unlinkTitle: 'Desvincular tarefa',
+    focusMinutes: 'Foco (min)',
+    shortBreakMinutes: 'Pausa curta (min)',
+    longBreakMinutes: 'Pausa longa (min)',
+    longBreakEvery: 'Longa a cada (focos)',
+    hint:
+      'Um ciclo em andamento mantém o tempo atual; as novas durações valem no próximo ciclo.',
+    invalidNumbers:
+      'Use números inteiros: foco 1–180, pausas 1–120 e pausa longa a cada 1–12 focos.',
+    applyError: 'Não foi possível aplicar estas durações.',
+    apply: 'Aplicar',
+    pillTask: (label: string) => `Tarefa: ${label}`,
+    pillOpenAria: (mode: string, time: string, task: string) =>
+      `Pomodoro ${mode}: ${time}. ${task}. Abrir na barra lateral.`,
+    pillGroupAria: (mode: string, time: string) => `Pomodoro: ${mode}, ${time}`,
+    pillOpenTitle: 'Abrir Pomodoro na barra lateral'
   }
 } as const;
 
@@ -290,6 +613,10 @@ const en: Catalog = {
     saveChanges: 'Save changes',
     creating: 'Creating…',
     opening: 'Opening…',
+    saveSaving: 'Saving…',
+    saveSaved: 'Saved',
+    saveNotSaved: 'Not saved',
+    saveIdle: 'No changes',
     optional: 'optional'
   },
   starMap: {
@@ -304,7 +631,44 @@ const en: Catalog = {
     filteredEmptyHint: 'Adjust the types, tag, or visibility of isolated nodes.',
     describe: (nodes: number, edges: number) =>
       `Star Map with ${nodes} nodes and ${edges} edges. Drag to move, use the wheel to zoom.`,
-    degreeInFullMap: (degree: number) => `${degree} in the full Star Map`
+    degreeInFullMap: (degree: number) => `${degree} in the full Star Map`,
+    openError: 'Could not open the selected file. Try again.',
+    emptyTitle: 'There are no nodes in this project yet',
+    filteredEmptyTitle: 'No nodes match the filters',
+    clearFilters: 'Clear filters',
+    focusFileTitle: 'Focus the currently open file',
+    focusFile: 'Focus open file',
+    zoomControlsAria: 'Zoom controls',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fitAllAria: 'Fit all visible nodes',
+    fitAllTitle: 'Fit (0)',
+    fit: 'Fit',
+    filterKindsAria: 'Node types',
+    kinds: {
+      note: 'Note',
+      kanban: 'Kanban',
+      board: 'Board'
+    },
+    kindFilters: {
+      note: 'Notes',
+      kanban: 'Kanbans',
+      board: 'Boards'
+    },
+    tag: 'Tag',
+    allTags: 'All',
+    countVisible: (visible: string, total: string) => `${visible} of ${total} nodes`,
+    hideIsolatedCount: (count: string) => `Hide isolated nodes (${count})`,
+    degreeInFullMapCount: (degree: string) => `${degree} in the full Star Map`,
+    describeCounts: (nodes: string, edges: string) =>
+      `Star Map with ${nodes} nodes and ${edges} edges. Drag to move, use the wheel to zoom.`,
+    focusHint: (title: string) => `Focused node: ${title}. Press Enter to open.`,
+    nodeCardAria: 'Focused node',
+    clearFocus: 'Clear focus',
+    nodeTagsAria: 'Node tags',
+    neighbors: (count: number, formatted: string) =>
+      count === 1 ? `${formatted} visible neighbor` : `${formatted} visible neighbors`,
+    openFile: 'Open file'
   },
   probe: {
     title: 'Probe',
@@ -541,6 +905,286 @@ const en: Catalog = {
       label: 'Calendar',
       aria: (date: string) => `Back to calendar · ${date}`
     }
+  },
+  notes: {
+    livePreviewHint: 'Markdown Live Preview · direct editing',
+    autoSaveHint: 'Markdown · autosave after a pause',
+    wikilinkHint: 'Ctrl/Cmd+Click opens wikilinks on the active line',
+    editorAreaAria: 'Editor area',
+    contentAria: (title: string) =>
+      title.length > 0 ? `Note content: ${title}` : 'Note content',
+    menuAria: 'Selection actions',
+    bold: 'Bold',
+    italic: 'Italic',
+    heading: 'Heading',
+    headingDescription: 'Apply or remove a heading on selected lines',
+    h1Title: 'Heading 1 (#)',
+    h2Title: 'Heading 2 (##)',
+    h3Title: 'Heading 3 (###)',
+    wikilinkLabel: '[[Link]]',
+    wikilinkUnavailable: 'Select text on a single line.',
+    tagLabel: '#tag',
+    tagUnavailable: 'The selection does not form a valid tag.',
+    extract: 'Extract to new note',
+    sendToKanban: 'Send to Kanban',
+    selectionEmpty: 'The selection is empty.',
+    busy: 'Wait for the current operation.',
+    kanbanTarget: (kanbanTitle: string, columnTitle: string) =>
+      `Add to “${kanbanTitle}” · ${columnTitle}`,
+    checkboxComplete: 'Complete task',
+    checkboxReopen: 'Reopen task',
+    openWikilinkTitle: (target: string) => `Open ${target}`,
+    kinds: {
+      note: 'Note',
+      kanban: 'Kanban',
+      board: 'Board'
+    }
+  },
+  kanban: {
+    label: 'Kanban',
+    unavailable: 'Kanban unavailable',
+    invalidFile: 'The file .kanban.json does not contain a valid structure.',
+    contentUnavailable: 'Kanban content is unavailable.',
+    contentUnavailableSession: 'Kanban content is unavailable in this session.',
+    updateUnsafe: 'Could not update the Kanban safely.',
+    updateFailed: 'Could not update the Kanban.',
+    newColumn: 'New column',
+    linkedNoteMissing: (path: string) => `Linked note not found: ${path}`,
+    openLinkedFailed: 'Could not open the linked note.',
+    pomodoroBusy:
+      'A Pomodoro is already running. Finish or reset the current cycle before focusing another Card.',
+    footerHint:
+      'Drag by the handle icon · column menu and Card selector as an alternative',
+    autoSaveHint: 'Autosave after a pause',
+    deleteColumnTitle: 'Delete column',
+    deleteColumnMessage: (title: string, count: number, formattedCount: string) =>
+      `Delete the column “${title}” and ${formattedCount} ${count === 1 ? 'Card' : 'Cards'} in it? This action cannot be undone.`,
+    deleteColumnConfirm: 'Delete column and Cards',
+    column: {
+      aria: (title: string) => `Column ${title}`,
+      dragAria: (title: string) => `Drag column ${title}`,
+      dragTitle: 'Drag column',
+      nameAria: 'Column name',
+      renameHint: 'Double-click to rename',
+      optionsAria: (title: string) => `Column options for ${title}`,
+      optionsTitle: 'Column options',
+      rename: 'Rename column',
+      moveLeft: 'Move left',
+      moveRight: 'Move right',
+      delete: (count: number, formattedCount: string) =>
+        count > 0
+          ? `Delete column (${formattedCount} ${count === 1 ? 'Card' : 'Cards'})`
+          : 'Delete column',
+      countTitle: (count: number, formattedCount: string) =>
+        `${formattedCount} ${count === 1 ? 'Card' : 'Cards'}`,
+      empty: 'No Cards',
+      cardTitlePlaceholder: 'Card title',
+      newCardAria: (columnTitle: string) => `New Card in ${columnTitle}`,
+      composerHint: 'Enter adds · Esc closes',
+      add: 'Add',
+      addCard: 'Add Card'
+    },
+    card: {
+      editAria: (title: string) => `Edit Card ${title}`,
+      dragAria: (title: string) => `Drag Card ${title}`,
+      dragTitle: 'Drag Card',
+      openTitle: (path: string) => `Open ${path}`,
+      moreTags: (count: string) => `+${count}`
+    },
+    editor: {
+      title: 'Edit Card',
+      titleLabel: 'Title',
+      titlePlaceholder: 'Card title',
+      descriptionLabel: 'Description · Markdown, [[wikilinks]], and #tags',
+      descriptionPlaceholder: 'Describe the Card…',
+      previewAria: 'Description preview',
+      preview: 'Preview',
+      checklist: 'Checklist',
+      completeItemAria: (text: string) => `Complete ${text}`,
+      removeItemAria: (text: string) => `Remove item ${text}`,
+      removeItemTitle: 'Remove item',
+      addItemPlaceholder: 'Add item and press Enter',
+      newItemAria: 'New checklist item',
+      add: 'Add',
+      tagsLabel: 'Card tags',
+      removeTagAria: (tag: string) => `Remove tag ${tag}`,
+      removeTagTitle: 'Remove tag',
+      addTagPlaceholder: '#tag (Enter or comma to add)',
+      addTagAria: 'Add tag',
+      invalidTag: 'Invalid tag. Use letters, numbers, -, _ or / without spaces.',
+      tagsHint: '#tags written in the title/description are also indexed automatically.',
+      dueDateLabel: 'Date / due date',
+      columnLabel: 'Column',
+      noColumn: 'No column',
+      linkedNoteLabel: 'Linked note',
+      noLinkedNote: 'No linked note',
+      linkedMissing: (path: string) => `${path} (not found)`,
+      chooseNoteTitle: 'Select a note',
+      open: 'Open',
+      confirmDeleteQuestion: 'Delete this Card?',
+      confirmDelete: 'Confirm deletion',
+      deleteCard: 'Delete Card',
+      focusTitle: 'Link this Card and start a focus cycle',
+      focus: 'Focus (Pomodoro)',
+      close: 'Close'
+    },
+    richText: {
+      empty: 'No description.'
+    }
+  },
+  canvas: {
+    label: 'Canvas',
+    unavailable: 'Canvas unavailable',
+    invalidFile: 'The file .board.json does not contain a valid structure.',
+    contentUnavailable: 'Canvas content is unavailable.',
+    contentUnavailableSession: 'Canvas content is unavailable in this session.',
+    updateUnsafe: 'Could not update the Canvas safely.',
+    updateFailed: 'Could not update the Canvas.',
+    imageAdded: 'Image added to the Canvas.',
+    openWikilinkError: 'Could not open the wikilink note.',
+    ambiguousWikilink: (target: string) =>
+      `Ambiguous wikilink: [[${target}]]. Use a more specific path.`,
+    missingWikilink: (target: string) => `Note not found for [[${target}]].`,
+    linkedNoteMissing: (path: string) => `Linked note not found: ${path}`,
+    openLinkedError: 'Could not open the linked note.',
+    text: 'Text',
+    linkedNotePlaceholder: 'Linked note…',
+    image: 'Image',
+    sending: 'Sending…',
+    addLinkedNoteAria: 'Add linked note',
+    chooseImageAria: 'Choose image to attach',
+    zoomOut: 'Zoom out',
+    zoomResetTitle: 'Zoom 100%',
+    zoomIn: 'Zoom in',
+    fitTitle: 'Fit Board to visible area',
+    fit: 'Fit',
+    interactiveAreaAria: 'Interactive Canvas area',
+    edgesAria: 'Connections between blocks',
+    edgeAria: (from: string, to: string) => `Connection from ${from} to ${to}`,
+    footerMoveHint:
+      'Drag the background to pan · Space or middle button also pans · Double-click edits text',
+    footerZoomHint: 'Ctrl + wheel zooms · autosave after a pause',
+    block: {
+      typeText: 'Text',
+      typeNote: 'Note',
+      typeImage: 'Image',
+      emptyContent: 'empty',
+      noReference: 'no reference',
+      linkedNote: 'Linked note',
+      openWikilinkTitle: (path: string) => `Open ${path}`,
+      ambiguousWikilinkTitle: (target: string) =>
+        `Ambiguous wikilink: [[${target}]]`,
+      missingWikilinkTitle: (target: string) =>
+        `Note not found: [[${target}]]`,
+      editorAria: 'Text block content',
+      doubleClickEdit: 'Double-click to write…',
+      openNote: 'Open note',
+      noteNotFound: 'Note not found',
+      connectTitle: 'Drag to connect to another block',
+      connectAria: 'Create connection from this block',
+      resizeTitle: 'Resize block',
+      resizeAria: 'Resize block'
+    },
+    imageView: {
+      alt: 'Canvas image',
+      loading: 'Loading image…',
+      missing: 'Image missing'
+    },
+    loader: {
+      loadError: 'Could not load the Canvas module.',
+      loading: 'Loading the Canvas…'
+    },
+    properties: {
+      panelAria: 'Canvas properties',
+      typeText: 'Text block',
+      typeNote: 'Linked note',
+      typeImage: 'Image block',
+      textHint:
+        'Double-click the block to edit its text. Accepts [[wikilinks]] and #tags.',
+      editText: 'Edit text',
+      linkedNote: 'Linked note',
+      missingRef: (ref: string) => `${ref} (missing)`,
+      selectNote: 'Select a note…',
+      openNote: 'Open note',
+      imageHintBefore: 'The image is loaded from',
+      imageHintAfter: 'through the storage adapter.',
+      tagsLabel: 'Block tags',
+      removeTagAria: (tag: string) => `Remove tag ${tag}`,
+      removeTagTitle: (tag: string) => `Remove #${tag}`,
+      addTagPlaceholder: 'Add tag and press Enter',
+      addTagAria: 'Add tag',
+      deleteBlock: 'Delete block',
+      edge: 'Connection',
+      label: 'Label',
+      labelPlaceholder: 'e.g. details',
+      deleteEdge: 'Delete connection',
+      emptyTitle: 'No item selected',
+      emptyHint:
+        'Click a block or connection to view its properties. Drag from the selected block circle to create an arrow.'
+    }
+  },
+  tagList: {
+    emptyBefore: 'Tags written as',
+    emptyAfter: 'in notes, Cards, and blocks appear here.',
+    groupAria: 'Project tags',
+    filterTitle: (tag: string) => `Filter files by #${tag}`
+  },
+  inspector: {
+    summaryAria: 'Selected file',
+    kinds: {
+      note: 'Note',
+      kanban: 'Kanban',
+      board: 'Board'
+    },
+    notFound: 'not found',
+    ambiguous: (formatted: string) => `ambiguous (${formatted})`,
+    openTitle: (path: string) => `Open ${path}`,
+    linkOutside: 'This link does not point to a file in the project',
+    outgoing: 'Outgoing links',
+    outgoingEmpty: 'No wikilinks in this file.',
+    backlinks: 'Backlinks',
+    backlinksEmpty: 'No other file links here.',
+    fileTags: 'File tags',
+    fileTagsEmpty: 'This file has no tags yet.'
+  },
+  pomodoro: {
+    label: 'Pomodoro',
+    modes: {
+      focus: 'Focus',
+      shortBreak: 'Short break',
+      longBreak: 'Long break'
+    },
+    shortModes: {
+      focus: 'Focus',
+      shortBreak: 'Short',
+      longBreak: 'Long'
+    },
+    pause: 'Pause Pomodoro',
+    resume: 'Resume Pomodoro',
+    start: 'Start Pomodoro',
+    configureAria: 'Configure Pomodoro durations',
+    configureTitle: 'Configure durations',
+    resetAria: 'Reset current cycle',
+    cycleAria: 'Pomodoro cycle',
+    modeButtonAria: (label: string) => `${label} — select and restart timer`,
+    noTask: 'No linked task',
+    unlinkAria: 'Unlink Pomodoro task',
+    unlinkTitle: 'Unlink task',
+    focusMinutes: 'Focus (min)',
+    shortBreakMinutes: 'Short break (min)',
+    longBreakMinutes: 'Long break (min)',
+    longBreakEvery: 'Long break every (focuses)',
+    hint:
+      'A cycle in progress keeps the current time; new durations apply to the next cycle.',
+    invalidNumbers:
+      'Use whole numbers: focus 1–180, breaks 1–120, and a long break every 1–12 focuses.',
+    applyError: 'Could not apply these durations.',
+    apply: 'Apply',
+    pillTask: (label: string) => `Task: ${label}`,
+    pillOpenAria: (mode: string, time: string, task: string) =>
+      `Pomodoro ${mode}: ${time}. ${task}. Open in sidebar.`,
+    pillGroupAria: (mode: string, time: string) => `Pomodoro: ${mode}, ${time}`,
+    pillOpenTitle: 'Open Pomodoro in sidebar'
   }
 };
 

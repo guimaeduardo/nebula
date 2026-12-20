@@ -15,6 +15,7 @@ import {
   type DecorationSet,
   type ViewUpdate
 } from '@codemirror/view';
+import { i18n } from '#lib/i18n/i18n.svelte.ts';
 import { selectionTouchesRange } from './livePreview';
 
 export interface WikilinkOptions {
@@ -22,12 +23,6 @@ export interface WikilinkOptions {
   getCurrentPath: () => string | null;
   onOpenWikilink: (target: string) => void;
 }
-
-const KIND_LABEL: Record<IndexedFile['kind'], string> = {
-  note: 'Nota',
-  kanban: 'Kanban',
-  board: 'Board'
-};
 
 class WikilinkWidget extends WidgetType {
   constructor(
@@ -57,7 +52,7 @@ class WikilinkWidget extends WidgetType {
     span.dataset.nbLinkStart = String(this.start);
     span.dataset.nbLinkEnd = String(this.end);
     span.setAttribute('role', 'link');
-    span.title = `Abrir ${this.target}`;
+    span.title = i18n.catalog.notes.openWikilinkTitle(this.target);
     return span;
   }
 
@@ -171,6 +166,8 @@ function buildCompletionOptions(
 ): Completion[] {
   const resolver = buildLinkResolver(files);
   const needle = foldSearch(fragment);
+  const catalog = i18n.catalog;
+  const locale = i18n.locale;
 
   return files
     .filter((file) => file.kind === 'note' || file.kind === 'board')
@@ -183,13 +180,13 @@ function buildCompletionOptions(
         foldSearch(file.title).includes(needle) || foldSearch(file.path).includes(needle)
       );
     })
-    .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }))
+    .sort((a, b) => a.title.localeCompare(b.title, locale, { sensitivity: 'base' }))
     .map((file): Completion => {
       const target = completionTarget(file, resolver);
       return {
         label: target,
         displayLabel: file.title,
-        detail: KIND_LABEL[file.kind],
+        detail: catalog.notes.kinds[file.kind],
         info: file.path,
         type: file.kind,
         apply(view, completion, from, to) {

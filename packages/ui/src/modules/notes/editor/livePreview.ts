@@ -1,4 +1,5 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { i18n } from '#lib/i18n/i18n.svelte.ts';
 import type { EditorState, Range } from '@codemirror/state';
 import {
   Decoration,
@@ -143,11 +144,11 @@ class CheckboxWidget extends WidgetType {
     button.className = `cm-nb-checkbox${this.checked ? ' cm-nb-checkbox--checked' : ''}`;
     button.setAttribute('role', 'checkbox');
     button.setAttribute('aria-checked', String(this.checked));
-    button.setAttribute(
-      'aria-label',
-      this.checked ? 'Reabrir tarefa' : 'Concluir tarefa'
-    );
-    button.title = this.checked ? 'Reabrir tarefa' : 'Concluir tarefa';
+    const label = this.checked
+      ? i18n.catalog.notes.checkboxReopen
+      : i18n.catalog.notes.checkboxComplete;
+    button.setAttribute('aria-label', label);
+    button.title = label;
     button.textContent = this.checked ? '✓' : '';
 
     // Impede que o clique mova o cursor ou altere a seleção existente no editor.

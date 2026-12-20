@@ -85,3 +85,32 @@ test('calendário formata datas, dias da semana e labels pelo locale', () => {
   assert.equal(itemKindLabel('note', 'pt-BR'), 'Nota diária');
   assert.equal(itemKindLabel('note', 'en'), 'Daily note');
 });
+
+
+test('catálogo cobre notas, Kanban, Canvas e Grafo com interpolações', () => {
+  for (const locale of ['pt-BR', 'en'] as const) {
+    const catalog = getCatalog(locale);
+    assert.ok(catalog.notes.menuAria.length > 0);
+    assert.ok(catalog.notes.contentAria('Nota A').includes('Nota A'));
+    assert.ok(catalog.notes.kanbanTarget('Kanban A', 'Coluna B').includes('Kanban A'));
+    assert.ok(catalog.kanban.deleteColumnMessage('Coluna', 2, '2').includes('Coluna'));
+    assert.ok(catalog.kanban.column.delete(1, '1').includes('1'));
+    assert.ok(catalog.kanban.editor.invalidTag.length > 0);
+    assert.ok(catalog.canvas.properties.missingRef('notas/a.md').includes('notas/a.md'));
+    assert.ok(catalog.canvas.edgeAria('a', 'b').includes('a'));
+    assert.ok(catalog.starMap.countVisible('1', '2').length > 0);
+    assert.ok(catalog.starMap.focusHint('Nó').includes('Nó'));
+    assert.ok(catalog.starMap.neighbors(1, '1').length > 0);
+    assert.ok(catalog.starMap.describeCounts('1', '2').length > 0);
+    assert.ok(catalog.tagList.filterTitle('ideia').includes('#ideia'));
+    assert.ok(catalog.inspector.openTitle('notas/a.md').includes('notas/a.md'));
+    assert.ok(catalog.pomodoro.modeButtonAria('Foco').length > 0);
+    assert.ok(catalog.pomodoro.pillOpenAria('Foco', '25:00', 'Sem tarefa').includes('25:00'));
+  }
+
+  assert.equal(
+    catalogs['pt-BR'].kanban.deleteColumnMessage('X', 1, '1'),
+    'Excluir a coluna “X” e 1 Card nela? Esta ação não pode ser desfeita.'
+  );
+  assert.equal(formatNumber(0.5, 'pt-BR', { style: 'percent' }), '50%');
+});

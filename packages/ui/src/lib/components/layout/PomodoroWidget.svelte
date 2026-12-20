@@ -5,28 +5,20 @@
     type PomodoroPreferences
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
-  interface ModeOption {
-    id: PomodoroMode;
-    label: string;
-    shortLabel: string;
-  }
-
-  const modes: readonly ModeOption[] = [
-    { id: 'focus', label: 'Foco', shortLabel: 'Foco' },
-    { id: 'shortBreak', label: 'Pausa curta', shortLabel: 'Curta' },
-    { id: 'longBreak', label: 'Pausa longa', shortLabel: 'Longa' }
-  ];
+  const MODES: readonly PomodoroMode[] = ['focus', 'shortBreak', 'longBreak'];
 
   const pomodoro = getWorkspaceController().pomodoro;
+  const t = $derived(i18n.catalog);
 
-  const modeLabel = $derived(modes.find((item) => item.id === pomodoro.mode)?.label ?? 'Foco');
+  const modeLabel = $derived(t.pomodoro.modes[pomodoro.mode]);
   const timeLabel = $derived(pomodoro.formattedRemaining);
   const running = $derived(pomodoro.status === 'running');
   const paused = $derived(pomodoro.status === 'paused');
   const primaryLabel = $derived(
-    running ? 'Pausar Pomodoro' : paused ? 'Retomar Pomodoro' : 'Iniciar Pomodoro'
+    running ? t.pomodoro.pause : paused ? t.pomodoro.resume : t.pomodoro.start
   );
 
   let settingsOpen = $state(false);
@@ -75,8 +67,7 @@
       longBreakMinutes === null ||
       longBreakEvery === null
     ) {
-      formError =
-        'Use números inteiros: foco 1–180, pausas 1–120 e pausa longa a cada 1–12 focos.';
+      formError = t.pomodoro.invalidNumbers;
       return;
     }
 
@@ -87,7 +78,7 @@
       longBreakEvery
     };
     if (!pomodoro.updatePreferences(next)) {
-      formError = 'Não foi possível aplicar estas durações.';
+      formError = t.pomodoro.applyError;
       return;
     }
     formError = null;
@@ -95,11 +86,11 @@
   }
 </script>
 
-<section class="pomodoro" aria-label="Pomodoro">
+<section class="pomodoro" aria-label={t.pomodoro.label}>
   <div class="pomodoro__header">
     <span class="pomodoro__title">
       <span class="pomodoro__dot" class:pomodoro__dot--running={running} aria-hidden="true"></span>
-      Pomodoro
+      {t.pomodoro.label}
     </span>
     <div class="pomodoro__header-actions">
       <span class="pomodoro__mode">{modeLabel}</span>
@@ -108,8 +99,8 @@
         class="pomodoro__icon-button"
         aria-expanded={settingsOpen}
         aria-controls="pomodoro-settings"
-        aria-label="Configurar durações do Pomodoro"
-        title="Configurar durações"
+        aria-label={t.pomodoro.configureAria}
+        title={t.pomodoro.configureTitle}
         onclick={toggleSettings}
       >
         <Icon name="sliders" size={14} />
@@ -132,8 +123,8 @@
       <button
         type="button"
         class="pomodoro__control"
-        aria-label="Reiniciar ciclo actual"
-        title="Reiniciar ciclo actual"
+        aria-label={t.pomodoro.resetAria}
+        title={t.pomodoro.resetAria}
         onclick={() => pomodoro.reset()}
       >
         <Icon name="rotate-ccw" size={14} />
@@ -141,33 +132,33 @@
     </div>
   </div>
 
-  <div class="pomodoro__modes" role="group" aria-label="Ciclo do Pomodoro">
-    {#each modes as item (item.id)}
+  <div class="pomodoro__modes" role="group" aria-label={t.pomodoro.cycleAria}>
+    {#each MODES as mode (mode)}
       <button
         type="button"
         class="pomodoro__mode-button"
-        class:pomodoro__mode-button--active={pomodoro.mode === item.id}
-        aria-pressed={pomodoro.mode === item.id}
-        aria-label={`${item.label} — selecionar e reiniciar o temporizador`}
-        title={`${item.label} — selecionar e reiniciar o temporizador`}
-        onclick={() => pomodoro.selectMode(item.id)}
+        class:pomodoro__mode-button--active={pomodoro.mode === mode}
+        aria-pressed={pomodoro.mode === mode}
+        aria-label={t.pomodoro.modeButtonAria(t.pomodoro.modes[mode])}
+        title={t.pomodoro.modeButtonAria(t.pomodoro.modes[mode])}
+        onclick={() => pomodoro.selectMode(mode)}
       >
-        {item.shortLabel}
+        {t.pomodoro.shortModes[mode]}
       </button>
     {/each}
   </div>
 
   <div class="pomodoro__task">
     <Icon name="link" size={13} />
-    <span class="pomodoro__task-label" title={pomodoro.task?.label ?? 'Sem tarefa vinculada'}>
-      {pomodoro.task?.label ?? 'Sem tarefa vinculada'}
+    <span class="pomodoro__task-label" title={pomodoro.task?.label ?? t.pomodoro.noTask}>
+      {pomodoro.task?.label ?? t.pomodoro.noTask}
     </span>
     {#if pomodoro.task}
       <button
         type="button"
         class="pomodoro__task-clear"
-        aria-label="Desvincular tarefa do Pomodoro"
-        title="Desvincular tarefa"
+        aria-label={t.pomodoro.unlinkAria}
+        title={t.pomodoro.unlinkTitle}
         onclick={() => pomodoro.clearTask()}
       >
         <Icon name="x" size={12} />
@@ -179,7 +170,7 @@
     <form id="pomodoro-settings" class="pomodoro__settings" onsubmit={applySettings}>
       <div class="pomodoro__settings-grid">
         <label class="pomodoro__field">
-          <span>Foco (min)</span>
+          <span>{t.pomodoro.focusMinutes}</span>
           <input
             class="pomodoro__input"
             type="number"
@@ -191,7 +182,7 @@
           />
         </label>
         <label class="pomodoro__field">
-          <span>Pausa curta (min)</span>
+          <span>{t.pomodoro.shortBreakMinutes}</span>
           <input
             class="pomodoro__input"
             type="number"
@@ -203,7 +194,7 @@
           />
         </label>
         <label class="pomodoro__field">
-          <span>Pausa longa (min)</span>
+          <span>{t.pomodoro.longBreakMinutes}</span>
           <input
             class="pomodoro__input"
             type="number"
@@ -215,7 +206,7 @@
           />
         </label>
         <label class="pomodoro__field">
-          <span>Longa a cada (focos)</span>
+          <span>{t.pomodoro.longBreakEvery}</span>
           <input
             class="pomodoro__input"
             type="number"
@@ -228,9 +219,7 @@
         </label>
       </div>
 
-      <p class="pomodoro__hint">
-        Um ciclo em andamento mantém o tempo actual; as novas durações valem no próximo ciclo.
-      </p>
+      <p class="pomodoro__hint">{t.pomodoro.hint}</p>
 
       {#if formError}
         <p class="pomodoro__error" role="alert">{formError}</p>
@@ -245,9 +234,9 @@
             formError = null;
           }}
         >
-          Cancelar
+          {t.common.cancel}
         </button>
-        <button type="submit" class="pomodoro__action pomodoro__action--primary">Aplicar</button>
+        <button type="submit" class="pomodoro__action pomodoro__action--primary">{t.pomodoro.apply}</button>
       </div>
     </form>
   {/if}

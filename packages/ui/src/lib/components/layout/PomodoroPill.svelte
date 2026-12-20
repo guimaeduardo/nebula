@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { PomodoroMode } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   interface Props {
@@ -9,25 +9,20 @@
 
   let { onExpand }: Props = $props();
 
-  const MODE_LABELS: Record<PomodoroMode, string> = {
-    focus: 'Foco',
-    shortBreak: 'Pausa curta',
-    longBreak: 'Pausa longa'
-  };
-
   const pomodoro = getWorkspaceController().pomodoro;
+  const t = $derived(i18n.catalog);
 
-  const modeLabel = $derived(MODE_LABELS[pomodoro.mode]);
+  const modeLabel = $derived(t.pomodoro.modes[pomodoro.mode]);
   const timeLabel = $derived(pomodoro.formattedRemaining);
   const running = $derived(pomodoro.status === 'running');
   const toggleLabel = $derived(
-    running ? 'Pausar Pomodoro' : pomodoro.status === 'paused' ? 'Retomar Pomodoro' : 'Iniciar Pomodoro'
+    running ? t.pomodoro.pause : pomodoro.status === 'paused' ? t.pomodoro.resume : t.pomodoro.start
   );
   const taskDescription = $derived(
-    pomodoro.task ? `Tarefa: ${pomodoro.task.label}` : 'Sem tarefa vinculada'
+    pomodoro.task ? t.pomodoro.pillTask(pomodoro.task.label) : t.pomodoro.noTask
   );
   const openLabel = $derived(
-    `Pomodoro ${modeLabel}: ${timeLabel}. ${taskDescription}. Abrir na barra lateral.`
+    t.pomodoro.pillOpenAria(modeLabel, timeLabel, taskDescription)
   );
 </script>
 
@@ -35,13 +30,13 @@
   class="pomodoro-pill"
   class:pomodoro-pill--running={running}
   role="group"
-  aria-label={`Pomodoro: ${modeLabel}, ${timeLabel}`}
+  aria-label={t.pomodoro.pillGroupAria(modeLabel, timeLabel)}
 >
   <button
     type="button"
     class="pomodoro-pill__display"
     aria-label={openLabel}
-    title="Abrir Pomodoro na barra lateral"
+    title={t.pomodoro.pillOpenTitle}
     onclick={onExpand}
   >
     <span class="pomodoro-pill__dot" aria-hidden="true"></span>

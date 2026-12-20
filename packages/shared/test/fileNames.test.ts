@@ -64,12 +64,12 @@ test('valida um nome de arquivo completo e normaliza o nome-base', () => {
 test('atualiza o title de kanban e board preservando os demais campos', () => {
   const kanban = {
     id: 'k1',
-    title: 'Novo kanban',
+    title: 'Novo Kanban',
     columns: [{ id: 'col-1', title: 'A fazer', cardIds: ['card-1'] }],
     cards: {
       'card-1': {
         id: 'card-1',
-        title: 'Cartão',
+        title: 'Card',
         description: 'Texto',
         tags: ['infra'],
         checklist: [{ id: 'c1', text: 'Item', done: false }],

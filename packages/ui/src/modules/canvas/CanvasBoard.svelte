@@ -20,6 +20,8 @@
     type BoardFile
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import { toFileDescriptors } from '#lib/workspace/noteOperations.ts';
   import CanvasBlock from './CanvasBlock.svelte';
@@ -78,6 +80,8 @@
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
   const view = new CanvasViewportController();
 
   const currentPath = $derived(session.selectedPath);
@@ -105,7 +109,7 @@
     session.snapshot.files
       .filter((file) => file.kind === 'note')
       .map((file) => ({ path: file.path, title: file.title }))
-      .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }))
+      .sort((a, b) => a.title.localeCompare(b.title, locale, { sensitivity: 'base' }))
   );
 
   const noteTitleByPath = $derived(new Map(noteOptions.map((note) => [note.path, note.title])));
@@ -187,15 +191,17 @@
 
   const saveLabel = $derived(
     session.saveStatus === 'saving'
-      ? 'A guardar…'
+      ? t.common.saveSaving
       : session.saveStatus === 'saved'
-        ? 'Guardado'
+        ? t.common.saveSaved
         : session.saveStatus === 'error'
-          ? 'Não guardado'
-          : 'Sem alterações'
+          ? t.common.saveNotSaved
+          : t.common.saveIdle
   );
 
-  const zoomLabel = $derived(`${Math.round(view.zoom * 100)}%`);
+  const zoomLabel = $derived(
+    formatNumber(view.zoom, locale, { style: 'percent', maximumFractionDigits: 0 })
+  );
 
   $effect(() => {
     if (viewportEl !== null && worldEl !== null) {
@@ -268,16 +274,16 @@
     }
     const raw = session.getSourceContent(path);
     if (raw === null) {
-      showNotice('O conteúdo do canvas não está disponível.');
+      showNotice(t.canvas.contentUnavailable);
       return false;
     }
     const next = applyBoardMutation(raw, mutate);
     if (next === null) {
-      showNotice('Não foi possível atualizar o canvas com segurança.');
+      showNotice(t.canvas.updateUnsafe);
       return false;
     }
     if (!session.editBoard(path, next)) {
-      showNotice('Não foi possível atualizar o canvas.');
+      showNotice(t.canvas.updateFailed);
       return false;
     }
     return true;
@@ -854,7 +860,7 @@
         return;
       }
       selection = { kind: 'block', id: result.blockId };
-      showNotice('Imagem adicionada ao canvas.', 'info');
+      showNotice(t.canvas.imageAdded, 'info');
     } finally {
       imageBusy = false;
     }
@@ -884,14 +890,14 @@
     if (resolution.status === 'resolved') {
       const opened = await session.selectFile(resolution.path);
       if (!opened) {
-        showNotice(session.saveError ?? 'Não foi possível abrir a nota do wikilink.');
+        showNotice(session.saveError ?? t.canvas.openWikilinkError);
       }
       return;
     }
     showNotice(
       resolution.status === 'ambiguous'
-        ? `Wikilink ambíguo: [[${target}]]. Use um caminho mais específico.`
-        : `Nota não encontrada para [[${target}]].`
+        ? t.canvas.ambiguousWikilink(target)
+        : t.canvas.missingWikilink(target)
     );
   }
 
@@ -904,12 +910,12 @@
     }
     const exists = session.snapshot.files.some((file) => file.path === path);
     if (!exists) {
-      showNotice(`Nota vinculada não encontrada: ${path}`);
+      showNotice(t.canvas.linkedNoteMissing(path));
       return;
     }
     const opened = await session.selectFile(path);
     if (!opened) {
-      showNotice(session.saveError ?? 'Não foi possível abrir a nota vinculada.');
+      showNotice(session.saveError ?? t.canvas.openLinkedError);
     }
   }
 
@@ -996,21 +1002,21 @@
   <section class="canvas-invalid" aria-labelledby="canvas-invalid-title">
     <div class="canvas-invalid__card">
       <span class="canvas-invalid__icon"><Icon name="warning" size={24} /></span>
-      <p class="canvas-invalid__eyebrow">Canvas</p>
+      <p class="canvas-invalid__eyebrow">{t.canvas.label}</p>
       <h1 id="canvas-invalid-title" class="canvas-invalid__title">
-        {selectedFile?.title ?? 'Canvas indisponível'}
+        {selectedFile?.title ?? t.canvas.unavailable}
       </h1>
       <p class="canvas-invalid__text">
         {selectedFile?.issue?.message ??
           (rawContent === null
-            ? 'O conteúdo do canvas não está disponível na sessão.'
-            : 'O ficheiro .board.json não contém uma estrutura válida.')}
+            ? t.canvas.contentUnavailableSession
+            : t.canvas.invalidFile)}
       </p>
       {#if selectedFile?.path}
         <code class="canvas-invalid__path">{selectedFile.path}</code>
       {/if}
       <button type="button" class="canvas-invalid__button" onclick={() => void session.refresh()}>
-        Tentar novamente
+        {t.common.tryAgain}
       </button>
     </div>
   </section>
@@ -1033,7 +1039,7 @@
       <div class="canvas__error" role="alert">
         <span>{session.saveError}</span>
         <button type="button" onclick={() => void session.flushPendingSave()}>
-          Tentar novamente
+          {t.common.tryAgain}
         </button>
       </div>
     {/if}
@@ -1046,8 +1052,8 @@
         <span>{notice.text}</span>
         <button
           type="button"
-          aria-label="Fechar aviso"
-          title="Fechar aviso"
+          aria-label={t.common.closeNotice}
+          title={t.common.closeNotice}
           onclick={() => {
             clearNoticeTimer();
             notice = null;
@@ -1062,18 +1068,18 @@
       <div class="canvas__tool-group">
         <button type="button" class="canvas__tool" onclick={handleAddText}>
           <Icon name="plus" size={14} />
-          Texto
+          {t.canvas.text}
         </button>
         <label class="canvas__select-label">
           <Icon name="note" size={14} />
           <select
             class="canvas__select"
-            aria-label="Adicionar nota vinculada"
+            aria-label={t.canvas.addLinkedNoteAria}
             value={notePick}
             onchange={(event) => handleAddNote(event.currentTarget.value)}
             disabled={noteOptions.length === 0}
           >
-            <option value="">Nota vinculada…</option>
+            <option value="">{t.canvas.linkedNotePlaceholder}</option>
             {#each noteOptions as note (note.path)}
               <option value={note.path}>{note.title}</option>
             {/each}
@@ -1086,14 +1092,14 @@
           onclick={handleImageButton}
         >
           <Icon name="image" size={14} />
-          {imageBusy ? 'A enviar…' : 'Imagem'}
+          {imageBusy ? t.canvas.sending : t.canvas.image}
         </button>
         <input
           bind:this={fileInputEl}
           class="sr-only"
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif"
-          aria-label="Escolher imagem para anexar"
+          aria-label={t.canvas.chooseImageAria}
           onchange={(event) => void handleImageFile(event)}
         />
       </div>
@@ -1102,8 +1108,8 @@
         <button
           type="button"
           class="canvas__zoom-button"
-          aria-label="Diminuir zoom"
-          title="Diminuir zoom"
+          aria-label={t.canvas.zoomOut}
+          title={t.canvas.zoomOut}
           onclick={() => void view.zoomBy(1 / 1.2)}
         >
           −
@@ -1111,7 +1117,7 @@
         <button
           type="button"
           class="canvas__zoom-readout"
-          title="Zoom 100%"
+          title={t.canvas.zoomResetTitle}
           onclick={() => void view.setZoom(1)}
         >
           {zoomLabel}
@@ -1119,8 +1125,8 @@
         <button
           type="button"
           class="canvas__zoom-button"
-          aria-label="Aumentar zoom"
-          title="Aumentar zoom"
+          aria-label={t.canvas.zoomIn}
+          title={t.canvas.zoomIn}
           onclick={() => void view.zoomBy(1.2)}
         >
           +
@@ -1128,10 +1134,10 @@
         <button
           type="button"
           class="canvas__tool canvas__tool--fit"
-          title="Ajustar board à área visível"
+          title={t.canvas.fitTitle}
           onclick={() => void view.fit(board.width, board.height)}
         >
-          Ajustar
+          {t.canvas.fit}
         </button>
       </div>
     </div>
@@ -1141,7 +1147,7 @@
         class="canvas__viewport"
         class:canvas__viewport--panning={panning}
         role="application"
-        aria-label="Área interativa do canvas"
+        aria-label={t.canvas.interactiveAreaAria}
         bind:this={viewportEl}
         use:wheelZoom
         onpointerdowncapture={handleViewportPointerDownCapture}
@@ -1164,7 +1170,7 @@
               width={board.width}
               height={board.height}
               viewBox={`0 0 ${board.width} ${board.height}`}
-              aria-label="Ligações entre blocos"
+              aria-label={t.canvas.edgesAria}
             >
               <defs>
                 <marker
@@ -1217,7 +1223,7 @@
                     data-canvas-edge
                     role="button"
                     tabindex="0"
-                    aria-label={`Ligação de ${entry.edge.from} para ${entry.edge.to}`}
+                    aria-label={t.canvas.edgeAria(entry.edge.from, entry.edge.to)}
                     onpointerdown={(event) => selectEdge(event, entry.edge)}
                     onkeydown={(event) => handleEdgeKeydown(event, entry.edge)}
                   />
@@ -1272,10 +1278,8 @@
     </div>
 
     <footer class="canvas__footer">
-      <span>
-        Arraste o fundo para mover · Espaço ou botão do meio também movem · Duplo clique edita texto
-      </span>
-      <span class="canvas__footer-hint">Ctrl + roda faz zoom · gravação automática após uma pausa</span>
+      <span>{t.canvas.footerMoveHint}</span>
+      <span class="canvas__footer-hint">{t.canvas.footerZoomHint}</span>
     </footer>
   </div>
 {/if}

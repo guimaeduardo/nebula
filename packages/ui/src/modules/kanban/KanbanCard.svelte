@@ -1,6 +1,8 @@
 <script lang="ts">
-  import type { KanbanCard } from '@nebula/shared';
+  import { calendarDateKey, type KanbanCard } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatDate, formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import KanbanRichText from './KanbanRichText.svelte';
 
   interface Props {
@@ -24,6 +26,8 @@
     onOpenWikilink,
     onDragStart
   }: Props = $props();
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   const doneCount = $derived(card.checklist.filter((item) => item.done).length);
   const totalCount = $derived(card.checklist.length);
@@ -42,7 +46,7 @@
     if (Number.isNaN(date.getTime())) {
       return raw;
     }
-    return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+    return formatDate(date, locale, { day: '2-digit', month: 'short' });
   });
 
   const overdue = $derived.by(() => {
@@ -50,9 +54,7 @@
     if (raw === null || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
       return false;
     }
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    return raw < today;
+    return raw < calendarDateKey(new Date());
   });
 
   const linkedLabel = $derived.by(() => {
@@ -91,7 +93,7 @@
     class="card__main"
     role="button"
     tabindex="0"
-    aria-label={`Editar cartão ${card.title}`}
+    aria-label={t.kanban.card.editAria(card.title)}
     onclick={() => onOpen(card.id)}
     onkeydown={handleKeydown}
   >
@@ -102,9 +104,9 @@
     {#if totalCount > 0 || dueLabel !== null || card.tags.length > 0}
       <div class="card__meta">
         {#if totalCount > 0}
-          <span class="badge" class:badge--done={allDone} title="Checklist">
+          <span class="badge" class:badge--done={allDone} title={t.kanban.editor.checklist}>
             <Icon name="check" size={11} />
-            {doneCount}/{totalCount}
+            {formatNumber(doneCount, locale)}/{formatNumber(totalCount, locale)}
           </span>
         {/if}
         {#if dueLabel !== null}
@@ -117,7 +119,7 @@
           <span class="tag">#{tag}</span>
         {/each}
         {#if card.tags.length > 3}
-          <span class="tag tag--more">+{card.tags.length - 3}</span>
+          <span class="tag tag--more">{t.kanban.card.moreTags(formatNumber(card.tags.length - 3, locale))}</span>
         {/if}
       </div>
     {/if}
@@ -126,7 +128,7 @@
       <button
         type="button"
         class="card__linked"
-        title={`Abrir ${card.linkedNote}`}
+        title={t.kanban.card.openTitle(card.linkedNote)}
         onclick={(event) => {
           event.stopPropagation();
           onOpenLinkedNote(card.linkedNote ?? '');
@@ -141,8 +143,8 @@
   <button
     type="button"
     class="card__handle"
-    aria-label={`Arrastar cartão ${card.title}`}
-    title="Arrastar cartão"
+    aria-label={t.kanban.card.dragAria(card.title)}
+    title={t.kanban.card.dragTitle}
     onpointerdown={handleDragPointerDown}
   >
     <Icon name="grip" size={14} />

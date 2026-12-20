@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import {
     parseKanbanBlocks,
     parseKanbanInline,
@@ -12,6 +13,7 @@
   }
 
   let { text, variant = 'body', onOpenWikilink }: Props = $props();
+  const t = $derived(i18n.catalog);
 
   const blocks = $derived(
     variant === 'title'
@@ -31,12 +33,12 @@
 </script>
 
 {#snippet inlineTokens(tokens: KanbanInlineToken[])}
-  {#each tokens as token, index (index)}{#if token.type === 'text'}{token.text}{:else if token.type === 'wikilink'}<button type="button" class="rt__wikilink" title={`Abrir ${token.target}`} onclick={(event) => openWikilink(event, token.target)}>{token.label}</button>{:else if token.type === 'tag'}<span class="rt__tag" title={`#${token.tag}`}>{token.raw}</span>{:else if token.type === 'code'}<code class="rt__code">{token.text}</code>{:else if token.type === 'strong'}<strong class="rt__strong">{token.text}</strong>{:else if token.type === 'em'}<em>{token.text}</em>{:else}<s>{token.text}</s>{/if}{/each}
+  {#each tokens as token, index (index)}{#if token.type === 'text'}{token.text}{:else if token.type === 'wikilink'}<button type="button" class="rt__wikilink" title={t.notes.openWikilinkTitle(token.target)} onclick={(event) => openWikilink(event, token.target)}>{token.label}</button>{:else if token.type === 'tag'}<span class="rt__tag" title={`#${token.tag}`}>{token.raw}</span>{:else if token.type === 'code'}<code class="rt__code">{token.text}</code>{:else if token.type === 'strong'}<strong class="rt__strong">{token.text}</strong>{:else if token.type === 'em'}<em>{token.text}</em>{:else}<s>{token.text}</s>{/if}{/each}
 {/snippet}
 
 <div class="rt" class:rt--title={variant === 'title'}>
   {#if blocks.length === 0}
-    <p class="rt__empty">Sem descrição.</p>
+    <p class="rt__empty">{t.kanban.richText.empty}</p>
   {:else}
     {#each blocks as block, index (index)}
       {#if block.type === 'heading'}

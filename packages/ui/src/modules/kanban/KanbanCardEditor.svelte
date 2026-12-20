@@ -7,6 +7,8 @@
     type KanbanColumn
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import Modal from '#lib/components/common/Modal.svelte';
   import KanbanRichText from './KanbanRichText.svelte';
 
@@ -48,6 +50,9 @@
     onDelete,
     onClose
   }: Props = $props();
+
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   let titleDraft = $state(untrack(() => card.title));
   let newItemText = $state('');
@@ -101,7 +106,7 @@
     }
     const tag = normalizeTag(raw);
     if (tag === null) {
-      tagError = 'Tag inválida. Use letras, números, -, _ ou / e sem espaços.';
+      tagError = t.kanban.editor.invalidTag;
       return;
     }
     tagError = null;
@@ -144,34 +149,34 @@
   }
 </script>
 
-<Modal title="Editar cartão" onClose={onClose}>
+<Modal title={t.kanban.editor.title} onClose={onClose}>
   <div class="editor">
     <label class="field">
-      <span class="field__label">Título</span>
+      <span class="field__label">{t.kanban.editor.titleLabel}</span>
       <input
         class="field__input"
         type="text"
         value={titleDraft}
         oninput={handleTitleInput}
         onblur={handleTitleBlur}
-        placeholder="Título do cartão"
+        placeholder={t.kanban.editor.titlePlaceholder}
       />
     </label>
 
     <label class="field">
-      <span class="field__label">Descrição · Markdown, [[wikilinks]] e #tags</span>
+      <span class="field__label">{t.kanban.editor.descriptionLabel}</span>
       <textarea
         class="field__textarea"
         rows="6"
         value={card.description}
         oninput={handleDescriptionInput}
-        placeholder="Descreva o cartão…"
+        placeholder={t.kanban.editor.descriptionPlaceholder}
       ></textarea>
     </label>
 
     {#if card.description.trim().length > 0}
-      <section class="preview" aria-label="Pré-visualização da descrição">
-        <span class="field__label">Pré-visualização</span>
+      <section class="preview" aria-label={t.kanban.editor.previewAria}>
+        <span class="field__label">{t.kanban.editor.preview}</span>
         <div class="preview__body">
           <KanbanRichText text={card.description} {onOpenWikilink} />
         </div>
@@ -180,9 +185,9 @@
 
     <section class="field" aria-labelledby="checklist-title">
       <div class="field__row">
-        <span id="checklist-title" class="field__label">Checklist</span>
+        <span id="checklist-title" class="field__label">{t.kanban.editor.checklist}</span>
         {#if totalCount > 0}
-          <span class="field__counter">{doneCount}/{totalCount}</span>
+          <span class="field__counter">{formatNumber(doneCount, locale)}/{formatNumber(totalCount, locale)}</span>
         {/if}
       </div>
 
@@ -193,15 +198,15 @@
               <input
                 type="checkbox"
                 checked={item.done}
-                aria-label={`Concluir ${item.text}`}
+                aria-label={t.kanban.editor.completeItemAria(item.text)}
                 onchange={() => onToggleChecklist(item.id)}
               />
               <span class="checklist__text">{item.text}</span>
               <button
                 type="button"
                 class="checklist__remove"
-                aria-label={`Remover item ${item.text}`}
-                title="Remover item"
+                aria-label={t.kanban.editor.removeItemAria(item.text)}
+                title={t.kanban.editor.removeItemTitle}
                 onclick={() => onRemoveChecklist(item.id)}
               >
                 <Icon name="x" size={12} />
@@ -216,19 +221,19 @@
           bind:this={checklistInput}
           class="field__input"
           type="text"
-          placeholder="Adicionar item e pressionar Enter"
-          aria-label="Novo item da checklist"
+          placeholder={t.kanban.editor.addItemPlaceholder}
+          aria-label={t.kanban.editor.newItemAria}
           bind:value={newItemText}
         />
         <button type="submit" class="button button--small" disabled={newItemText.trim().length === 0}>
           <Icon name="plus" size={12} />
-          Adicionar
+          {t.kanban.editor.add}
         </button>
       </form>
     </section>
 
     <section class="field" aria-labelledby="tags-title">
-      <span id="tags-title" class="field__label">Tags do cartão</span>
+      <span id="tags-title" class="field__label">{t.kanban.editor.tagsLabel}</span>
       {#if card.tags.length > 0}
         <div class="tags">
           {#each card.tags as tag (tag)}
@@ -237,8 +242,8 @@
               <button
                 type="button"
                 class="tag-chip__remove"
-                aria-label={`Remover tag ${tag}`}
-                title="Remover tag"
+                aria-label={t.kanban.editor.removeTagAria(tag)}
+                title={t.kanban.editor.removeTagTitle}
                 onclick={() => removeTag(tag)}
               >
                 <Icon name="x" size={11} />
@@ -250,8 +255,8 @@
       <input
         class="field__input"
         type="text"
-        placeholder="#tag (Enter ou vírgula para adicionar)"
-        aria-label="Adicionar tag"
+        placeholder={t.kanban.editor.addTagPlaceholder}
+        aria-label={t.kanban.editor.addTagAria}
         bind:value={tagDraft}
         onkeydown={handleTagKeydown}
         oninput={() => (tagError = null)}
@@ -260,15 +265,13 @@
       {#if tagError}
         <p class="field__error" role="alert">{tagError}</p>
       {:else}
-        <p class="field__hint">
-          As #tags escritas no título/descrição também são indexadas automaticamente.
-        </p>
+        <p class="field__hint">{t.kanban.editor.tagsHint}</p>
       {/if}
     </section>
 
     <div class="grid">
       <label class="field">
-        <span class="field__label">Data / prazo</span>
+        <span class="field__label">{t.kanban.editor.dueDateLabel}</span>
         <input
           class="field__input"
           type="date"
@@ -278,14 +281,14 @@
       </label>
 
       <label class="field">
-        <span class="field__label">Coluna</span>
+        <span class="field__label">{t.kanban.editor.columnLabel}</span>
         <select
           class="field__input"
           value={currentColumnId ?? ''}
           onchange={handleColumnChange}
         >
           {#if currentColumnId === null}
-            <option value="">Sem coluna</option>
+            <option value="">{t.kanban.editor.noColumn}</option>
           {/if}
           {#each columns as column (column.id)}
             <option value={column.id}>{column.title}</option>
@@ -295,16 +298,16 @@
     </div>
 
     <section class="field" aria-labelledby="linked-note-title">
-      <span id="linked-note-title" class="field__label">Nota vinculada</span>
+      <span id="linked-note-title" class="field__label">{t.kanban.editor.linkedNoteLabel}</span>
       <div class="linked">
         <select
           class="field__input"
           value={card.linkedNote ?? ''}
           onchange={handleLinkedNoteChange}
         >
-          <option value="">Sem nota vinculada</option>
+          <option value="">{t.kanban.editor.noLinkedNote}</option>
           {#if linkedNoteMissing && card.linkedNote}
-            <option value={card.linkedNote}>{card.linkedNote} (não encontrada)</option>
+            <option value={card.linkedNote}>{t.kanban.editor.linkedMissing(card.linkedNote)}</option>
           {/if}
           {#each notes as note (note.path)}
             <option value={note.path}>{note.title} · {note.path}</option>
@@ -314,7 +317,7 @@
           type="button"
           class="button button--small"
           disabled={!card.linkedNote}
-          title={card.linkedNote ? `Abrir ${card.linkedNote}` : 'Selecione uma nota'}
+          title={card.linkedNote ? t.kanban.card.openTitle(card.linkedNote) : t.kanban.editor.chooseNoteTitle}
           onclick={() => {
             if (card.linkedNote) {
               onOpenLinkedNote(card.linkedNote);
@@ -322,7 +325,7 @@
           }}
         >
           <Icon name="link" size={12} />
-          Abrir
+          {t.kanban.editor.open}
         </button>
       </div>
     </section>
@@ -330,7 +333,7 @@
     <footer class="editor__footer">
       <div class="editor__delete">
         {#if confirmDelete}
-          <span class="editor__confirm-text">Excluir este cartão?</span>
+          <span class="editor__confirm-text">{t.kanban.editor.confirmDeleteQuestion}</span>
           <button
             type="button"
             class="button button--small button--danger"
@@ -339,10 +342,10 @@
               onDelete();
             }}
           >
-            Confirmar exclusão
+            {t.kanban.editor.confirmDelete}
           </button>
           <button type="button" class="button button--small" onclick={() => (confirmDelete = false)}>
-            Cancelar
+            {t.common.cancel}
           </button>
         {:else}
           <button
@@ -351,7 +354,7 @@
             onclick={() => (confirmDelete = true)}
           >
             <Icon name="trash" size={12} />
-            Excluir cartão
+            {t.kanban.editor.deleteCard}
           </button>
         {/if}
       </div>
@@ -360,14 +363,14 @@
         <button
           type="button"
           class="button button--small"
-          title="Vincular este cartão e iniciar um ciclo de foco"
+          title={t.kanban.editor.focusTitle}
           onclick={onFocusCard}
         >
           <Icon name="timer" size={12} />
-          Focar (Pomodoro)
+          {t.kanban.editor.focus}
         </button>
         <button type="button" class="button button--small button--primary" onclick={onClose}>
-          Fechar
+          {t.common.close}
         </button>
       </div>
     </footer>

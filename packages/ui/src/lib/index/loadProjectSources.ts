@@ -73,8 +73,8 @@ async function collectFromDirectory(
 }
 
 /**
- * Lê notas e boards do projecto através do StorageAdapter.
- * Apenas notas Markdown em `notas/` e artefactos kanban/board em `boards/` entram no índice.
+ * Lê notas e boards do projeto através do StorageAdapter.
+ * Apenas notas Markdown em `notas/` e artefatos Kanban/Board em `boards/` entram no índice.
  */
 export async function loadProjectSources(
   adapter: StorageAdapter,

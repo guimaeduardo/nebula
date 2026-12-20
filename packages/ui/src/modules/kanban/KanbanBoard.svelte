@@ -18,6 +18,8 @@
     type KanbanFile
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import KanbanCardEditor from './KanbanCardEditor.svelte';
   import KanbanColumnView from './KanbanColumn.svelte';
@@ -37,6 +39,8 @@
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
   const drag = new KanbanDragController();
 
   const currentPath = $derived(session.selectedPath);
@@ -84,7 +88,7 @@
     session.snapshot.files
       .filter((file) => file.kind === 'note')
       .map((file) => ({ path: file.path, title: file.title }))
-      .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }))
+      .sort((a, b) => a.title.localeCompare(b.title, locale, { sensitivity: 'base' }))
   );
 
   let notice = $state<Notice | null>(null);
@@ -119,12 +123,12 @@
 
   const saveLabel = $derived(
     session.saveStatus === 'saving'
-      ? 'A guardar…'
+      ? t.common.saveSaving
       : session.saveStatus === 'saved'
-        ? 'Guardado'
+        ? t.common.saveSaved
         : session.saveStatus === 'error'
-          ? 'Não guardado'
-          : 'Sem alterações'
+          ? t.common.saveNotSaved
+          : t.common.saveIdle
   );
 
   $effect(() => {
@@ -164,16 +168,16 @@
     }
     const raw = session.getSourceContent(path);
     if (raw === null) {
-      showNotice('O conteúdo do kanban não está disponível.');
+      showNotice(t.kanban.contentUnavailable);
       return false;
     }
     const next = applyKanbanMutation(raw, mutate);
     if (next === null) {
-      showNotice('Não foi possível atualizar o kanban com segurança.');
+      showNotice(t.kanban.updateUnsafe);
       return false;
     }
     if (!session.editKanban(path, next)) {
-      showNotice('Não foi possível atualizar o kanban.');
+      showNotice(t.kanban.updateFailed);
       return false;
     }
     return true;
@@ -182,7 +186,7 @@
   function handleAddColumn(): void {
     const created: { columnId: string | null } = { columnId: null };
     const ok = commit((model) => {
-      const added = addColumn(model, 'Nova coluna');
+      const added = addColumn(model, t.kanban.newColumn);
       if (added === null) {
         return model;
       }
@@ -296,12 +300,12 @@
     }
     const exists = session.snapshot.files.some((file) => file.path === path);
     if (!exists) {
-      showNotice(`Nota vinculada não encontrada: ${path}`);
+      showNotice(t.kanban.linkedNoteMissing(path));
       return;
     }
     const opened = await session.selectFile(path);
     if (!opened) {
-      showNotice(session.saveError ?? 'Não foi possível abrir a nota vinculada.');
+      showNotice(session.saveError ?? t.kanban.openLinkedFailed);
     }
   }
 
@@ -320,10 +324,7 @@
       label: card.title
     });
     if (result === 'busy') {
-      showNotice(
-        'Já existe um Pomodoro em andamento. Conclua ou reinicie o ciclo actual antes de focar outro cartão.',
-        'info'
-      );
+      showNotice(t.kanban.pomodoroBusy, 'info');
       return;
     }
     editingCardId = null;
@@ -386,21 +387,21 @@
   <section class="kanban-invalid" aria-labelledby="kanban-invalid-title">
     <div class="kanban-invalid__card">
       <span class="kanban-invalid__icon"><Icon name="warning" size={24} /></span>
-      <p class="kanban-invalid__eyebrow">Kanban</p>
+      <p class="kanban-invalid__eyebrow">{t.kanban.label}</p>
       <h1 id="kanban-invalid-title" class="kanban-invalid__title">
-        {selectedFile?.title ?? 'Kanban indisponível'}
+        {selectedFile?.title ?? t.kanban.unavailable}
       </h1>
       <p class="kanban-invalid__text">
         {selectedFile?.issue?.message ??
           (rawContent === null
-            ? 'O conteúdo do kanban não está disponível na sessão.'
-            : 'O ficheiro .kanban.json não contém uma estrutura válida.')}
+            ? t.kanban.contentUnavailableSession
+            : t.kanban.invalidFile)}
       </p>
       {#if selectedFile?.path}
         <code class="kanban-invalid__path">{selectedFile.path}</code>
       {/if}
       <button type="button" class="kanban-invalid__button" onclick={() => void session.refresh()}>
-        Tentar novamente
+        {t.common.tryAgain}
       </button>
     </div>
   </section>
@@ -423,7 +424,7 @@
       <div class="kanban__error" role="alert">
         <span>{session.saveError}</span>
         <button type="button" onclick={() => void session.flushPendingSave()}>
-          Tentar novamente
+          {t.common.tryAgain}
         </button>
       </div>
     {/if}
@@ -436,8 +437,8 @@
         <span>{notice.text}</span>
         <button
           type="button"
-          aria-label="Fechar aviso"
-          title="Fechar aviso"
+          aria-label={t.common.closeNotice}
+          title={t.common.closeNotice}
           onclick={() => {
             clearNoticeTimer();
             notice = null;
@@ -483,14 +484,14 @@
 
         <button type="button" class="kanban__add-column" onclick={handleAddColumn}>
           <Icon name="plus" size={15} />
-          Nova coluna
+          {t.kanban.newColumn}
         </button>
       </div>
     </div>
 
     <footer class="kanban__footer">
-      <span>Arraste pelo ícone de pega · menu da coluna e seletor no cartão como alternativa</span>
-      <span class="kanban__footer-hint">Gravação automática após uma pausa</span>
+      <span>{t.kanban.footerHint}</span>
+      <span class="kanban__footer-hint">{t.kanban.autoSaveHint}</span>
     </footer>
 
     {#if editingCard !== null && editingCardId !== null}
@@ -516,9 +517,13 @@
 
     {#if pendingDeleteColumn !== null}
       <KanbanConfirmDialog
-        title="Excluir coluna"
-        message={`Excluir a coluna “${pendingDeleteColumn.title}” e ${pendingDeleteColumn.cardCount} ${pendingDeleteColumn.cardCount === 1 ? 'cartão' : 'cartões'} nela? Esta ação não pode ser desfeita.`}
-        confirmLabel="Excluir coluna e cartões"
+        title={t.kanban.deleteColumnTitle}
+        message={t.kanban.deleteColumnMessage(
+          pendingDeleteColumn.title,
+          pendingDeleteColumn.cardCount,
+          formatNumber(pendingDeleteColumn.cardCount, locale)
+        )}
+        confirmLabel={t.kanban.deleteColumnConfirm}
         danger
         onConfirm={confirmDeleteColumn}
         onCancel={() => (pendingDeleteColumn = null)}

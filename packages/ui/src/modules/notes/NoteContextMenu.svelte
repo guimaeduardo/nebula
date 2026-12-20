@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import ContextMenu from '#lib/components/common/ContextMenu.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
 
   let {
     x,
@@ -18,6 +19,7 @@
     items: ContextMenuItem[];
     onClose: () => void;
   } = $props();
+  const t = $derived(i18n.catalog);
 </script>
 
-<ContextMenu {x} {y} {items} {onClose} ariaLabel="Ações da seleção" />
+<ContextMenu {x} {y} {items} {onClose} ariaLabel={t.notes.menuAria} />

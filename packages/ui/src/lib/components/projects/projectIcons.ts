@@ -20,7 +20,7 @@ export interface ProjectIconChoice {
 }
 
 /**
- * Opções do seletor de ícones. Um ícone já guardado fora do conjunto espacial é
+ * Opções do seletor de ícones. Um ícone já salvo fora do conjunto espacial é
  * mantido como opção extra para continuar visível e selecionável ao editar.
  */
 export function getProjectIconChoices(currentIcon: string | null | undefined): ProjectIconChoice[] {

@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
+
   interface Props {
     path: string | undefined;
     readAttachment: (path: string) => Promise<Blob>;
   }
 
   let { path, readAttachment }: Props = $props();
+  const t = $derived(i18n.catalog);
 
   let url = $state<string | null>(null);
   let status = $state<'loading' | 'ready' | 'missing'>('loading');
@@ -46,12 +49,12 @@
 </script>
 
 {#if status === 'ready' && url !== null}
-  <img class="canvas-image" src={url} alt={path ?? 'Imagem do canvas'} draggable="false" />
+  <img class="canvas-image" src={url} alt={path ?? t.canvas.imageView.alt} draggable="false" />
 {:else if status === 'loading'}
-  <span class="canvas-image__placeholder">A carregar imagem…</span>
+  <span class="canvas-image__placeholder">{t.canvas.imageView.loading}</span>
 {:else}
   <span class="canvas-image__placeholder canvas-image__placeholder--missing">
-    Imagem ausente
+    {t.canvas.imageView.missing}
     {#if path}
       <code>{path}</code>
     {/if}

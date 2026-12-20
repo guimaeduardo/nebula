@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { IndexedBacklink, IndexedFileKind } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   interface BacklinkGroup {
@@ -8,12 +10,6 @@
     sourceTitle: string;
     items: IndexedBacklink[];
   }
-
-  const KIND_LABEL: Record<IndexedFileKind, string> = {
-    note: 'Nota',
-    kanban: 'Kanban',
-    board: 'Board'
-  };
 
   const KIND_ICON: Record<IndexedFileKind, 'note' | 'kanban' | 'board'> = {
     note: 'note',
@@ -23,6 +19,8 @@
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   const selected = $derived(session.selectedFile);
 
@@ -54,10 +52,10 @@
 
   function linkStatusLabel(status: 'resolved' | 'unresolved' | 'ambiguous', candidates: number): string {
     if (status === 'unresolved') {
-      return 'não encontrado';
+      return t.inspector.notFound;
     }
     if (status === 'ambiguous') {
-      return `ambíguo (${candidates})`;
+      return t.inspector.ambiguous(formatNumber(candidates, locale));
     }
     return '';
   }
@@ -65,12 +63,12 @@
 
 {#if selected}
   <div class="details">
-    <section class="summary" aria-label="Ficheiro seleccionado">
+    <section class="summary" aria-label={t.inspector.summaryAria}>
       <span class="summary__icon summary__icon--{selected.kind}" aria-hidden="true">
         <Icon name={KIND_ICON[selected.kind]} size={18} />
       </span>
       <div class="summary__text">
-        <span class="summary__kind">{KIND_LABEL[selected.kind]}</span>
+        <span class="summary__kind">{t.inspector.kinds[selected.kind]}</span>
         <strong>{selected.title}</strong>
         <code>{selected.path}</code>
       </div>
@@ -86,13 +84,13 @@
     <section class="block" aria-labelledby="outgoing-title">
       <header class="block__header">
         <h3 id="outgoing-title" class="block__title">
-          <Icon name="link" size={14} /> Links de saída
+          <Icon name="link" size={14} /> {t.inspector.outgoing}
         </h3>
-        <span class="block__count">{selected.outgoing.length}</span>
+        <span class="block__count">{formatNumber(selected.outgoing.length, locale)}</span>
       </header>
 
       {#if selected.outgoing.length === 0}
-        <p class="block__empty">Nenhum wikilink neste ficheiro.</p>
+        <p class="block__empty">{t.inspector.outgoingEmpty}</p>
       {:else}
         <ul class="link-list">
           {#each selected.outgoing as link, index (`${link.start}-${link.end}-${index}`)}
@@ -102,9 +100,9 @@
                 class="link-item"
                 class:link-item--inactive={link.status !== 'resolved'}
                 disabled={link.status !== 'resolved' || link.targetPath === null}
-                title={link.status === 'resolved'
-                  ? `Abrir ${link.targetPath}`
-                  : 'Este link não aponta para um ficheiro do projecto'}
+                title={link.status === 'resolved' && link.targetPath !== null
+                  ? t.inspector.openTitle(link.targetPath)
+                  : t.inspector.linkOutside}
                 onclick={() => void openFile(link.targetPath)}
               >
                 <span class="link-item__raw">{link.raw}</span>
@@ -128,13 +126,13 @@
     <section class="block" aria-labelledby="backlinks-title">
       <header class="block__header">
         <h3 id="backlinks-title" class="block__title">
-          <Icon name="link" size={14} /> Backlinks
+          <Icon name="link" size={14} /> {t.inspector.backlinks}
         </h3>
-        <span class="block__count">{selected.backlinks.length}</span>
+        <span class="block__count">{formatNumber(selected.backlinks.length, locale)}</span>
       </header>
 
       {#if backlinkGroups.length === 0}
-        <p class="block__empty">Nenhum outro ficheiro liga para aqui.</p>
+        <p class="block__empty">{t.inspector.backlinksEmpty}</p>
       {:else}
         <div class="backlink-groups">
           {#each backlinkGroups as group (group.sourcePath)}
@@ -142,7 +140,7 @@
               <button
                 type="button"
                 class="backlink-source"
-                title={`Abrir ${group.sourcePath}`}
+                title={t.inspector.openTitle(group.sourcePath)}
                 onclick={() => void openFile(group.sourcePath)}
               >
                 <Icon name="note" size={13} />
@@ -167,13 +165,13 @@
     <section class="block" aria-labelledby="tags-title">
       <header class="block__header">
         <h3 id="tags-title" class="block__title">
-          <Icon name="hash" size={14} /> Tags do ficheiro
+          <Icon name="hash" size={14} /> {t.inspector.fileTags}
         </h3>
-        <span class="block__count">{selected.tags.length}</span>
+        <span class="block__count">{formatNumber(selected.tags.length, locale)}</span>
       </header>
 
       {#if selected.tags.length === 0}
-        <p class="block__empty">Este ficheiro ainda não tem tags.</p>
+        <p class="block__empty">{t.inspector.fileTagsEmpty}</p>
       {:else}
         <div class="tag-chips">
           {#each selected.tags as tag (tag)}

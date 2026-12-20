@@ -2,7 +2,8 @@
   import { onMount, untrack } from 'svelte';
   import type { GraphNodeKind, ProjectGraph } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import GraphCanvas from './GraphCanvas.svelte';
   import GraphControls from './GraphControls.svelte';
   import GraphNodeCard from './GraphNodeCard.svelte';
@@ -24,6 +25,8 @@
   }
 
   let { slug, graph, selectedPath, onOpenFile, onClose }: Props = $props();
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   interface CanvasApi {
     zoomBy: (factor: number) => void;
@@ -37,7 +40,7 @@
   let notice = $state<string | null>(null);
 
   const graphIndex = $derived(createGraphIndex(graph));
-  const tags = $derived(collectGraphTags(graph));
+  const tags = $derived(collectGraphTags(graph, locale));
   const visible = $derived(filterGraph(graph, graphIndex, scene.filters));
   const hasActiveFilters = $derived(graphHasActiveFilters(scene.filters));
   const selectedNode = $derived(
@@ -112,10 +115,10 @@
     try {
       const opened = await onOpenFile(id);
       if (!opened) {
-        notice = 'Não foi possível abrir o arquivo selecionado. Tente novamente.';
+        notice = t.starMap.openError;
       }
     } catch {
-      notice = 'Não foi possível abrir o arquivo selecionado. Tente novamente.';
+      notice = t.starMap.openError;
     } finally {
       openingId = null;
     }
@@ -130,7 +133,7 @@
   const orphanCount = $derived(graphIndex.orphans.size);
 </script>
 
-<section class="graph-view" aria-label={copy.starMap.ariaLabel}>
+<section class="graph-view" aria-label={t.starMap.ariaLabel}>
   <div class="graph-view__canvas">
     <GraphCanvas
       bind:this={canvas}
@@ -173,17 +176,17 @@
   {#if graph.nodes.length === 0}
     <div class="graph-view__empty">
       <span class="graph-view__empty-icon"><Icon name="graph" size={24} /></span>
-      <p class="graph-view__empty-title">Ainda não há nós neste projeto</p>
-      <p class="graph-view__empty-text">{copy.starMap.buildHint}</p>
+      <p class="graph-view__empty-title">{t.starMap.emptyTitle}</p>
+      <p class="graph-view__empty-text">{t.starMap.buildHint}</p>
     </div>
   {:else if visible.nodes.length === 0}
     <div class="graph-view__empty">
       <span class="graph-view__empty-icon"><Icon name="graph" size={24} /></span>
-      <p class="graph-view__empty-title">Nenhum nó corresponde aos filtros</p>
-      <p class="graph-view__empty-text">{copy.starMap.filteredEmptyHint}</p>
+      <p class="graph-view__empty-title">{t.starMap.filteredEmptyTitle}</p>
+      <p class="graph-view__empty-text">{t.starMap.filteredEmptyHint}</p>
       {#if hasActiveFilters}
         <button type="button" class="graph-view__empty-action" onclick={clearFilters}>
-          Limpar filtros
+          {t.starMap.clearFilters}
         </button>
       {/if}
     </div>
@@ -205,28 +208,28 @@
       type="button"
       class="graph-view__file-hint"
       onclick={focusFromSelectedPath}
-      title="Focar o arquivo atualmente aberto"
+      title={t.starMap.focusFileTitle}
     >
       <Icon name="note" size={14} />
-      Focar arquivo aberto
+      {t.starMap.focusFile}
     </button>
   {/if}
 
-  <div class="graph-view__zoom" role="group" aria-label="Controlo de zoom">
-    <button type="button" aria-label="Aproximar" title="Aproximar" onclick={() => canvas?.zoomBy(1.25)}>
+  <div class="graph-view__zoom" role="group" aria-label={t.starMap.zoomControlsAria}>
+    <button type="button" aria-label={t.starMap.zoomIn} title={t.starMap.zoomIn} onclick={() => canvas?.zoomBy(1.25)}>
       +
     </button>
-    <button type="button" aria-label="Afastar" title="Afastar" onclick={() => canvas?.zoomBy(1 / 1.25)}>
+    <button type="button" aria-label={t.starMap.zoomOut} title={t.starMap.zoomOut} onclick={() => canvas?.zoomBy(1 / 1.25)}>
       −
     </button>
     <button
       type="button"
       class="graph-view__zoom-fit"
-      aria-label="Enquadrar todos os nós visíveis"
-      title="Enquadrar (0)"
+      aria-label={t.starMap.fitAllAria}
+      title={t.starMap.fitAllTitle}
       onclick={() => canvas?.fitToGraph()}
     >
-      Enquadrar
+      {t.starMap.fit}
     </button>
   </div>
 </section>

@@ -52,7 +52,7 @@ export function initTheme(): void {
 
 /**
  * Aplica o tema à UI e actualiza a cache local. A decisão de qual tema usar
- * (global ou override do projecto) pertence ao controlador do workspace.
+ * (global ou override do projeto) pertence ao controlador do workspace.
  */
 export function applyTheme(theme: ThemeId, options: { cache?: boolean } = {}): void {
   if (!isThemeId(theme)) {

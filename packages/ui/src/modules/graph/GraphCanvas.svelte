@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { copy } from '#lib/copy.ts';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import {
     clampZoom,
     drawGraph,
@@ -31,6 +32,9 @@
     onCameraChange: (camera: GraphCamera) => void;
     onPositionsChange: (positions: Map<string, SimulationPoint>) => void;
   }
+
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   let {
     visible,
@@ -109,10 +113,11 @@
       selectedId === null
         ? null
         : (visible.nodes.find((node) => node.id === selectedId)?.title ?? null);
-    const base = copy.starMap.describe(visible.nodes.length, visible.edges.length);
-    return selected === null
-      ? base
-      : `${base} Nó focado: ${selected}. Pressione Enter para abrir.`;
+    const base = t.starMap.describeCounts(
+      formatNumber(visible.nodes.length, locale),
+      formatNumber(visible.edges.length, locale)
+    );
+    return selected === null ? base : `${base} ${t.starMap.focusHint(selected)}`;
   });
 
   function localPoint(event: PointerEvent | WheelEvent | MouseEvent): PointerPoint {

@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { GraphNode } from '@nebula/core-indexer';
   import Icon from '#lib/components/Icon.svelte';
-  import { copy } from '#lib/copy.ts';
-  import { GRAPH_KIND_LABELS } from './graphModel';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
 
   interface Props {
     node: GraphNode;
@@ -12,19 +12,21 @@
   }
 
   let { node, visibleNeighborCount, onOpen, onClear }: Props = $props();
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 </script>
 
-<aside class="node-card" aria-label="Nó focado">
+<aside class="node-card" aria-label={t.starMap.nodeCardAria}>
   <div class="node-card__header">
     <span class="node-card__kind node-card__kind--{node.kind}">
       <span class="node-card__kind-mark" aria-hidden="true"></span>
-      {GRAPH_KIND_LABELS[node.kind]}
+      {t.starMap.kinds[node.kind]}
     </span>
     <button
       type="button"
       class="node-card__close"
-      aria-label="Limpar foco"
-      title="Limpar foco"
+      aria-label={t.starMap.clearFocus}
+      title={t.starMap.clearFocus}
       onclick={onClear}
     >
       <Icon name="x" size={13} />
@@ -33,14 +35,14 @@
 
   <h2 class="node-card__title">{node.title}</h2>
   <p class="node-card__meta">
-    {visibleNeighborCount} {visibleNeighborCount === 1 ? 'vizinho visível' : 'vizinhos visíveis'}
+    {t.starMap.neighbors(visibleNeighborCount, formatNumber(visibleNeighborCount, locale))}
     {#if node.degree !== visibleNeighborCount}
-      <span>· {copy.starMap.degreeInFullMap(node.degree)}</span>
+      <span>· {t.starMap.degreeInFullMapCount(formatNumber(node.degree, locale))}</span>
     {/if}
   </p>
 
   {#if node.tags.length > 0}
-    <div class="node-card__tags" aria-label="Tags do nó">
+    <div class="node-card__tags" aria-label={t.starMap.nodeTagsAria}>
       {#each node.tags as tag (tag)}
         <span class="node-card__tag">#{tag}</span>
       {/each}
@@ -49,7 +51,7 @@
 
   <button type="button" class="node-card__open" onclick={onOpen}>
     <Icon name="link" size={14} />
-    Abrir arquivo
+    {t.starMap.openFile}
   </button>
 </aside>
 
