@@ -16,34 +16,41 @@
   const workspace = getWorkspaceController();
   const selected = $derived(workspace.session.selectedFile);
   const calendarOpen = $derived(workspace.session.activeView === 'calendar');
+  const graphOpen = $derived(workspace.session.activeView === 'graph');
 
   const title = $derived(
-    calendarOpen
-      ? 'Calendário'
-      : (selected?.title ??
-        workspace.activeProject?.manifest.name ??
-        (workspace.phase === 'onboarding'
-          ? 'Primeiro acesso'
-          : workspace.phase === 'picker'
-            ? 'Seleccionar projecto'
-            : 'Início'))
+    graphOpen
+      ? 'Gráfico de nós'
+      : calendarOpen
+        ? 'Calendário'
+        : (selected?.title ??
+          workspace.activeProject?.manifest.name ??
+          (workspace.phase === 'onboarding'
+            ? 'Primeiro acesso'
+            : workspace.phase === 'picker'
+              ? 'Seleccionar projecto'
+              : 'Início'))
   );
 
   const titleIcon = $derived(
-    calendarOpen
-      ? 'calendar'
-      : selected?.kind === 'note'
-        ? 'note'
-        : selected?.kind === 'kanban'
-          ? 'kanban'
-          : selected?.kind === 'board'
-            ? 'board'
-            : 'home'
+    graphOpen
+      ? 'graph'
+      : calendarOpen
+        ? 'calendar'
+        : selected?.kind === 'note'
+          ? 'note'
+          : selected?.kind === 'kanban'
+            ? 'kanban'
+            : selected?.kind === 'board'
+              ? 'board'
+              : 'home'
   );
 
   const calendarAvailable = $derived(
     workspace.phase === 'ready' && workspace.session.status === 'ready'
   );
+
+  const graphAvailable = $derived(calendarAvailable);
 
   const showThemeSelector = $derived(
     workspace.phase === 'ready' || workspace.phase === 'picker'
@@ -98,9 +105,12 @@
       <button
         type="button"
         class="icon-button"
-        disabled
-        title="Gráfico de nós — disponível em breve"
-        aria-label="Gráfico de nós (disponível em breve)"
+        class:icon-button--active={graphOpen}
+        disabled={!graphAvailable}
+        aria-pressed={graphOpen}
+        title={graphOpen ? 'Voltar ao arquivo' : 'Abrir gráfico de nós'}
+        aria-label={graphOpen ? 'Voltar ao arquivo' : 'Abrir gráfico de nós'}
+        onclick={() => workspace.session.toggleGraph()}
       >
         <Icon name="graph" />
       </button>

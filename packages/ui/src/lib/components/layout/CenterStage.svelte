@@ -3,6 +3,7 @@
   import ReturnToCalendarButton from '#lib/components/files/ReturnToCalendarButton.svelte';
   import CalendarView from '../../../modules/calendar/CalendarView.svelte';
   import CanvasLoader from '../../../modules/canvas/CanvasLoader.svelte';
+  import GraphLoader from '../../../modules/graph/GraphLoader.svelte';
   import KanbanBoard from '../../../modules/kanban/KanbanBoard.svelte';
   import NoteEditor from '../../../modules/notes/NoteEditor.svelte';
   import Onboarding from '#lib/components/projects/Onboarding.svelte';
@@ -86,6 +87,16 @@
       </button>
     </div>
   </section>
+{:else if session.activeView === 'graph'}
+  {#key `${project?.slug ?? ''}:graph`}
+    <GraphLoader
+      slug={project?.slug ?? ''}
+      graph={session.snapshot.graph}
+      selectedPath={session.selectedPath}
+      onOpenFile={(path) => session.selectFile(path)}
+      onClose={() => session.closeGraph()}
+    />
+  {/key}
 {:else if session.activeView === 'calendar'}
   {#key `${project?.slug ?? ''}:calendar`}
     <CalendarView />

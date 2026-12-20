@@ -60,7 +60,7 @@ export type SessionStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type NoteActionKind = 'extract' | 'kanban' | 'link';
 export type FileOperationKind = 'rename' | 'delete' | 'image';
-export type WorkspaceView = 'file' | 'calendar';
+export type WorkspaceView = 'file' | 'calendar' | 'graph';
 
 export interface PomodoroSessionRecord {
   completedAt: string;
@@ -117,7 +117,12 @@ interface PendingWrite {
 }
 
 const SAVE_DEBOUNCE_MS = 500;
-const EMPTY_SNAPSHOT: ProjectIndexSnapshot = { files: [], tags: [], calendarEntries: [] };
+const EMPTY_SNAPSHOT: ProjectIndexSnapshot = {
+  files: [],
+  tags: [],
+  calendarEntries: [],
+  graph: { nodes: [], edges: [] }
+};
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback;
@@ -1315,6 +1320,26 @@ export class ProjectSession {
       return;
     }
     this.activeView = this.activeView === 'calendar' ? 'file' : 'calendar';
+  }
+
+  /** Abre o grafo sem alterar o arquivo selecionado nem o rascunho atual. */
+  openGraph(): void {
+    if (this.status === 'ready') {
+      this.activeView = 'graph';
+    }
+  }
+
+  closeGraph(): void {
+    if (this.activeView === 'graph') {
+      this.activeView = 'file';
+    }
+  }
+
+  toggleGraph(): void {
+    if (this.status !== 'ready') {
+      return;
+    }
+    this.activeView = this.activeView === 'graph' ? 'file' : 'graph';
   }
 
   /** Cria (ou abre, se já existir) a nota diária `notas/YYYY-MM-DD.md`. */

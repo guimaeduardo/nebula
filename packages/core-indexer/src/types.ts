@@ -76,8 +76,40 @@ export interface IndexedCalendarEntry {
   tags: string[];
 }
 
+export type GraphNodeKind = IndexedFileKind;
+export type GraphEdgeKind = 'wikilink' | 'note-ref' | 'linked-note';
+
+export interface GraphNode {
+  /** Caminho relativo ao projeto, usado como identidade estável. */
+  id: string;
+  path: string;
+  title: string;
+  kind: GraphNodeKind;
+  tags: string[];
+  /** Número de vizinhos únicos no grafo completo. */
+  degree: number;
+}
+
+/**
+ * Conexão não direcionada entre dois ficheiros. Referências mútuas ou
+ * repetidas são agregadas neste mesmo registo.
+ */
+export interface GraphEdge {
+  id: string;
+  a: string;
+  b: string;
+  kinds: GraphEdgeKind[];
+  count: number;
+}
+
+export interface ProjectGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
 export interface ProjectIndexSnapshot {
   files: IndexedFile[];
   tags: TagSummary[];
   calendarEntries: IndexedCalendarEntry[];
+  graph: ProjectGraph;
 }

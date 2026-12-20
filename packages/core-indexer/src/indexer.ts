@@ -8,6 +8,7 @@ import {
   type BoardFile,
   type KanbanFile
 } from '@nebula/shared';
+import { buildProjectGraph, type GraphBuildReference } from './graph';
 import { buildLinkResolver, stripArtifactExtension, type ResolvableFile } from './resolve';
 import type {
   IndexedBacklink,
@@ -17,6 +18,7 @@ import type {
   IndexedFileKind,
   IndexedOutgoingLink,
   IndexSourceFile,
+  GraphEdgeKind,
   ProjectIndexSnapshot,
   TagSummary
 } from './types';
@@ -32,12 +34,18 @@ interface CollectedLink {
   excerpt: string;
 }
 
+interface CollectedReference {
+  target: string;
+  kind: Extract<GraphEdgeKind, 'note-ref' | 'linked-note'>;
+}
+
 interface WorkingFile {
   path: string;
   kind: IndexedFileKind;
   title: string;
   tags: Set<string>;
   links: CollectedLink[];
+  references: CollectedReference[];
   calendarEntries: IndexedCalendarEntry[];
   issue: IndexedFileIssue | null;
   modifiedAt?: string;
@@ -80,6 +88,7 @@ function invalidJson(path: string): WorkingFile {
     title: fallbackTitle(path),
     tags: new Set(),
     links: [],
+    references: [],
     calendarEntries: [],
     issue: { code: 'invalid_json', message: 'O ficheiro não contém JSON válido.' }
   };
@@ -108,7 +117,8 @@ function collectKanban(
   source: IndexSourceFile,
   kanban: KanbanFile,
   tags: Set<string>,
-  links: CollectedLink[]
+  links: CollectedLink[],
+  references: CollectedReference[]
 ): WorkingFile {
   const calendarEntries: IndexedCalendarEntry[] = [];
   for (const card of Object.values(kanban.cards)) {
@@ -119,6 +129,10 @@ function collectKanban(
     collectTextField(card.title, `${label} · título`, tags, links);
     if (card.description.length > 0) {
       collectTextField(card.description, `${label} · descrição`, tags, links);
+    }
+    const linkedNote = typeof card.linkedNote === 'string' ? card.linkedNote.trim() : '';
+    if (linkedNote.length > 0) {
+      references.push({ target: linkedNote, kind: 'linked-note' });
     }
     const dueDate = typeof card.dueDate === 'string' ? card.dueDate.trim() : '';
     if (isCalendarDateKey(dueDate)) {
@@ -139,6 +153,7 @@ function collectKanban(
     title: kanban.title,
     tags,
     links,
+    references,
     calendarEntries,
     issue: null,
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
@@ -149,7 +164,8 @@ function collectBoard(
   source: IndexSourceFile,
   board: BoardFile,
   tags: Set<string>,
-  links: CollectedLink[]
+  links: CollectedLink[],
+  references: CollectedReference[]
 ): WorkingFile {
   for (const block of board.blocks) {
     for (const tag of block.tags) {
@@ -157,6 +173,12 @@ function collectBoard(
     }
     if (typeof block.content === 'string' && block.content.length > 0) {
       collectTextField(block.content, `Bloco ${block.id}`, tags, links);
+    }
+    if (block.type === 'note-ref' && typeof block.ref === 'string') {
+      const ref = block.ref.trim();
+      if (ref.length > 0) {
+        references.push({ target: ref, kind: 'note-ref' });
+      }
     }
   }
 
@@ -166,6 +188,7 @@ function collectBoard(
     title: board.title,
     tags,
     links,
+    references,
     calendarEntries: [],
     issue: null,
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
@@ -182,16 +205,17 @@ function collectJsonFile(source: IndexSourceFile): WorkingFile {
 
   const tags = new Set<string>();
   const links: CollectedLink[] = [];
+  const references: CollectedReference[] = [];
 
   if (source.kind === 'kanban') {
     const kanban = parseKanbanFile(parsed);
     if (kanban !== null) {
-      return collectKanban(source, kanban, tags, links);
+      return collectKanban(source, kanban, tags, links, references);
     }
   } else {
     const board = parseBoardFile(parsed);
     if (board !== null) {
-      return collectBoard(source, board, tags, links);
+      return collectBoard(source, board, tags, links, references);
     }
   }
 
@@ -201,6 +225,7 @@ function collectJsonFile(source: IndexSourceFile): WorkingFile {
     title: fallbackTitle(source.path),
     tags,
     links,
+    references,
     calendarEntries: [],
     issue: { code: 'invalid_schema', message: 'A estrutura do artefacto JSON não é reconhecida.' },
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
@@ -214,6 +239,7 @@ function collectFile(source: IndexSourceFile): WorkingFile {
 
   const tags = new Set<string>();
   const links: CollectedLink[] = [];
+  const references: CollectedReference[] = [];
   collectTextField(source.content, null, tags, links);
   const title = extractFirstHeading(source.content) ?? fallbackTitle(source.path);
   const dailyDate = calendarDateFromDailyNotePath(source.path);
@@ -237,6 +263,7 @@ function collectFile(source: IndexSourceFile): WorkingFile {
     title,
     tags,
     links,
+    references,
     calendarEntries,
     issue: null,
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
@@ -256,12 +283,20 @@ function buildSnapshot(sources: ReadonlyMap<string, IndexSourceFile>): ProjectIn
   const resolve = buildLinkResolver(resolvable);
   const backlinksByTarget = new Map<string, IndexedBacklink[]>();
   const outgoingByPath = new Map<string, IndexedOutgoingLink[]>();
+  const graphReferences: GraphBuildReference[] = [];
 
   for (const file of working) {
     const outgoing: IndexedOutgoingLink[] = [];
 
     for (const link of file.links) {
       const resolution = resolve(link.target);
+      if (resolution.status === 'resolved' && resolution.targetPath !== null) {
+        graphReferences.push({
+          sourcePath: file.path,
+          targetPath: resolution.targetPath,
+          kind: 'wikilink'
+        });
+      }
       outgoing.push({
         raw: link.raw,
         target: link.target,
@@ -292,6 +327,17 @@ function buildSnapshot(sources: ReadonlyMap<string, IndexSourceFile>): ProjectIn
         } else {
           backlinksByTarget.set(resolution.targetPath, [backlink]);
         }
+      }
+    }
+
+    for (const reference of file.references) {
+      const resolution = resolve(reference.target);
+      if (resolution.status === 'resolved' && resolution.targetPath !== null) {
+        graphReferences.push({
+          sourcePath: file.path,
+          targetPath: resolution.targetPath,
+          kind: reference.kind
+        });
       }
     }
 
@@ -345,7 +391,17 @@ function buildSnapshot(sources: ReadonlyMap<string, IndexSourceFile>): ProjectIn
       return compareText(a.cardId ?? a.title, b.cardId ?? b.title);
     });
 
-  return { files, tags, calendarEntries };
+  const graph = buildProjectGraph(
+    files.map((file) => ({
+      path: file.path,
+      title: file.title,
+      kind: file.kind,
+      tags: file.tags
+    })),
+    graphReferences
+  );
+
+  return { files, tags, calendarEntries, graph };
 }
 
 /**
