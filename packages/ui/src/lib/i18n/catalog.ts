@@ -590,12 +590,12 @@ export const ptBR = {
     pillOpenTitle: 'Abrir Pomodoro na barra lateral'
   },
   themes: {
-    dark: 'Escuro',
-    light: 'Claro',
-    blue: 'Azul',
-    green: 'Verde',
-    red: 'Vermelho',
-    yellow: 'Amarelo'
+    dark: 'Vácuo',
+    light: 'Zenite',
+    blue: 'Abismo',
+    green: 'Esmeralda',
+    red: 'Marte',
+    yellow: 'Supernova'
   },
   language: {
     label: 'Idioma',
@@ -1205,12 +1205,12 @@ const en: Catalog = {
     pillOpenTitle: 'Open Pomodoro in sidebar'
   },
   themes: {
-    dark: 'Dark',
-    light: 'Light',
-    blue: 'Blue',
-    green: 'Green',
-    red: 'Red',
-    yellow: 'Yellow'
+    dark: 'Void',
+    light: 'Zenith',
+    blue: 'Abyss',
+    green: 'Emerald',
+    red: 'Mars',
+    yellow: 'Supernova'
   },
   language: {
     label: 'Language',

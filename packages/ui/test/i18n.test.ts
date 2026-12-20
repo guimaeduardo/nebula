@@ -129,20 +129,20 @@ test('seletor de idioma expõe as opções conforme o locale ativo', () => {
 
 test('rótulos do seletor de temas acompanham o locale ativo', () => {
   const expectedPt = {
-    dark: 'Escuro',
-    light: 'Claro',
-    blue: 'Azul',
-    green: 'Verde',
-    red: 'Vermelho',
-    yellow: 'Amarelo'
+    dark: 'Vácuo',
+    light: 'Zenite',
+    blue: 'Abismo',
+    green: 'Esmeralda',
+    red: 'Marte',
+    yellow: 'Supernova'
   } as const;
   const expectedEn = {
-    dark: 'Dark',
-    light: 'Light',
-    blue: 'Blue',
-    green: 'Green',
-    red: 'Red',
-    yellow: 'Yellow'
+    dark: 'Void',
+    light: 'Zenith',
+    blue: 'Abyss',
+    green: 'Emerald',
+    red: 'Mars',
+    yellow: 'Supernova'
   } as const;
 
   for (const id of THEME_IDS) {
