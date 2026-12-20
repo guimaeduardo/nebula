@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import NebulaLogo from '#lib/components/NebulaLogo.svelte';
   import { copy } from '#lib/copy.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
@@ -22,7 +23,10 @@
 
 <section class="onboarding" aria-labelledby="onboarding-title">
   <div class="onboarding__intro">
-    <span class="onboarding__eyebrow"><Icon name="orbit" size={14} /> Nebula · primeiro acesso</span>
+    <div class="onboarding__brand">
+      <NebulaLogo variant="vertical" />
+    </div>
+    <span class="onboarding__eyebrow">Nebula · primeiro acesso</span>
     <h1 id="onboarding-title" class="onboarding__title">{copy.sector.onboardingTitle}</h1>
     <p class="onboarding__text">
       Um setor reúne notas, kanbans e boards numa pasta própria. Tudo fica em ficheiros
@@ -83,6 +87,13 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .onboarding__brand {
+    align-self: center;
+    display: flex;
+    justify-content: center;
+    max-width: 100%;
   }
 
   .onboarding__eyebrow {

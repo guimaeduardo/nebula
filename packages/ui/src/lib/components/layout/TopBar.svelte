@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import NebulaLogo from '#lib/components/NebulaLogo.svelte';
   import { copy } from '#lib/copy.ts';
   import ProjectSwitcher from '#lib/components/projects/ProjectSwitcher.svelte';
   import ThemeSelector from '#lib/components/ThemeSelector.svelte';
@@ -72,9 +73,8 @@
       <Icon name={leftOpen ? 'panel-left-close' : 'panel-left-open'} />
     </button>
 
-    <div class="brand" aria-label="Nebula">
-      <span class="brand__mark"><Icon name="orbit" size={18} /></span>
-      <span class="brand__name">Nebula</span>
+    <div class="brand">
+      <NebulaLogo />
     </div>
 
     <span class="topbar__divider" aria-hidden="true"></span>
@@ -176,26 +176,7 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 4px;
-  }
-
-  .brand__mark {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-    color: var(--accent);
-    background: var(--bg-accent-soft);
-    border: 1px solid var(--border-accent);
-  }
-
-  .brand__name {
-    font-size: 0.95rem;
-    font-weight: 680;
-    letter-spacing: 0.01em;
-    color: var(--text-primary);
+    justify-content: center;
   }
 
   .topbar__divider {
@@ -310,7 +291,6 @@
       padding: 0 8px;
     }
 
-    .brand__name,
     .topbar__divider {
       display: none;
     }
