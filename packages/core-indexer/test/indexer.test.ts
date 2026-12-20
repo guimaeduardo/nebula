@@ -291,3 +291,27 @@ test('upsert e remove actualizam links, backlinks e tags', () => {
     false
   );
 });
+
+test('applyChanges remove e insere arquivos numa única atualização do snapshot', () => {
+  const index = new ProjectIndex(notes);
+  const updated = index.applyChanges({
+    remove: ['notas/bem-vindo.md'],
+    upsert: [
+      {
+        path: 'notas/boas-vindas.md',
+        kind: 'note',
+        content: '# Boas-vindas\n\nVolte a [[Como organizar]].'
+      }
+    ]
+  });
+
+  assert.equal(updated.files.some((file) => file.path === 'notas/bem-vindo.md'), false);
+  const welcome = updated.files.find((file) => file.path === 'notas/boas-vindas.md');
+  assert.equal(welcome?.outgoing[0]?.targetPath, 'notas/como-organizar.md');
+  const organize = updated.files.find((file) => file.path === 'notas/como-organizar.md');
+  assert.equal(
+    organize?.backlinks.some((backlink) => backlink.sourcePath === 'notas/boas-vindas.md'),
+    true
+  );
+  assert.equal(updated.graph.nodes.some((node) => node.path === 'notas/boas-vindas.md'), true);
+});

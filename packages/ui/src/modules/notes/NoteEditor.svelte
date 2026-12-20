@@ -19,7 +19,7 @@
     tagFromSelection,
     wikilinkTargetFromSelection
   } from './editor/editing';
-  import { createNoteEditor, setEditorEditable } from './editor/setup';
+  import { createNoteEditor, replaceEditorContent, setEditorEditable } from './editor/setup';
   import NoteContextMenu, { type ContextMenuItem } from './NoteContextMenu.svelte';
 
   interface MenuState {
@@ -56,6 +56,20 @@
           ? 'Não guardado'
           : 'Sem alterações'
   );
+
+  $effect(() => {
+    const locked = session.fileOperationBusy !== null;
+    if (view !== null) {
+      setEditorEditable(view, !locked);
+    }
+  });
+
+  $effect(() => {
+    const content = session.draftContent;
+    if (view !== null && notePath !== null && session.selectedPath === notePath) {
+      replaceEditorContent(view, content);
+    }
+  });
 
   const menuItems = $derived.by((): ContextMenuItem[] => {
     const currentMenu = menu;

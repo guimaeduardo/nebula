@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import StatusToast from '#lib/components/common/StatusToast.svelte';
   import { layoutState } from '#lib/state/layout.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import CenterStage from './CenterStage.svelte';
@@ -21,6 +22,7 @@
   const anyOpen = $derived(leftOpen || rightOpen);
   const showChrome = $derived(workspace.phase === 'ready');
   const notice = $derived(workspace.notice);
+  const statusNotice = $derived(workspace.session.statusNotice);
   const completion = $derived(pomodoro.completion);
 
   const completionMessage = $derived(
@@ -214,6 +216,10 @@
 
   {#if showChrome && !leftOpen}
     <PomodoroPill onExpand={expandLeft} />
+  {/if}
+
+  {#if showChrome}
+    <StatusToast notice={statusNotice} onDismiss={() => workspace.session.dismissStatusNotice()} />
   {/if}
 </div>
 

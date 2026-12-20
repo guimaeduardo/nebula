@@ -404,6 +404,11 @@ function buildSnapshot(sources: ReadonlyMap<string, IndexSourceFile>): ProjectIn
   return { files, tags, calendarEntries, graph };
 }
 
+export interface ProjectIndexChanges {
+  remove?: readonly string[];
+  upsert?: readonly IndexSourceFile[];
+}
+
 /**
  * Índice em memória de um projecto. Não faz I/O: recebe fontes já carregadas
  * pelo adaptador de armazenamento. Cada alteração reconstrói o snapshot derivado.
@@ -419,17 +424,30 @@ export class ProjectIndex {
     this.snapshot = buildSnapshot(this.sources);
   }
 
-  upsertFile(file: IndexSourceFile): ProjectIndexSnapshot {
-    this.sources.set(file.path, file);
-    this.snapshot = buildSnapshot(this.sources);
-    return this.snapshot;
-  }
-
-  removeFile(path: string): ProjectIndexSnapshot {
-    if (this.sources.delete(path)) {
+  /** Aplica remoções e upserts e reconstrói o snapshot uma única vez. */
+  applyChanges(changes: ProjectIndexChanges): ProjectIndexSnapshot {
+    let changed = false;
+    for (const path of changes.remove ?? []) {
+      if (this.sources.delete(path)) {
+        changed = true;
+      }
+    }
+    for (const file of changes.upsert ?? []) {
+      this.sources.set(file.path, file);
+      changed = true;
+    }
+    if (changed) {
       this.snapshot = buildSnapshot(this.sources);
     }
     return this.snapshot;
+  }
+
+  upsertFile(file: IndexSourceFile): ProjectIndexSnapshot {
+    return this.applyChanges({ upsert: [file] });
+  }
+
+  removeFile(path: string): ProjectIndexSnapshot {
+    return this.applyChanges({ remove: [path] });
   }
 
   getSnapshot(): ProjectIndexSnapshot {

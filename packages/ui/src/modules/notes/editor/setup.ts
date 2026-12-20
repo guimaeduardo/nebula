@@ -1,7 +1,7 @@
 import { autocompletion } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import type { IndexedFile } from '@nebula/core-indexer';
 import {
@@ -26,6 +26,7 @@ export interface CreateNoteEditorOptions {
 }
 
 const editableCompartment = new Compartment();
+const externalContentChange = Annotation.define<boolean>();
 
 const noteEditorTheme = EditorView.theme({
   '&': {
@@ -272,7 +273,10 @@ function editorExtensions(options: CreateNoteEditorOptions): Extension[] {
     livePreview,
     noteEditorTheme,
     EditorView.updateListener.of((update) => {
-      if (update.docChanged) {
+      if (
+        update.docChanged &&
+        !update.transactions.some((transaction) => transaction.annotation(externalContentChange))
+      ) {
         options.onChange(update.state.doc.toString());
       }
     })
@@ -295,5 +299,35 @@ export function createNoteEditor(
 export function setEditorEditable(view: EditorView, editable: boolean): void {
   view.dispatch({
     effects: editableCompartment.reconfigure(EditorView.editable.of(editable))
+  });
+}
+
+/**
+ * Reconcilia o documento com conteúdo já persistido externamente (por exemplo,
+ * uma reescrita de referências). Substitui apenas o intervalo divergente, mantém
+ * a seleção mapeada e não dispara `onChange` nem adiciona ao histórico.
+ */
+export function replaceEditorContent(view: EditorView, content: string): void {
+  const current = view.state.doc.toString();
+  if (current === content) {
+    return;
+  }
+
+  let start = 0;
+  const sharedLength = Math.min(current.length, content.length);
+  while (start < sharedLength && current[start] === content[start]) {
+    start += 1;
+  }
+
+  let oldEnd = current.length;
+  let newEnd = content.length;
+  while (oldEnd > start && newEnd > start && current[oldEnd - 1] === content[newEnd - 1]) {
+    oldEnd -= 1;
+    newEnd -= 1;
+  }
+
+  view.dispatch({
+    changes: { from: start, to: oldEnd, insert: content.slice(start, newEnd) },
+    annotations: [externalContentChange.of(true), Transaction.addToHistory.of(false)]
   });
 }

@@ -1,6 +1,7 @@
 import {
   ProjectIndex,
   buildLinkResolver,
+  planRenameReferences,
   type IndexSourceFile,
   type IndexedFile,
   type ProjectIndexSnapshot
@@ -33,7 +34,6 @@ import {
   splitFileNameForRename,
   updateCalendarEvent as patchCalendarEvent,
   updateCard,
-  updateContentForFileRename,
   type CalendarEventInput,
   type CalendarEventPatch,
   type CalendarFile,
@@ -90,8 +90,25 @@ export type NoteActionResult =
   | { ok: true; message: string; path?: string }
   | { ok: false; message: string };
 
+export interface RenameSummary {
+  referencesUpdated: number;
+  filesUpdated: number;
+  failedFiles: number;
+}
+
+export interface StatusNotice {
+  id: number;
+  tone: 'info' | 'warning';
+  message: string;
+}
+
 export type FileActionResult =
-  | { ok: true; message: string; path: string | null }
+  | {
+      ok: true;
+      message: string;
+      path: string | null;
+      renameSummary?: RenameSummary;
+    }
   | { ok: false; message: string };
 
 export interface SelectionRange {
@@ -126,6 +143,15 @@ const EMPTY_SNAPSHOT: ProjectIndexSnapshot = {
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback;
+}
+
+function describeReferenceSummary(references: number, files: number): string {
+  if (references === 0) {
+    return 'Nenhuma referência atualizada.';
+  }
+  const referenceLabel = references === 1 ? 'referência atualizada' : 'referências atualizadas';
+  const fileLabel = files === 1 ? 'arquivo' : 'arquivos';
+  return `${references} ${referenceLabel} em ${files} ${fileLabel}.`;
 }
 
 function uniqueAttachmentRef(fileName: string, existingNames: Iterable<string>): string | null {
@@ -168,6 +194,7 @@ export class ProjectSession {
   actionError = $state<string | null>(null);
   noteActionBusy = $state<NoteActionKind | null>(null);
   fileOperationBusy = $state<FileOperationKind | null>(null);
+  statusNotice = $state<StatusNotice | null>(null);
   calendar = $state<CalendarFile>(createEmptyCalendarFile());
   calendarError = $state<string | null>(null);
   activeView = $state<WorkspaceView>('file');
@@ -181,6 +208,7 @@ export class ProjectSession {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private inFlight: Promise<boolean> | null = null;
   private activationToken = 0;
+  private noticeSequence = 0;
 
   constructor(private readonly storage: StorageAdapter) {}
 
@@ -753,15 +781,19 @@ export class ProjectSession {
         return { ok: false, message: 'O arquivo não está disponível no índice do projeto.' };
       }
 
-      const renamedParts = splitFileNameForRename(newName, file.kind);
-      if (renamedParts === null) {
-        return { ok: false, message: 'Não foi possível identificar a extensão do arquivo.' };
+      const plan = planRenameReferences({
+        oldPath: path,
+        newPath,
+        sources: [...this.sources.values()],
+        calendarRaw: this.calendarRaw
+      });
+      if (plan === null) {
+        return {
+          ok: false,
+          message: 'Não foi possível planear a atualização das referências deste arquivo.'
+        };
       }
-      const updatedContent = updateContentForFileRename(
-        source.content,
-        file.kind,
-        renamedParts.baseName
-      );
+
       const oldDiskPath = projectFilePath(slug, path);
       const newDiskPath = projectFilePath(slug, newPath);
 
@@ -771,15 +803,13 @@ export class ProjectSession {
         return { ok: false, message: describeError(error, 'Não foi possível renomear o arquivo.') };
       }
 
-      let nextContent = source.content;
-      let contentUpdated = false;
-      let titleUpdateFailed = false;
+      let targetContent = source.content;
+      let targetWriteFailed = false;
 
-      if (updatedContent.changed) {
+      if (plan.target.changed) {
         try {
-          await this.storage.writeText(newDiskPath, updatedContent.content);
-          nextContent = updatedContent.content;
-          contentUpdated = true;
+          await this.storage.writeText(newDiskPath, plan.target.content);
+          targetContent = plan.target.content;
         } catch (error) {
           try {
             await this.storage.renameFile(newDiskPath, fileName);
@@ -787,12 +817,12 @@ export class ProjectSession {
               ok: false,
               message: describeError(
                 error,
-                'Não foi possível atualizar o título do arquivo; o rename foi desfeito.'
+                'Não foi possível atualizar o conteúdo do arquivo; o rename foi desfeito.'
               )
             };
           } catch {
             // Sem rollback possível, o índice acompanha o arquivo já renomeado no disco.
-            titleUpdateFailed = true;
+            targetWriteFailed = true;
           }
         }
       }
@@ -801,28 +831,124 @@ export class ProjectSession {
         return { ok: false, message: 'O projeto mudou durante a operação.' };
       }
 
+      const now = new Date().toISOString();
       const moved: IndexSourceFile = {
-        ...source,
         path: newPath,
-        content: nextContent,
-        ...(contentUpdated ? { modifiedAt: new Date().toISOString() } : {})
+        kind: source.kind,
+        content: targetContent,
+        ...(targetContent !== source.content
+          ? { modifiedAt: now }
+          : source.modifiedAt !== undefined
+            ? { modifiedAt: source.modifiedAt }
+            : {})
       };
+      const updatedSources = new Map<string, IndexSourceFile>();
+      let referencesUpdated = 0;
+      let filesUpdated = 0;
+      let failedFiles = 0;
+      let calendarRawToInstall: string | null = null;
+
+      if (!targetWriteFailed) {
+        if (plan.target.changed && plan.target.referenceEdits > 0) {
+          referencesUpdated += plan.target.referenceEdits;
+          filesUpdated += 1;
+        }
+
+        for (const change of plan.files) {
+          try {
+            await this.storage.writeText(
+              projectFilePath(slug, change.path),
+              change.content
+            );
+            const updated: IndexSourceFile = {
+              path: change.path,
+              kind: change.kind,
+              content: change.content,
+              modifiedAt: now
+            };
+            updatedSources.set(change.path, updated);
+            referencesUpdated += change.referenceEdits;
+            filesUpdated += 1;
+          } catch {
+            failedFiles += 1;
+          }
+        }
+
+        const calendarChange = plan.calendar;
+        if (calendarChange !== null) {
+          try {
+            await this.storage.writeText(
+              projectFilePath(slug, CALENDAR_FILE),
+              calendarChange.raw
+            );
+            calendarRawToInstall = calendarChange.raw;
+            referencesUpdated += calendarChange.referenceEdits;
+            filesUpdated += 1;
+          } catch {
+            failedFiles += 1;
+          }
+        }
+      }
+
+      if (token !== this.activationToken || this.slug !== slug) {
+        return { ok: false, message: 'O projeto mudou durante a operação.' };
+      }
+
       this.sources.delete(path);
       this.sources.set(newPath, moved);
-      this.indexer.removeFile(path);
-      this.snapshot = this.indexer.upsertFile(moved);
+      for (const [updatedPath, updated] of updatedSources) {
+        this.sources.set(updatedPath, updated);
+      }
+      if (calendarRawToInstall !== null) {
+        this.installPersistedCalendarRaw(calendarRawToInstall);
+      }
+      this.snapshot = this.indexer.applyChanges({
+        remove: [path],
+        upsert: [moved, ...updatedSources.values()]
+      });
       this.dropStaleTagFilter();
 
       if (this.selectedPath === path) {
         this.selectedPath = newPath;
+        if (moved.kind === 'note') {
+          this.draftContent = moved.content;
+        }
+      } else if (this.selectedPath !== null) {
+        const selectedUpdated = updatedSources.get(this.selectedPath);
+        if (selectedUpdated?.kind === 'note') {
+          this.draftContent = selectedUpdated.content;
+        }
       }
 
+      const baseMessage = `Arquivo renomeado para “${newName}”.`;
+      let message: string;
+      let tone: StatusNotice['tone'] = 'info';
+
+      if (targetWriteFailed) {
+        tone = 'warning';
+        message =
+          `${baseMessage} Não foi possível atualizar o conteúdo interno; ` +
+          'as referências não foram alteradas.';
+      } else {
+        const referenceSummary = describeReferenceSummary(referencesUpdated, filesUpdated);
+        if (failedFiles > 0) {
+          tone = 'warning';
+          const failureLabel =
+            failedFiles === 1
+              ? '1 arquivo não pôde ser atualizado.'
+              : `${failedFiles} arquivos não puderam ser atualizados.`;
+          message = `${baseMessage} ${referenceSummary} ${failureLabel}`;
+        } else {
+          message = `${baseMessage} ${referenceSummary}`;
+        }
+      }
+
+      this.showStatusNotice(message, tone);
       return {
         ok: true,
         path: newPath,
-        message: titleUpdateFailed
-          ? `Arquivo renomeado para “${newName}”, mas não foi possível atualizar o título interno.`
-          : `Arquivo renomeado para “${newName}”.`
+        message,
+        renameSummary: { referencesUpdated, filesUpdated, failedFiles }
       };
     } finally {
       if (this.fileOperationBusy === 'rename') {
@@ -1619,6 +1745,14 @@ export class ProjectSession {
   }
 
   private commitCalendarRaw(slug: string, raw: string): boolean {
+    if (!this.installPersistedCalendarRaw(raw)) {
+      return false;
+    }
+    this.queuePendingWrite(slug, CALENDAR_FILE, raw);
+    return true;
+  }
+
+  private installPersistedCalendarRaw(raw: string): boolean {
     let value: unknown;
     try {
       value = JSON.parse(raw);
@@ -1632,7 +1766,6 @@ export class ProjectSession {
     this.calendar = calendar;
     this.calendarRaw = raw;
     this.calendarError = null;
-    this.queuePendingWrite(slug, CALENDAR_FILE, raw);
     return true;
   }
 
@@ -1646,6 +1779,15 @@ export class ProjectSession {
 
   clearActionError(): void {
     this.actionError = null;
+  }
+
+  dismissStatusNotice(): void {
+    this.statusNotice = null;
+  }
+
+  private showStatusNotice(message: string, tone: StatusNotice['tone']): void {
+    this.noticeSequence += 1;
+    this.statusNotice = { id: this.noticeSequence, tone, message };
   }
 
   private failNoteAction(message: string): NoteActionResult {
@@ -1722,6 +1864,7 @@ export class ProjectSession {
     this.saveError = null;
     this.creatingKind = null;
     this.actionError = null;
+    this.statusNotice = null;
     this.noteActionBusy = null;
     this.fileOperationBusy = null;
     this.error = null;
