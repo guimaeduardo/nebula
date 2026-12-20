@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
   import NebulaLogo from '#lib/components/NebulaLogo.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import ProjectSwitcher from '#lib/components/projects/ProjectSwitcher.svelte';
   import ThemeSelector from '#lib/components/ThemeSelector.svelte';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -16,22 +16,23 @@
   let { leftOpen, rightOpen, onToggleLeft, onToggleRight }: Props = $props();
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
   const selected = $derived(workspace.session.selectedFile);
   const calendarOpen = $derived(workspace.session.activeView === 'calendar');
   const graphOpen = $derived(workspace.session.activeView === 'graph');
 
   const title = $derived(
     graphOpen
-      ? copy.starMap.title
+      ? t.starMap.title
       : calendarOpen
-        ? 'Calendário'
+        ? t.topBar.calendar
         : (selected?.title ??
           workspace.activeProject?.manifest.name ??
           (workspace.phase === 'onboarding'
-            ? 'Primeiro acesso'
+            ? t.topBar.firstAccess
             : workspace.phase === 'picker'
-              ? copy.sector.select
-              : 'Início'))
+              ? t.sector.select
+              : t.topBar.home))
   );
 
   const titleIcon = $derived(
@@ -67,8 +68,8 @@
       onclick={onToggleLeft}
       aria-controls="left-sidebar"
       aria-expanded={leftOpen}
-      aria-label={leftOpen ? 'Colapsar barra esquerda' : 'Expandir barra esquerda'}
-      title={leftOpen ? 'Colapsar barra esquerda' : 'Expandir barra esquerda'}
+      aria-label={leftOpen ? t.topBar.collapseLeft : t.topBar.expandLeft}
+      title={leftOpen ? t.topBar.collapseLeft : t.topBar.expandLeft}
     >
       <Icon name={leftOpen ? 'panel-left-close' : 'panel-left-open'} />
     </button>
@@ -94,11 +95,11 @@
       type="button"
       class="search-trigger"
       disabled
-      title="Busca rápida (Ctrl+K) — disponível em breve"
-      aria-label="Busca rápida (Ctrl+K) — disponível em breve"
+      title={t.topBar.searchTitle}
+      aria-label={t.topBar.searchTitle}
     >
       <Icon name="search" size={16} />
-      <span class="search-trigger__label">Buscar</span>
+      <span class="search-trigger__label">{t.topBar.search}</span>
       <kbd class="search-trigger__kbd">Ctrl K</kbd>
     </button>
 
@@ -109,8 +110,8 @@
         class:icon-button--active={graphOpen}
         disabled={!graphAvailable}
         aria-pressed={graphOpen}
-        title={graphOpen ? 'Voltar ao arquivo' : copy.starMap.open}
-        aria-label={graphOpen ? 'Voltar ao arquivo' : copy.starMap.open}
+        title={graphOpen ? t.topBar.backToFile : t.starMap.open}
+        aria-label={graphOpen ? t.topBar.backToFile : t.starMap.open}
         onclick={() => workspace.session.toggleGraph()}
       >
         <Icon name="graph" />
@@ -121,8 +122,8 @@
         class:icon-button--active={calendarOpen}
         disabled={!calendarAvailable}
         aria-pressed={calendarOpen}
-        title={calendarOpen ? 'Voltar ao arquivo' : 'Abrir calendário'}
-        aria-label={calendarOpen ? 'Voltar ao arquivo' : 'Abrir calendário'}
+        title={calendarOpen ? t.topBar.backToFile : t.topBar.openCalendar}
+        aria-label={calendarOpen ? t.topBar.backToFile : t.topBar.openCalendar}
         onclick={() => workspace.session.toggleCalendar()}
       >
         <Icon name="calendar" />
@@ -139,8 +140,8 @@
       onclick={onToggleRight}
       aria-controls="right-sidebar"
       aria-expanded={rightOpen}
-      aria-label={rightOpen ? 'Colapsar barra direita' : 'Expandir barra direita'}
-      title={rightOpen ? 'Colapsar barra direita' : 'Expandir barra direita'}
+      aria-label={rightOpen ? t.topBar.collapseRight : t.topBar.expandRight}
+      title={rightOpen ? t.topBar.collapseRight : t.topBar.expandRight}
     >
       <Icon name={rightOpen ? 'panel-right-close' : 'panel-right-open'} />
     </button>

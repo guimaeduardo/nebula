@@ -3,6 +3,7 @@
   import FileTree from '#lib/components/files/FileTree.svelte';
   import TagList from '#lib/components/files/TagList.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import PomodoroWidget from './PomodoroWidget.svelte';
 
@@ -14,15 +15,16 @@
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
+  const t = $derived(i18n.catalog);
 
   const quickActions: ReadonlyArray<{
     kind: ProjectFileKind;
-    label: string;
     icon: 'note' | 'kanban' | 'board';
+    folder: string;
   }> = [
-    { kind: 'note', label: 'Nota', icon: 'note' },
-    { kind: 'kanban', label: 'Kanban', icon: 'kanban' },
-    { kind: 'board', label: 'Board', icon: 'board' }
+    { kind: 'note', icon: 'note', folder: 'notas/' },
+    { kind: 'kanban', icon: 'kanban', folder: 'boards/' },
+    { kind: 'board', icon: 'board', folder: 'boards/' }
   ];
 
   const ready = $derived(session.status === 'ready');
@@ -33,18 +35,18 @@
   }
 </script>
 
-<aside id="left-sidebar" class="sidebar sidebar--left" aria-label="Navegação do workspace">
+<aside id="left-sidebar" class="sidebar sidebar--left" aria-label={t.leftSidebar.navLabel}>
   <div class="sidebar__scroll">
     <div class="sidebar__topline">
       <span class="sidebar__eyebrow" title={workspace.activeProject?.slug}>
-        {workspace.activeProject?.manifest.name ?? 'Workspace'}
+        {workspace.activeProject?.manifest.name ?? t.leftSidebar.workspaceFallback}
       </span>
       <button
         type="button"
         class="icon-button icon-button--small"
         onclick={onCollapse}
-        aria-label="Colapsar barra esquerda"
-        title="Colapsar barra esquerda"
+        aria-label={t.topBar.collapseLeft}
+        title={t.topBar.collapseLeft}
       >
         <Icon name="panel-left-close" size={16} />
       </button>
@@ -52,7 +54,7 @@
 
     <section class="sidebar__section" aria-labelledby="quick-actions-title">
       <div class="sidebar__section-header">
-        <h2 id="quick-actions-title" class="sidebar__section-title">Criar</h2>
+        <h2 id="quick-actions-title" class="sidebar__section-title">{t.leftSidebar.create}</h2>
       </div>
 
       <div class="quick-actions">
@@ -62,12 +64,14 @@
             class="quick-action"
             disabled={actionsBlocked}
             aria-busy={session.creatingKind === action.kind}
-            title={`Criar ${action.label.toLowerCase()} em ${action.kind === 'note' ? 'notas/' : 'boards/'}`}
+            title={t.leftSidebar.createIn(t.leftSidebar.quickActions[action.kind], action.folder)}
             onclick={() => void create(action.kind)}
           >
             <span class="quick-action__icon"><Icon name={action.icon} size={18} /></span>
             <span class="quick-action__label">
-              {session.creatingKind === action.kind ? 'A criar…' : action.label}
+              {session.creatingKind === action.kind
+                ? t.common.creating
+                : t.leftSidebar.quickActions[action.kind]}
             </span>
             <span class="quick-action__plus" aria-hidden="true"><Icon name="plus" size={11} /></span>
           </button>
@@ -79,8 +83,8 @@
           <span>{session.actionError}</span>
           <button
             type="button"
-            aria-label="Fechar aviso"
-            title="Fechar aviso"
+            aria-label={t.common.closeNotice}
+            title={t.common.closeNotice}
             onclick={() => session.clearActionError()}
           >
             <Icon name="x" size={13} />
@@ -91,13 +95,13 @@
 
     <section class="sidebar__section sidebar__section--grow" aria-labelledby="project-files-title">
       <div class="sidebar__section-header">
-        <h2 id="project-files-title" class="sidebar__section-title">Arquivos</h2>
+        <h2 id="project-files-title" class="sidebar__section-title">{t.leftSidebar.filesTitle}</h2>
         <button
           type="button"
           class="icon-button icon-button--small"
           disabled={session.status === 'loading' || session.creatingKind !== null}
-          aria-label="Actualizar ficheiros do projecto"
-          title="Actualizar ficheiros do projecto"
+          aria-label={t.leftSidebar.refreshFiles}
+          title={t.leftSidebar.refreshFiles}
           onclick={() => void session.refresh()}
         >
           <Icon name="refresh" size={14} />
@@ -107,18 +111,18 @@
       {#if session.status === 'loading'}
         <div class="empty-panel">
           <span class="empty-panel__icon"><Icon name="refresh" size={18} /></span>
-          <p class="empty-panel__title">A carregar ficheiros…</p>
-          <p class="empty-panel__text">A ler notas e boards do projecto.</p>
+          <p class="empty-panel__title">{t.leftSidebar.loadingFiles}</p>
+          <p class="empty-panel__text">{t.leftSidebar.loadingFilesHint}</p>
         </div>
       {:else if session.status === 'error'}
         <div class="empty-panel" role="alert">
           <span class="empty-panel__icon empty-panel__icon--error">
             <Icon name="warning" size={18} />
           </span>
-          <p class="empty-panel__title">Erro ao carregar</p>
-          <p class="empty-panel__text">{session.error ?? 'Não foi possível ler os ficheiros.'}</p>
+          <p class="empty-panel__title">{t.leftSidebar.loadErrorTitle}</p>
+          <p class="empty-panel__text">{session.error ?? t.leftSidebar.loadErrorFallback}</p>
           <button type="button" class="retry-button" onclick={() => void session.refresh()}>
-            Tentar novamente
+            {t.common.tryAgain}
           </button>
         </div>
       {:else}
@@ -128,7 +132,7 @@
 
     <section class="sidebar__section" aria-labelledby="project-tags-title">
       <div class="sidebar__section-header">
-        <h2 id="project-tags-title" class="sidebar__section-title">Tags</h2>
+        <h2 id="project-tags-title" class="sidebar__section-title">{t.leftSidebar.tags}</h2>
       </div>
       <TagList />
     </section>

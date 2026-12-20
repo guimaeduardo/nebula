@@ -8,9 +8,11 @@
   import NoteEditor from '../../../modules/notes/NoteEditor.svelte';
   import Onboarding from '#lib/components/projects/Onboarding.svelte';
   import ProjectPicker from '#lib/components/projects/ProjectPicker.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
   const session = workspace.session;
 
   const project = $derived(workspace.activeProject);
@@ -35,8 +37,8 @@
   <section class="center-stage center-stage--center" aria-live="polite">
     <div class="stage-status">
       <span class="stage-status__icon"><Icon name="orbit" size={26} /></span>
-      <p class="stage-status__title">A preparar o workspace…</p>
-      <p class="stage-status__text">A ler definições e projectos através do servidor local.</p>
+      <p class="stage-status__title">{t.centerStage.loadingWorkspaceTitle}</p>
+      <p class="stage-status__text">{t.centerStage.loadingWorkspaceText}</p>
     </div>
   </section>
 {:else if workspace.phase === 'unavailable'}
@@ -45,14 +47,13 @@
       <span class="stage-status__icon stage-status__icon--error">
         <Icon name="warning" size={24} />
       </span>
-      <p class="stage-status__eyebrow">Servidor local indisponível</p>
-      <h1 id="stage-title" class="stage-status__title">Não foi possível abrir o workspace</h1>
+      <p class="stage-status__eyebrow">{t.centerStage.unavailableEyebrow}</p>
+      <h1 id="stage-title" class="stage-status__title">{t.centerStage.unavailableTitle}</h1>
       <p class="stage-status__text">
-        {workspace.operationError ??
-          'Confirme se o servidor do Nebula está em execução e tente novamente.'}
+        {workspace.operationError ?? t.centerStage.unavailableFallback}
       </p>
       <button type="button" class="stage-button" onclick={() => void workspace.boot()}>
-        Tentar novamente
+        {t.common.tryAgain}
       </button>
     </div>
   </section>
@@ -68,8 +69,8 @@
   <section class="center-stage center-stage--center" aria-live="polite">
     <div class="stage-status">
       <span class="stage-status__icon"><Icon name="refresh" size={24} /></span>
-      <p class="stage-status__title">A carregar {project?.manifest.name ?? 'o projecto'}…</p>
-      <p class="stage-status__text">A indexar notas, kanbans, boards, links e tags.</p>
+      <p class="stage-status__title">{t.centerStage.loadingProject(project?.manifest.name ?? t.centerStage.theProject)}</p>
+      <p class="stage-status__text">{t.centerStage.indexing}</p>
     </div>
   </section>
 {:else if session.status === 'error'}
@@ -78,12 +79,12 @@
       <span class="stage-status__icon stage-status__icon--error">
         <Icon name="warning" size={24} />
       </span>
-      <h1 id="stage-title" class="stage-status__title">Erro ao carregar o projecto</h1>
+      <h1 id="stage-title" class="stage-status__title">{t.centerStage.loadProjectError}</h1>
       <p class="stage-status__text">
-        {session.error ?? 'Não foi possível ler os ficheiros deste projecto.'}
+        {session.error ?? t.centerStage.loadProjectFallback}
       </p>
       <button type="button" class="stage-button" onclick={() => void session.refresh()}>
-        Tentar novamente
+        {t.common.tryAgain}
       </button>
     </div>
   </section>
@@ -132,24 +133,22 @@
         </span>
       </div>
 
-      <p class="stage-empty__eyebrow">Universo activo</p>
+      <p class="stage-empty__eyebrow">{t.centerStage.emptyEyebrow}</p>
       <h1 id="stage-title" class="stage-empty__title">{project.manifest.name}</h1>
       <p class="stage-empty__text">
-        Seleccione uma nota, kanban ou board na barra esquerda, ou crie um novo ficheiro para
-        começar.
+        {t.centerStage.emptyText}
       </p>
 
-      <div class="project-stats" aria-label="Ficheiros do projecto">
-        <span><strong>{counts.notes}</strong> notas</span>
-        <span><strong>{counts.kanbans}</strong> kanbans</span>
-        <span><strong>{counts.boards}</strong> boards</span>
-        <span><strong>{session.snapshot.tags.length}</strong> tags</span>
+      <div class="project-stats" aria-label={t.centerStage.filesAria}>
+        <span><strong>{counts.notes}</strong> {t.centerStage.statNotes}</span>
+        <span><strong>{counts.kanbans}</strong> {t.centerStage.statKanbans}</span>
+        <span><strong>{counts.boards}</strong> {t.centerStage.statBoards}</span>
+        <span><strong>{session.snapshot.tags.length}</strong> {t.centerStage.statTags}</span>
       </div>
 
       {#if project.manifest.theme}
         <p class="stage-empty__theme">
-          Este universo usa o tema fixo <strong>{project.manifest.theme}</strong>; o tema global
-          continua disponível nas definições do projecto.
+          {t.centerStage.themeFixedBefore} <strong>{project.manifest.theme}</strong>{t.centerStage.themeFixedAfter}
         </p>
       {/if}
     </div>

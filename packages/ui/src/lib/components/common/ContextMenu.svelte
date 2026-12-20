@@ -22,12 +22,13 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
 
   let {
     x,
     y,
     items,
-    ariaLabel = 'Ações',
+    ariaLabel,
     onClose
   }: {
     x: number;
@@ -36,6 +37,7 @@
     ariaLabel?: string;
     onClose: () => void;
   } = $props();
+  const t = $derived(i18n.catalog);
 
   let menuEl = $state<HTMLDivElement | null>(null);
   let position = $state<{ left: number; top: number } | null>(null);
@@ -138,7 +140,7 @@
   class:context-menu--placing={position === null}
   role="menu"
   tabindex="-1"
-  aria-label={ariaLabel}
+  aria-label={ariaLabel ?? t.common.actions}
   style:left={`${position?.left ?? 0}px`}
   style:top={`${position?.top ?? 0}px`}
   oncontextmenu={(event) => event.preventDefault()}

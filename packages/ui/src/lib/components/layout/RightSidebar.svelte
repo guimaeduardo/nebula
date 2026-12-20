@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
   import InspectorPanel from '#lib/components/inspector/InspectorPanel.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   interface Props {
@@ -9,24 +9,25 @@
   }
 
   let { onCollapse }: Props = $props();
+  const t = $derived(i18n.catalog);
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
   const selected = $derived(session.selectedFile);
 </script>
 
-<aside id="right-sidebar" class="inspector" aria-label={copy.probe.ariaLabel}>
+<aside id="right-sidebar" class="inspector" aria-label={t.probe.ariaLabel}>
   <div class="inspector__header">
     <div class="inspector__title">
       <span class="inspector__title-icon"><Icon name="sliders" size={16} /></span>
-      <span>{copy.probe.title}</span>
+      <span>{t.probe.title}</span>
     </div>
     <button
       type="button"
       class="icon-button icon-button--small"
       onclick={onCollapse}
-      aria-label="Colapsar barra direita"
-      title="Colapsar barra direita"
+      aria-label={t.rightSidebar.collapse}
+      title={t.rightSidebar.collapse}
     >
       <Icon name="panel-right-close" size={16} />
     </button>
@@ -38,24 +39,24 @@
     {:else}
       <div class="inspector__empty">
         <span class="inspector__empty-icon"><Icon name="sliders" size={20} /></span>
-        <p class="inspector__empty-title">Nada selecionado</p>
+        <p class="inspector__empty-title">{t.rightSidebar.emptyTitle}</p>
         <p class="inspector__empty-text">
-          Seleccione uma nota, kanban ou board para ver links, backlinks e tags.
+          {t.rightSidebar.emptyText}
         </p>
       </div>
 
-      <ul class="inspector__hints" aria-label="Informações que aparecerão aqui">
+      <ul class="inspector__hints" aria-label={t.rightSidebar.hintsAria}>
         <li>
           <span class="inspector__hint-icon"><Icon name="link" size={15} /></span>
-          <span>Links de saída e backlinks</span>
+          <span>{t.rightSidebar.hintLinks}</span>
         </li>
         <li>
           <span class="inspector__hint-icon"><Icon name="hash" size={15} /></span>
-          <span>Tags do ficheiro</span>
+          <span>{t.rightSidebar.hintTags}</span>
         </li>
         <li>
           <span class="inspector__hint-icon"><Icon name="sliders" size={15} /></span>
-          <span>Propriedades do item</span>
+          <span>{t.rightSidebar.hintProps}</span>
         </li>
       </ul>
     {/if}

@@ -3,6 +3,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import StatusToast from '#lib/components/common/StatusToast.svelte';
   import { layoutState } from '#lib/state/layout.svelte.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import CenterStage from './CenterStage.svelte';
   import LeftSidebar from './LeftSidebar.svelte';
@@ -13,6 +14,7 @@
   const NARROW_QUERY = '(max-width: 880px)';
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
   const pomodoro = workspace.pomodoro;
 
   let narrow = $state(false);
@@ -30,19 +32,19 @@
       ? ''
       : completion.completedMode === 'focus'
         ? completion.nextMode === 'longBreak'
-          ? 'Foco concluído. Hora de uma pausa longa.'
-          : 'Foco concluído. Hora de uma pausa curta.'
-        : 'Pausa concluída. Pronto para o próximo foco?'
+          ? t.appShell.focusDoneLong
+          : t.appShell.focusDoneShort
+        : t.appShell.breakDone
   );
 
   const completionActionLabel = $derived(
     completion === null
       ? ''
       : completion.nextMode === 'focus'
-        ? 'Iniciar foco'
+        ? t.appShell.startFocus
         : completion.nextMode === 'longBreak'
-          ? 'Iniciar pausa longa'
-          : 'Iniciar pausa curta'
+          ? t.appShell.startLongBreak
+          : t.appShell.startShortBreak
   );
 
   $effect(() => {
@@ -156,8 +158,8 @@
       <span>{notice}</span>
       <button
         type="button"
-        aria-label="Fechar aviso"
-        title="Fechar aviso"
+        aria-label={t.common.closeNotice}
+        title={t.common.closeNotice}
         onclick={() => workspace.dismissNotice()}
       >
         <Icon name="x" size={14} />
@@ -186,7 +188,7 @@
       <button
         type="button"
         class="sidebar-scrim"
-        aria-label="Fechar barras laterais"
+        aria-label={t.appShell.closeSidebars}
         tabindex={narrow ? 0 : -1}
         onclick={closeOverlays}
       ></button>
@@ -205,8 +207,8 @@
       <button
         type="button"
         class="pomodoro-notice__close"
-        aria-label="Fechar aviso do Pomodoro"
-        title="Fechar aviso"
+        aria-label={t.appShell.closePomodoroNotice}
+        title={t.common.closeNotice}
         onclick={() => pomodoro.dismissCompletion()}
       >
         <Icon name="x" size={13} />

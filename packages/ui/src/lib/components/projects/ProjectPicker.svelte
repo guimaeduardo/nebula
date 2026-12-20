@@ -1,11 +1,12 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
   import Modal from '#lib/components/common/Modal.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
 
   let showCreate = $state(false);
   let selectingSlug = $state<string | null>(null);
@@ -43,10 +44,10 @@
 
 <section class="picker" aria-labelledby="picker-title">
   <div class="picker__intro">
-    <span class="picker__eyebrow"><Icon name="layers" size={14} /> {copy.sector.pickerEyebrow}</span>
-    <h1 id="picker-title" class="picker__title">{copy.sector.pickerTitle}</h1>
+    <span class="picker__eyebrow"><Icon name="layers" size={14} /> {t.sector.pickerEyebrow}</span>
+    <h1 id="picker-title" class="picker__title">{t.sector.pickerTitle}</h1>
     <p class="picker__text">
-      {copy.sector.pickerDescription}
+      {t.sector.pickerDescription}
       <code>settings.json</code>.
     </p>
   </div>
@@ -87,7 +88,7 @@
             <small>projetos/{project.slug}</small>
           </span>
           <span class="project-card__action">
-            {selectingSlug === project.slug ? 'A abrir…' : 'Abrir'}
+            {selectingSlug === project.slug ? t.common.opening : t.common.open}
           </span>
         </button>
       </li>
@@ -97,24 +98,24 @@
   <button type="button" class="new-project" onclick={openCreate}>
     <span class="new-project__icon"><Icon name="plus" size={16} /></span>
     <span>
-      <strong>{copy.sector.create}</strong>
-      <small>{copy.sector.newHint}</small>
+      <strong>{t.sector.create}</strong>
+      <small>{t.sector.newHint}</small>
     </span>
   </button>
 
   <p class="picker__footnote">
     {#if workspace.workspaceRoot}
-      {copy.sector.rootLabel} <code>{workspace.workspaceRoot}</code>
+      {t.sector.rootLabel} <code>{workspace.workspaceRoot}</code>
     {:else}
-      Raiz configurada pelo servidor local.
+      {t.projectPicker.rootFallback}
     {/if}
   </p>
 </section>
 
 {#if showCreate}
-  <Modal title={copy.sector.create} onClose={() => (showCreate = false)}>
+  <Modal title={t.sector.create} onClose={() => (showCreate = false)}>
     <ProjectForm
-      submitLabel={copy.sector.createSubmit}
+      submitLabel={t.sector.createSubmit}
       busy={workspace.busy}
       error={workspace.operationError}
       showExample

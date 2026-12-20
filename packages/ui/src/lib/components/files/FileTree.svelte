@@ -4,10 +4,12 @@
   import ConfirmDialog from '#lib/components/common/ConfirmDialog.svelte';
   import ContextMenu, { type ContextMenuItem } from '#lib/components/common/ContextMenu.svelte';
   import RenameFileDialog from '#lib/components/files/RenameFileDialog.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { buildFileTreeSections } from '#lib/workspace/fileTree.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
   const session = workspace.session;
 
   const KIND_ICON: Record<IndexedFileKind, 'note' | 'kanban' | 'board'> = {
@@ -73,15 +75,15 @@
     return [
       {
         id: 'rename',
-        label: 'Renomear',
+        label: t.fileTree.rename,
         description: fileName,
         disabled: operationsBlocked,
         onSelect: () => beginRename(file.path, file.kind)
       },
       {
         id: 'delete',
-        label: 'Excluir',
-        description: 'Remover o arquivo permanentemente',
+        label: t.common.delete,
+        description: t.fileTree.deleteDescription,
         danger: true,
         separatorBefore: true,
         disabled: operationsBlocked,
@@ -93,7 +95,7 @@
   const deleteMessage = $derived(
     deleteTarget === null
       ? ''
-      : `Excluir “${baseFileName(deleteTarget.path)}” permanentemente? Esta ação não pode ser desfeita.`
+      : t.fileTree.deleteMessage(baseFileName(deleteTarget.path))
   );
 
   function baseFileName(path: string): string {
@@ -209,8 +211,8 @@
       <button
         type="button"
         class="filter-chip__clear"
-        aria-label={`Limpar filtro da tag ${session.tagFilter}`}
-        title="Limpar filtro"
+        aria-label={t.fileTree.clearTagFilter(session.tagFilter)}
+        title={t.fileTree.clearFilter}
         onclick={() => session.clearTagFilter()}
       >
         <Icon name="x" size={13} />
@@ -221,20 +223,17 @@
   {#if session.snapshot.files.length === 0}
     <div class="empty-panel">
       <span class="empty-panel__icon"><Icon name="folder" size={18} /></span>
-      <p class="empty-panel__title">Projecto vazio</p>
-      <p class="empty-panel__text">
-        Use <strong>+ Nota</strong>, <strong>+ Kanban</strong> ou <strong>+ Board</strong> para
-        criar o primeiro ficheiro.
-      </p>
+      <p class="empty-panel__title">{t.fileTree.emptyTitle}</p>
+      <p class="empty-panel__text">{t.fileTree.emptyText}</p>
     </div>
   {:else if sections.length === 0}
     <div class="empty-panel">
       <span class="empty-panel__icon"><Icon name="hash" size={18} /></span>
-      <p class="empty-panel__title">Nenhum ficheiro com esta tag</p>
-      <p class="empty-panel__text">Edite a nota ou limpe o filtro para ver todos os ficheiros.</p>
+      <p class="empty-panel__title">{t.fileTree.tagEmptyTitle}</p>
+      <p class="empty-panel__text">{t.fileTree.tagEmptyText}</p>
     </div>
   {:else}
-    <nav class="roots" aria-label="Ficheiros do projecto">
+    <nav class="roots" aria-label={t.fileTree.rootsAria}>
       {#each sections as section (section.key)}
         <div class="root">
           <div class="root__header">
@@ -289,7 +288,7 @@
       x={menu.x}
       y={menu.y}
       items={menuItems}
-      ariaLabel="Ações do arquivo"
+      ariaLabel={t.fileTree.menuAria}
       onClose={closeMenu}
     />
   {/key}
@@ -311,9 +310,9 @@
 
 {#if deleteTarget}
   <ConfirmDialog
-    title="Excluir arquivo"
+    title={t.fileTree.deleteDialogTitle}
     message={deleteMessage}
-    confirmLabel="Excluir"
+    confirmLabel={t.common.delete}
     danger
     busy={session.fileOperationBusy === 'delete'}
     error={deleteTarget.error}
@@ -507,8 +506,4 @@
     line-height: 1.55;
   }
 
-  .empty-panel__text strong {
-    color: var(--text-secondary);
-    font-weight: 600;
-  }
 </style>

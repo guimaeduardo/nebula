@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, isLocaleId, type LocaleId } from './locale';
 import { isValidSlug } from './naming';
 import {
   DEFAULT_POMODORO_PREFERENCES,
@@ -9,8 +10,9 @@ import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
 export interface WorkspaceSettings {
   version: 1;
   theme: ThemeId;
-  /** Slug do último projecto aberto; null quando ainda não há selecção. */
+  /** Slug do último projeto aberto; null quando ainda não há seleção. */
   activeProject: string | null;
+  locale: LocaleId;
   pomodoro: PomodoroPreferences;
 }
 
@@ -23,18 +25,21 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<WorkspaceSettings> = Object.fr
   version: 1,
   theme: DEFAULT_THEME,
   activeProject: null,
+  locale: DEFAULT_LOCALE,
   pomodoro: DEFAULT_POMODORO_PREFERENCES
 });
 
 export function createWorkspaceSettings(
   theme: ThemeId = DEFAULT_THEME,
   activeProject: string | null = null,
-  pomodoro: PomodoroPreferences = DEFAULT_POMODORO_PREFERENCES
+  pomodoro: PomodoroPreferences = DEFAULT_POMODORO_PREFERENCES,
+  locale: LocaleId = DEFAULT_LOCALE
 ): WorkspaceSettings {
   return {
     version: 1,
     theme,
     activeProject,
+    locale,
     pomodoro: {
       focusMinutes: pomodoro.focusMinutes,
       shortBreakMinutes: pomodoro.shortBreakMinutes,
@@ -54,7 +59,7 @@ export function parseWorkspaceSettings(
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return {
       settings: createWorkspaceSettings(fallbackTheme),
-      issues: ['settings.json não contém um objecto válido; foram usados os valores padrão.']
+      issues: ['settings.json não contém um objeto válido; foram usados os valores padrão.']
     };
   }
 
@@ -74,7 +79,14 @@ export function parseWorkspaceSettings(
   if (typeof record.activeProject === 'string' && isValidSlug(record.activeProject)) {
     activeProject = record.activeProject;
   } else if (record.activeProject !== undefined && record.activeProject !== null) {
-    issues.push('O projecto activo em settings.json é inválido e foi ignorado.');
+    issues.push('O projeto ativo em settings.json é inválido e foi ignorado.');
+  }
+
+  let locale: LocaleId = DEFAULT_LOCALE;
+  if (isLocaleId(record.locale)) {
+    locale = record.locale;
+  } else if (record.locale !== undefined) {
+    issues.push('O idioma em settings.json é inválido; foi usado pt-BR.');
   }
 
   let pomodoro: PomodoroPreferences = { ...DEFAULT_POMODORO_PREFERENCES };
@@ -84,5 +96,5 @@ export function parseWorkspaceSettings(
     issues.push(...parsedPomodoro.issues);
   }
 
-  return { settings: { version: 1, theme, activeProject, pomodoro }, issues };
+  return { settings: { version: 1, theme, activeProject, locale, pomodoro }, issues };
 }

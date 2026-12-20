@@ -5,7 +5,7 @@
     cleanProjectName,
     type ThemeId
   } from '@nebula/shared';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { THEME_OPTIONS } from '#lib/themes/theme.svelte.ts';
   import { getProjectIconChoices } from './projectIcons.ts';
 
@@ -51,14 +51,19 @@
     onCancel
   }: Props = $props();
 
-  const COLORS: ReadonlyArray<{ value: string | null; label: string }> = [
-    { value: null, label: 'Sem cor' },
-    { value: '#9285ff', label: 'Violeta' },
-    { value: '#58a6ff', label: 'Azul' },
-    { value: '#5cd68d', label: 'Verde' },
-    { value: '#f2c14e', label: 'Amarelo' },
-    { value: '#ff8f73', label: 'Coral' },
-    { value: '#f47c7c', label: 'Vermelho' }
+  const t = $derived(i18n.catalog);
+
+  const COLORS: ReadonlyArray<{
+    value: string | null;
+    labelKey: 'none' | 'violet' | 'blue' | 'green' | 'yellow' | 'coral' | 'red';
+  }> = [
+    { value: null, labelKey: 'none' },
+    { value: '#9285ff', labelKey: 'violet' },
+    { value: '#58a6ff', labelKey: 'blue' },
+    { value: '#5cd68d', labelKey: 'green' },
+    { value: '#f2c14e', labelKey: 'yellow' },
+    { value: '#ff8f73', labelKey: 'coral' },
+    { value: '#f47c7c', labelKey: 'red' }
   ];
 
   let name = $state(untrack(() => initial?.name ?? ''));
@@ -85,7 +90,7 @@
 
     const cleanName = cleanProjectName(name);
     if (cleanName === null) {
-      localError = `Informe um nome com até ${PROJECT_NAME_MAX_LENGTH} caracteres.`;
+      localError = t.projectForm.nameTooLong(PROJECT_NAME_MAX_LENGTH);
       return;
     }
 
@@ -103,20 +108,20 @@
       localError =
         submitError instanceof Error && submitError.message.length > 0
           ? submitError.message
-          : 'Não foi possível concluir a operação.';
+          : t.projectForm.fallbackError;
     }
   }
 </script>
 
 <form class="project-form" onsubmit={handleSubmit}>
   <div class="field">
-    <label class="field__label" for="project-name">{copy.sector.name}</label>
+    <label class="field__label" for="project-name">{t.sector.name}</label>
     <input
       id="project-name"
       class="text-input"
       type="text"
       maxlength={PROJECT_NAME_MAX_LENGTH}
-      placeholder="Ex.: Estudos, Trabalho, Ideias"
+      placeholder={t.projectForm.namePlaceholder}
       autocomplete="off"
       bind:this={nameInput}
       value={name}
@@ -125,24 +130,24 @@
         localError = null;
       }}
     />
-    <p class="field__hint">A pasta será criada automaticamente com um slug único.</p>
+    <p class="field__hint">{t.projectForm.folderHint}</p>
   </div>
 
   <div class="field-grid">
     <fieldset class="field fieldset">
-      <legend class="field__label">Ícone <span class="field__optional">opcional</span></legend>
-      <div class="icon-options" role="group" aria-label={copy.sector.iconLabel}>
+      <legend class="field__label">{t.projectForm.icon} <span class="field__optional">{t.common.optional}</span></legend>
+      <div class="icon-options" role="group" aria-label={t.sector.iconLabel}>
         {#each iconChoices as option (option.value)}
           <button
             type="button"
             class="icon-option"
             class:icon-option--selected={icon === option.value}
             aria-label={option.value === ''
-              ? 'Sem ícone'
+              ? t.projectForm.noIcon
               : option.isLegacy
-                ? `${copy.sector.savedIcon} ${option.value}`
-                : `Ícone ${option.value}`}
-            title={option.isLegacy ? copy.sector.savedIcon : undefined}
+                ? `${t.sector.savedIcon} ${option.value}`
+                : t.projectForm.iconOption(option.value)}
+            title={option.isLegacy ? t.sector.savedIcon : undefined}
             aria-pressed={icon === option.value}
             onclick={() => (icon = option.value)}
           >
@@ -157,16 +162,16 @@
     </fieldset>
 
     <fieldset class="field fieldset">
-      <legend class="field__label">Cor <span class="field__optional">opcional</span></legend>
-      <div class="color-options" role="group" aria-label={copy.sector.colorLabel}>
-        {#each COLORS as option (option.label)}
+      <legend class="field__label">{t.projectForm.color} <span class="field__optional">{t.common.optional}</span></legend>
+      <div class="color-options" role="group" aria-label={t.sector.colorLabel}>
+        {#each COLORS as option (option.labelKey)}
           <button
             type="button"
             class="color-option"
             class:color-option--selected={color === option.value}
             style:--swatch={option.value ?? 'transparent'}
-            aria-label={option.label}
-            title={option.label}
+            aria-label={t.projectForm.colors[option.labelKey]}
+            title={t.projectForm.colors[option.labelKey]}
             aria-pressed={color === option.value}
             onclick={() => (color = option.value)}
           >
@@ -181,7 +186,7 @@
 
   {#if showInitialTheme}
     <div class="field">
-      <label class="field__label" for="project-initial-theme">{copy.sector.initialTheme}</label>
+      <label class="field__label" for="project-initial-theme">{t.sector.initialTheme}</label>
       <select
         id="project-initial-theme"
         class="select-input"
@@ -199,7 +204,7 @@
 
   {#if showThemeOverride}
     <div class="field">
-      <label class="field__label" for="project-theme">{copy.sector.theme}</label>
+      <label class="field__label" for="project-theme">{t.sector.theme}</label>
       <select
         id="project-theme"
         class="select-input"
@@ -208,12 +213,12 @@
           themeMode = event.currentTarget.value as 'inherit' | ThemeId;
         }}
       >
-        <option value="inherit">Usar o tema global</option>
+        <option value="inherit">{t.projectForm.useGlobalTheme}</option>
         {#each THEME_OPTIONS as option (option.id)}
-          <option value={option.id}>Tema fixo: {option.label}</option>
+          <option value={option.id}>{t.projectForm.fixedTheme(option.label)}</option>
         {/each}
       </select>
-      <p class="field__hint">{copy.sector.themeHint}</p>
+      <p class="field__hint">{t.sector.themeHint}</p>
     </div>
   {/if}
 
@@ -221,8 +226,8 @@
     <label class="checkbox-field">
       <input type="checkbox" bind:checked={withExample} />
       <span>
-        <strong>Criar com exemplo pronto</strong>
-        <small>Três notas conectadas, um kanban e um board para testar tags e backlinks.</small>
+        <strong>{t.projectForm.exampleTitle}</strong>
+        <small>{t.projectForm.exampleHint}</small>
       </span>
     </label>
   {/if}
@@ -234,11 +239,11 @@
   <div class="form-actions">
     {#if onCancel}
       <button type="button" class="button button--ghost" disabled={busy} onclick={onCancel}>
-        Cancelar
+        {t.common.cancel}
       </button>
     {/if}
     <button type="submit" class="button button--primary" disabled={busy}>
-      {busy ? 'A criar…' : submitLabel}
+      {busy ? t.common.creating : submitLabel}
     </button>
   </div>
 </form>

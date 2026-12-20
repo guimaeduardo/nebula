@@ -1,5 +1,6 @@
 <script lang="ts">
   import Modal from '#lib/components/common/Modal.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
 
   interface Props {
     title: string;
@@ -17,13 +18,14 @@
     title,
     message,
     confirmLabel,
-    cancelLabel = 'Cancelar',
+    cancelLabel,
     danger = false,
     busy = false,
     error = null,
     onConfirm,
     onCancel
   }: Props = $props();
+  const t = $derived(i18n.catalog);
 </script>
 
 <Modal {title} onClose={() => { if (!busy) onCancel(); }}>
@@ -33,7 +35,7 @@
   {/if}
   <div class="confirm__actions">
     <button type="button" class="confirm__button" disabled={busy} onclick={onCancel}>
-      {cancelLabel}
+      {cancelLabel ?? t.common.cancel}
     </button>
     <button
       type="button"

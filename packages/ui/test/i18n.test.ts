@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { catalogs, getCatalog, resolveLocale, type Catalog } from '../src/lib/i18n/catalog.ts';
+import { formatDate, formatNumber, formatTime } from '../src/lib/i18n/formatters.ts';
+import { copy } from '../src/lib/copy.ts';
+
+function catalogShape(value: unknown, prefix = ''): string[] {
+  if (typeof value === 'function') {
+    return [`${prefix}:function`];
+  }
+  if (typeof value === 'string') {
+    return [`${prefix}:string`];
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value)
+      .flatMap(([key, entry]) => catalogShape(entry, prefix.length === 0 ? key : `${prefix}.${key}`))
+      .sort();
+  }
+  return [`${prefix}:${typeof value}`];
+}
+
+test('pt-BR e en mantêm a mesma estrutura de chaves e funções', () => {
+  const base = catalogs['pt-BR'];
+  const english = catalogs.en;
+
+  assert.deepEqual(catalogShape(english), catalogShape(base));
+  for (const value of [base, english] as Catalog[]) {
+    assert.ok(value.sector.pickerTitle.length > 0);
+    assert.ok(value.fileTree.deleteMessage('nota.md').includes('nota.md'));
+  }
+});
+
+test('resolveLocale e getCatalog fazem fallback seguro para pt-BR', () => {
+  assert.equal(resolveLocale('en'), 'en');
+  assert.equal(resolveLocale('fr'), 'pt-BR');
+  assert.equal(resolveLocale(undefined), 'pt-BR');
+  assert.equal(getCatalog('fr').sector.pickerTitle, 'Selecione um setor');
+  assert.equal(getCatalog('en').sector.pickerTitle, 'Select a sector');
+  assert.deepEqual(copy.starMap, catalogs['pt-BR'].starMap);
+  assert.deepEqual(copy.probe, catalogs['pt-BR'].probe);
+  assert.deepEqual(copy.sector, catalogs['pt-BR'].sector);
+});
+
+test('formatadores Intl respeitam o locale informado', () => {
+  const date = new Date(Date.UTC(2026, 11, 20, 15, 30));
+  const dateOptions = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'UTC'
+  } satisfies Intl.DateTimeFormatOptions;
+
+  assert.equal(formatDate(date, 'pt-BR', dateOptions), '20/12/2026');
+  assert.equal(formatDate(date, 'en', dateOptions), '12/20/2026');
+  assert.equal(
+    formatTime(date, 'pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+    '15:30'
+  );
+  assert.equal(
+    formatTime(date, 'en', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }),
+    '15:30'
+  );
+  assert.equal(formatNumber(1234.5, 'pt-BR', { minimumFractionDigits: 1 }), '1.234,5');
+  assert.equal(formatNumber(1234.5, 'en', { minimumFractionDigits: 1 }), '1,234.5');
+});

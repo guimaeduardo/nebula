@@ -1,11 +1,12 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
   import NebulaLogo from '#lib/components/NebulaLogo.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
 
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
 
   async function handleSubmit(values: ProjectFormValues): Promise<void> {
     await workspace.createProject(
@@ -26,22 +27,22 @@
     <div class="onboarding__brand">
       <NebulaLogo variant="vertical" />
     </div>
-    <span class="onboarding__eyebrow">Nebula · primeiro acesso</span>
-    <h1 id="onboarding-title" class="onboarding__title">{copy.sector.onboardingTitle}</h1>
+    <span class="onboarding__eyebrow">{t.onboarding.eyebrow}</span>
+    <h1 id="onboarding-title" class="onboarding__title">{t.sector.onboardingTitle}</h1>
     <p class="onboarding__text">
-      Um setor reúne notas, kanbans e boards numa pasta própria. Tudo fica em ficheiros
-      <code>.md</code> e <code>.json</code> na sua pasta local.
+      {t.onboarding.introLead}
+      <code>.md</code> {t.onboarding.introConnector} <code>.json</code> {t.onboarding.introTail}
     </p>
   </div>
 
   <div class="server-card">
     <span class="server-card__dot" aria-hidden="true"></span>
     <div class="server-card__text">
-      <strong>Servidor local ligado</strong>
+      <strong>{t.onboarding.serverConnected}</strong>
       {#if workspace.workspaceRoot}
         <code>{workspace.workspaceRoot}</code>
       {:else}
-        <span>Raiz configurada pelo servidor.</span>
+        <span>{t.onboarding.serverRootFallback}</span>
       {/if}
     </div>
   </div>
@@ -59,7 +60,7 @@
 
   <div class="onboarding__card">
     <ProjectForm
-      submitLabel={copy.sector.createSubmit}
+      submitLabel={t.sector.createSubmit}
       busy={workspace.busy}
       error={workspace.operationError}
       showInitialTheme
@@ -71,7 +72,7 @@
   </div>
 
   <p class="onboarding__footnote">
-    A pasta raiz é definida no servidor pela variável <code>NEBULA_WORKSPACE</code>.
+    {t.onboarding.footnoteLead} <code>NEBULA_WORKSPACE</code>.
   </p>
 </section>
 

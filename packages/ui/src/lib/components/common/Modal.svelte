@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
 
   interface Props {
     title: string;
@@ -9,6 +10,7 @@
   }
 
   let { title, onClose, children }: Props = $props();
+  const t = $derived(i18n.catalog);
 
   function handleKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
@@ -24,7 +26,7 @@
   <button
     type="button"
     class="modal-backdrop__hit"
-    aria-label="Fechar janela"
+    aria-label={t.common.closeWindow}
     tabindex="-1"
     onclick={onClose}
   ></button>
@@ -35,8 +37,8 @@
       <button
         type="button"
         class="icon-button icon-button--small"
-        aria-label="Fechar janela"
-        title="Fechar"
+        aria-label={t.common.closeWindow}
+        title={t.common.close}
         onclick={onClose}
       >
         <Icon name="x" size={16} />

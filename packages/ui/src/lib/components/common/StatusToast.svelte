@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import type { StatusNotice } from '#lib/workspace/projectSession.svelte.ts';
 
   interface Props {
@@ -8,6 +9,7 @@
   }
 
   let { notice, onDismiss }: Props = $props();
+  const t = $derived(i18n.catalog);
 
   $effect(() => {
     const current = notice;
@@ -32,8 +34,8 @@
     <button
       type="button"
       class="status-toast__close"
-      aria-label="Fechar aviso"
-      title="Fechar aviso"
+      aria-label={t.common.closeNotice}
+      title={t.common.closeNotice}
       onclick={onDismiss}
     >
       <Icon name="x" size={13} />

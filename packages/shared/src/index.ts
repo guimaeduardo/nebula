@@ -1,4 +1,10 @@
 export {
+  DEFAULT_LOCALE,
+  LOCALE_IDS,
+  isLocaleId,
+  type LocaleId
+} from './locale';
+export {
   DEFAULT_THEME,
   THEME_IDS,
   isThemeId,

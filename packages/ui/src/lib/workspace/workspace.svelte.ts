@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LOCALE,
   DEFAULT_POMODORO_PREFERENCES,
   DEFAULT_THEME,
   cleanProjectName,
@@ -10,6 +11,7 @@ import {
   type ThemeId,
   type WorkspaceSettings
 } from '@nebula/shared';
+import { setLocale } from '#lib/i18n/i18n.svelte.ts';
 import { applyTheme, readCachedTheme, themeState } from '#lib/themes/theme.svelte.ts';
 import type { StorageAdapter } from '#lib/storage/index.ts';
 import { PomodoroController } from '../../modules/pomodoro/pomodoro.svelte.ts';
@@ -58,6 +60,7 @@ export class WorkspaceController {
     version: 1,
     theme: DEFAULT_THEME,
     activeProject: null,
+    locale: DEFAULT_LOCALE,
     pomodoro: { ...DEFAULT_POMODORO_PREFERENCES }
   });
   projects = $state<Project[]>([]);
@@ -106,6 +109,7 @@ export class WorkspaceController {
       ]);
 
       this.settings = loaded.settings;
+      setLocale(loaded.settings.locale);
       this.pomodoro.syncPreferences(loaded.settings.pomodoro);
       this.projects = listed.projects;
       this.workspaceRoot = info.workspace;

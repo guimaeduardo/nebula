@@ -1,7 +1,7 @@
 <script lang="ts">
   import Modal from '#lib/components/common/Modal.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import { copy } from '#lib/copy.ts';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
 
@@ -11,6 +11,7 @@
 
   let { onClose }: Props = $props();
   const workspace = getWorkspaceController();
+  const t = $derived(i18n.catalog);
   const project = $derived(workspace.activeProject);
 
   function handleSubmit(values: ProjectFormValues): void {
@@ -30,7 +31,7 @@
 </script>
 
 {#if project}
-  <Modal title={copy.sector.settings} {onClose}>
+  <Modal title={t.sector.settings} {onClose}>
     <div class="settings">
       <div class="settings__meta">
         <span class="settings__meta-icon"><Icon name="folder" size={15} /></span>
@@ -41,7 +42,7 @@
       </div>
 
       <ProjectForm
-        submitLabel="Guardar alterações"
+        submitLabel={t.common.saveChanges}
         busy={workspace.busy}
         error={workspace.operationError}
         initial={{
