@@ -10,6 +10,7 @@
     parseKanbanFile
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import CalendarCardDialog from './CalendarCardDialog.svelte';
   import CalendarDayPanel from './CalendarDayPanel.svelte';
@@ -33,6 +34,8 @@
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   const todayDate = calendarDateKey(new Date());
   const initialDate = untrack(() => {
@@ -48,7 +51,9 @@
   let notice = $state<Notice | null>(null);
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const items = $derived(buildCalendarItems(session.snapshot.calendarEntries, session.calendar));
+  const items = $derived(
+    buildCalendarItems(session.snapshot.calendarEntries, session.calendar, locale)
+  );
   const itemsByDate = $derived(groupItemsByDate(items));
   const days = $derived(
     viewMode === 'month' ? buildMonthGrid(anchorDate) : buildWeek(anchorDate)
@@ -56,11 +61,11 @@
   const selectedItems = $derived(itemsByDate.get(selectedDate) ?? []);
   const rangeLabel = $derived.by(() => {
     if (viewMode === 'month') {
-      return formatMonthYear(anchorDate);
+      return formatMonthYear(anchorDate, locale);
     }
     const first = days[0] ?? anchorDate;
     const last = days[days.length - 1] ?? anchorDate;
-    return formatWeekRange(first, last);
+    return formatWeekRange(first, last, locale);
   });
 
   const hasKanban = $derived.by(() => {
@@ -93,12 +98,12 @@
 
   const saveLabel = $derived(
     session.saveStatus === 'saving'
-      ? 'A guardar…'
+      ? t.calendar.saveSaving
       : session.saveStatus === 'saved'
-        ? 'Guardado'
+        ? t.calendar.saveSaved
         : session.saveStatus === 'error'
-          ? 'Não guardado'
-          : 'Sem alterações'
+          ? t.calendar.saveNotSaved
+          : t.calendar.saveIdle
   );
 
   function clearNoticeTimer(): void {
@@ -167,7 +172,7 @@
 
   function openNewCard(): void {
     if (!hasKanban) {
-      showNotice('Crie um kanban primeiro para poder adicionar cards.', 'error');
+      showNotice(t.calendar.kanbanRequired, 'error');
       return;
     }
     cardDate = selectedDate;
@@ -181,26 +186,26 @@
     if (item.path !== null) {
       void session.selectFileFromCalendar(item.path, selectedDate).then((opened) => {
         if (!opened) {
-          showNotice(session.saveError ?? 'Não foi possível abrir o item selecionado.', 'error');
+          showNotice(session.saveError ?? t.calendar.openItemError, 'error');
         }
       });
       return;
     }
     showNotice(
       item.detail.length > 0
-        ? `Sessão de foco sem item vinculado · ${item.detail}`
-        : 'Sessão de foco sem item vinculado.',
+        ? t.calendar.focusWithoutLinkDetail(item.detail)
+        : t.calendar.focusWithoutLink,
       'info'
     );
   }
 </script>
 
-<section class="calendar" aria-label="Calendário do projeto">
+<section class="calendar" aria-label={t.calendar.projectAria}>
   <header class="calendar__toolbar">
     <div class="calendar__heading">
       <span class="calendar__heading-icon"><Icon name="calendar" size={18} /></span>
       <div class="calendar__heading-text">
-        <p class="calendar__eyebrow">Calendário</p>
+        <p class="calendar__eyebrow">{t.calendar.eyebrow}</p>
         <h1 class="calendar__title">{rangeLabel}</h1>
       </div>
     </div>
@@ -214,32 +219,32 @@
         <button
           type="button"
           class="icon-button icon-button--small"
-          aria-label="Período anterior"
-          title="Período anterior"
+          aria-label={t.calendar.previousPeriod}
+          title={t.calendar.previousPeriod}
           onclick={() => shiftPeriod(-1)}
         >
           <Icon name="chevron-left" size={16} />
         </button>
-        <button type="button" class="today-button" onclick={goToday}>Hoje</button>
+        <button type="button" class="today-button" onclick={goToday}>{t.calendar.today}</button>
         <button
           type="button"
           class="icon-button icon-button--small"
-          aria-label="Período seguinte"
-          title="Período seguinte"
+          aria-label={t.calendar.nextPeriod}
+          title={t.calendar.nextPeriod}
           onclick={() => shiftPeriod(1)}
         >
           <Icon name="chevron-right" size={16} />
         </button>
       </div>
 
-      <div class="mode-switch" role="group" aria-label="Modo de visualização">
+      <div class="mode-switch" role="group" aria-label={t.calendar.viewModeAria}>
         <button
           type="button"
           class:mode-switch__active={viewMode === 'month'}
           aria-pressed={viewMode === 'month'}
           onclick={() => setViewMode('month')}
         >
-          Mensal
+          {t.calendar.month}
         </button>
         <button
           type="button"
@@ -247,7 +252,7 @@
           aria-pressed={viewMode === 'week'}
           onclick={() => setViewMode('week')}
         >
-          Semanal
+          {t.calendar.week}
         </button>
       </div>
     </div>
@@ -268,8 +273,8 @@
       <span>{notice.text}</span>
       <button
         type="button"
-        aria-label="Fechar aviso"
-        title="Fechar aviso"
+        aria-label={t.common.closeNotice}
+        title={t.common.closeNotice}
         onclick={() => {
           clearNoticeTimer();
           notice = null;

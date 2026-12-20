@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LOCALE,
   PROJECTS_DIRECTORY,
   PROJECT_SUBDIRECTORIES,
   cleanProjectName,
@@ -13,6 +14,7 @@ import {
   projectManifestPath,
   projectRootPath,
   slugify,
+  type LocaleId,
   type ProjectManifest,
   type ThemeId,
   type WorkspaceSettings
@@ -70,7 +72,7 @@ export async function loadWorkspaceSettings(
   } catch {
     return {
       settings: createWorkspaceSettings(fallbackTheme),
-      issues: ['settings.json não contém JSON válido; foram usados os valores de fallback.'],
+      issues: ['settings.json não contém JSON válido; foram usados os valores padrão.'],
       exists: true
     };
   }
@@ -86,7 +88,10 @@ export function writeWorkspaceSettings(
   return adapter.writeJson(SETTINGS_PATH, settings);
 }
 
-export async function listProjects(adapter: StorageAdapter): Promise<ListedProjects> {
+export async function listProjects(
+  adapter: StorageAdapter,
+  locale: LocaleId = DEFAULT_LOCALE
+): Promise<ListedProjects> {
   let entries;
   try {
     entries = await adapter.list(PROJECTS_DIRECTORY);
@@ -139,7 +144,7 @@ export async function listProjects(adapter: StorageAdapter): Promise<ListedProje
   }
 
   projects.sort((a, b) =>
-    a.manifest.name.localeCompare(b.manifest.name, 'pt-BR', { sensitivity: 'base' })
+    a.manifest.name.localeCompare(b.manifest.name, locale, { sensitivity: 'base' })
   );
 
   return { projects, warnings };
@@ -207,7 +212,7 @@ export async function createProjectOnDisk(
       written.push(workspacePath);
     }
 
-    // project.json é gravado por último e funciona como marcador de projecto completo.
+    // project.json é gravado por último e funciona como marcador de projeto completo.
     const manifestPath = projectManifestPath(slug);
     await adapter.writeJson(manifestPath, manifest);
     written.push(manifestPath);
@@ -218,7 +223,7 @@ export async function createProjectOnDisk(
       try {
         await adapter.deleteFile(workspacePath);
       } catch {
-        // Limpeza best-effort: o erro original é mais relevante para o utilizador.
+        // Limpeza best-effort: o erro original é mais relevante para o usuário.
       }
     }
     throw new Error(describeError(error, 'Não foi possível criar o setor na pasta local.'));

@@ -82,13 +82,13 @@ test('calendar: converte instante local e caminho de nota diária', () => {
 test('calendar: parse e mutações CRUD de eventos', () => {
   const empty = createEmptyCalendarFile();
   const added = addCalendarEvent(empty, {
-    title: '  Reunião   de equipa ',
+    title: '  Reunião   de equipe ',
     date: '2026-12-20',
     time: '14:30',
     notes: '  Levar proposta  '
   });
   assert.ok(added);
-  assert.equal(added.event.title, 'Reunião de equipa');
+  assert.equal(added.event.title, 'Reunião de equipe');
   assert.equal(added.event.notes, 'Levar proposta');
   assert.equal(addCalendarEvent(empty, { title: '  ', date: '2026-12-20' }), null);
   assert.equal(addCalendarEvent(empty, { title: 'X', date: '2026-02-30' }), null);

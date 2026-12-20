@@ -374,7 +374,7 @@ test('sincroniza title de kanban renomeado e reescreve links que dependiam do t�
   assert.equal(plan.filesWithReferenceEdits, 2);
 });
 
-test('não altera artefactos inválidos e não os conta como atualizados', () => {
+test('não altera artefatos inválidos e não os conta como atualizados', () => {
   const invalidBoard = JSON.stringify({ id: 'x', blocks: 'não é lista', unknown: 1 }, null, 2);
   const plan = planRenameReferences({
     oldPath: 'notas/antiga.md',

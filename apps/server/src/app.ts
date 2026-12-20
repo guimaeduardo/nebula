@@ -121,7 +121,7 @@ export function createApp({ store }: AppOptions): Hono {
     if (buffer.byteLength > MAX_ATTACHMENT_BYTES) {
       throw new WorkspaceError(
         'invalid_request',
-        'O anexo excede o limite de 10 MiB permitido por ficheiro.'
+        'O anexo excede o limite de 10 MiB permitido por arquivo.'
       );
     }
     await store.writeAttachment(relativePath, new Uint8Array(buffer));

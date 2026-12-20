@@ -3,6 +3,13 @@ import test from 'node:test';
 import { catalogs, getCatalog, resolveLocale, type Catalog } from '../src/lib/i18n/catalog.ts';
 import { formatDate, formatNumber, formatTime } from '../src/lib/i18n/formatters.ts';
 import { copy } from '../src/lib/copy.ts';
+import {
+  formatLongDate,
+  formatMonthYear,
+  formatWeekRange,
+  getWeekdayLabels,
+  itemKindLabel
+} from '../src/modules/calendar/calendarItems.ts';
 
 function catalogShape(value: unknown, prefix = ''): string[] {
   if (typeof value === 'function') {
@@ -62,4 +69,19 @@ test('formatadores Intl respeitam o locale informado', () => {
   );
   assert.equal(formatNumber(1234.5, 'pt-BR', { minimumFractionDigits: 1 }), '1.234,5');
   assert.equal(formatNumber(1234.5, 'en', { minimumFractionDigits: 1 }), '1,234.5');
+});
+
+
+test('calendário formata datas, dias da semana e labels pelo locale', () => {
+  assert.equal(formatLongDate('2026-12-20', 'pt-BR'), 'Domingo, 20 de dezembro de 2026');
+  assert.equal(formatLongDate('2026-12-20', 'en'), 'Sunday, December 20, 2026');
+  assert.equal(formatMonthYear('2026-12-20', 'pt-BR'), 'Dezembro de 2026');
+  assert.equal(formatMonthYear('2026-12-20', 'en'), 'December 2026');
+  assert.match(formatWeekRange('2026-12-14', '2026-12-20', 'pt-BR'), /2026$/);
+  assert.match(formatWeekRange('2026-12-14', '2026-12-20', 'en'), /2026$/);
+  assert.equal(getWeekdayLabels('pt-BR').length, 7);
+  assert.equal(getWeekdayLabels('en').length, 7);
+  assert.notDeepEqual(getWeekdayLabels('pt-BR'), getWeekdayLabels('en'));
+  assert.equal(itemKindLabel('note', 'pt-BR'), 'Nota diária');
+  assert.equal(itemKindLabel('note', 'en'), 'Daily note');
 });

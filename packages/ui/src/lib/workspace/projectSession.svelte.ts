@@ -41,6 +41,8 @@ import {
   type PomodoroTaskRef,
   type ProjectFileKind
 } from '@nebula/shared';
+import { formatDate, formatNumber } from '#lib/i18n/formatters.ts';
+import { i18n } from '#lib/i18n/i18n.svelte.ts';
 import { loadProjectSources } from '#lib/index/loadProjectSources.ts';
 import type { StorageAdapter } from '#lib/storage/index.ts';
 import { loadProjectCalendar, type LoadedProjectCalendar } from './calendarRepository';
@@ -151,7 +153,9 @@ function describeReferenceSummary(references: number, files: number): string {
   }
   const referenceLabel = references === 1 ? 'referência atualizada' : 'referências atualizadas';
   const fileLabel = files === 1 ? 'arquivo' : 'arquivos';
-  return `${references} ${referenceLabel} em ${files} ${fileLabel}.`;
+  const formattedReferences = formatNumber(references, i18n.locale);
+  const formattedFiles = formatNumber(files, i18n.locale);
+  return `${formattedReferences} ${referenceLabel} em ${formattedFiles} ${fileLabel}.`;
 }
 
 function uniqueAttachmentRef(fileName: string, existingNames: Iterable<string>): string | null {
@@ -178,8 +182,8 @@ function uniqueAttachmentRef(fileName: string, existingNames: Iterable<string>):
 }
 
 /**
- * Sessão do projecto activo: índice em memória, selecção, filtro de tag,
- * rascunho da nota e gravação optimista com debounce.
+ * Sessão do projeto ativo: índice em memória, seleção, filtro de tag,
+ * rascunho da nota e salvamento optimista com debounce.
  */
 export class ProjectSession {
   status = $state<SessionStatus>('idle');
@@ -222,11 +226,11 @@ export class ProjectSession {
 
   async activate(slug: string): Promise<void> {
     if (this.fileOperationBusy !== null) {
-      throw new Error('Aguarde a operação de ficheiro terminar.');
+      throw new Error('Aguarde a operação de arquivo terminar.');
     }
     const flushed = await this.flushPendingSave();
     if (!flushed) {
-      throw new Error(this.saveError ?? 'Existe um ficheiro por guardar. Tente novamente.');
+      throw new Error(this.saveError ?? 'Existe um arquivo por salvar. Tente novamente.');
     }
 
     const token = ++this.activationToken;
@@ -250,17 +254,17 @@ export class ProjectSession {
         return;
       }
       this.status = 'error';
-      this.error = describeError(error, 'Não foi possível carregar os ficheiros do projecto.');
+      this.error = describeError(error, 'Não foi possível carregar os arquivos do projeto.');
     }
   }
 
   async deactivate(): Promise<void> {
     if (this.fileOperationBusy !== null) {
-      throw new Error('Aguarde a operação de ficheiro terminar.');
+      throw new Error('Aguarde a operação de arquivo terminar.');
     }
     const flushed = await this.flushPendingSave();
     if (!flushed) {
-      throw new Error(this.saveError ?? 'Existe um ficheiro por guardar. Tente novamente.');
+      throw new Error(this.saveError ?? 'Existe um arquivo por salvar. Tente novamente.');
     }
     this.activationToken += 1;
     this.slug = null;
@@ -320,7 +324,7 @@ export class ProjectSession {
         return;
       }
       this.status = 'error';
-      this.error = describeError(error, 'Não foi possível actualizar os ficheiros do projecto.');
+      this.error = describeError(error, 'Não foi possível atualizar os arquivos do projeto.');
     }
   }
 
@@ -446,9 +450,9 @@ export class ProjectSession {
   }
 
   /**
-   * Grava uma imagem em `anexos/`, cria o bloco `image` no board ativo e
+   * Salva uma imagem em `anexos/`, cria o bloco `image` no board ativo e
    * atualiza o índice de forma otimista. A escrita do anexo acontece antes
-   * da atualização do board para nunca referenciar um ficheiro inexistente.
+   * da atualização do board para nunca referenciar um arquivo inexistente.
    */
   async addBoardImage(file: File, placement: BoardImagePlacement): Promise<BoardImageResult> {
     const slug = this.slug;
@@ -479,7 +483,7 @@ export class ProjectSession {
       if (!flushed) {
         return {
           ok: false,
-          message: this.saveError ?? 'Não foi possível guardar o canvas antes de adicionar a imagem.'
+          message: this.saveError ?? 'Não foi possível salvar o canvas antes de adicionar a imagem.'
         };
       }
       if (token !== this.activationToken || this.slug !== slug || this.selectedPath !== path) {
@@ -496,7 +500,7 @@ export class ProjectSession {
       if (ref === null) {
         return {
           ok: false,
-          message: 'Use uma imagem PNG, JPEG, WEBP ou GIF com um nome de ficheiro válido.'
+          message: 'Use uma imagem PNG, JPEG, WEBP ou GIF com um nome de arquivo válido.'
         };
       }
 
@@ -526,7 +530,7 @@ export class ProjectSession {
     } catch (error) {
       return {
         ok: false,
-        message: describeError(error, 'Não foi possível gravar a imagem em anexos/.')
+        message: describeError(error, 'Não foi possível salvar a imagem em anexos/.')
       };
     } finally {
       if (this.fileOperationBusy === 'image') {
@@ -587,7 +591,7 @@ export class ProjectSession {
     }, SAVE_DEBOUNCE_MS);
   }
 
-  /** Grava imediatamente qualquer edição pendente. Devolve false se a gravação falhar. */
+  /** Salva imediatamente qualquer edição pendente. Devolve false se o salvamento falhar. */
   async flushPendingSave(): Promise<boolean> {
     if (this.saveTimer !== null) {
       clearTimeout(this.saveTimer);
@@ -633,7 +637,7 @@ export class ProjectSession {
       if (this.slug === jobSlug) {
         if (failure !== null) {
           this.saveStatus = 'error';
-          this.saveError = describeError(failure, 'Não foi possível guardar o ficheiro.');
+          this.saveError = describeError(failure, 'Não foi possível salvar o arquivo.');
         } else if (this.pendingWrites.size === 0) {
           this.saveStatus = 'saved';
           this.saveError = null;
@@ -669,7 +673,7 @@ export class ProjectSession {
     this.actionError = null;
     const flushed = await this.flushPendingSave();
     if (!flushed) {
-      this.actionError = 'Guarde ou corrija o ficheiro actual antes de criar outro.';
+      this.actionError = 'Salve ou corrija o arquivo atual antes de criar outro.';
       return false;
     }
 
@@ -700,7 +704,7 @@ export class ProjectSession {
       this.saveError = null;
       return true;
     } catch (error) {
-      this.actionError = describeError(error, 'Não foi possível criar o ficheiro.');
+      this.actionError = describeError(error, 'Não foi possível criar o arquivo.');
       return false;
     } finally {
       if (this.creatingKind === kind) {
@@ -711,7 +715,7 @@ export class ProjectSession {
 
   /**
    * Renomeia um arquivo na mesma pasta, preservando a extensão do tipo e o conteúdo.
-   * Grava edições pendentes antes e só altera o índice após sucesso no disco.
+   * Salva edições pendentes antes e só altera o índice após sucesso no disco.
    */
   async renameFile(path: string, rawBaseName: string): Promise<FileActionResult> {
     const slug = this.slug;
@@ -769,7 +773,7 @@ export class ProjectSession {
       if (!flushed) {
         return {
           ok: false,
-          message: this.saveError ?? 'Não foi possível guardar o arquivo antes de renomear.'
+          message: this.saveError ?? 'Não foi possível salvar o arquivo antes de renomear.'
         };
       }
       if (token !== this.activationToken || this.slug !== slug) {
@@ -790,7 +794,7 @@ export class ProjectSession {
       if (plan === null) {
         return {
           ok: false,
-          message: 'Não foi possível planear a atualização das referências deste arquivo.'
+          message: 'Não foi possível planejar a atualização das referências deste arquivo.'
         };
       }
 
@@ -936,7 +940,7 @@ export class ProjectSession {
           const failureLabel =
             failedFiles === 1
               ? '1 arquivo não pôde ser atualizado.'
-              : `${failedFiles} arquivos não puderam ser atualizados.`;
+              : `${formatNumber(failedFiles, i18n.locale)} arquivos não puderam ser atualizados.`;
           message = `${baseMessage} ${referenceSummary} ${failureLabel}`;
         } else {
           message = `${baseMessage} ${referenceSummary}`;
@@ -959,7 +963,7 @@ export class ProjectSession {
 
   /**
    * Exclui um arquivo do disco e do índice. Se for o arquivo aberto, limpa a seleção
-   * e o rascunho sem gravar alterações posteriores à exclusão.
+   * e o rascunho sem salvar alterações posteriores à exclusão.
    */
   async deleteFile(path: string): Promise<FileActionResult> {
     const slug = this.slug;
@@ -984,7 +988,7 @@ export class ProjectSession {
       if (!flushed) {
         return {
           ok: false,
-          message: this.saveError ?? 'Não foi possível guardar o arquivo antes de excluir.'
+          message: this.saveError ?? 'Não foi possível salvar o arquivo antes de excluir.'
         };
       }
       if (token !== this.activationToken || this.slug !== slug) {
@@ -1034,14 +1038,14 @@ export class ProjectSession {
       return this.failNoteAction('O projeto ainda não está pronto para abrir links.');
     }
     if (this.fileOperationBusy !== null) {
-      return this.failNoteAction('Aguarde a operação de ficheiro terminar.');
+      return this.failNoteAction('Aguarde a operação de arquivo terminar.');
     }
 
     const resolution = buildLinkResolver(toFileDescriptors(this.snapshot.files))(cleanTarget);
 
     if (resolution.status === 'ambiguous') {
       return this.failNoteAction(
-        `Wikilink ambíguo: “${cleanTarget}” corresponde a ${resolution.candidates.length} ficheiros. Use um caminho mais específico.`
+        `Wikilink ambíguo: “${cleanTarget}” corresponde a ${formatNumber(resolution.candidates.length, i18n.locale)} arquivos. Use um caminho mais específico.`
       );
     }
 
@@ -1072,10 +1076,10 @@ export class ProjectSession {
     this.noteActionBusy = 'link';
 
     try {
-      // A nota atual pode ter edições ainda no debounce; grava-as antes de criar/abrir outra.
+      // A nota atual pode ter edições ainda no debounce; salva-as antes de criar/abrir outra.
       if (!(await this.flushPendingSave())) {
         return this.failNoteAction(
-          this.saveError ?? 'Não foi possível guardar a nota atual antes de criar o destino.'
+          this.saveError ?? 'Não foi possível salvar a nota atual antes de criar o destino.'
         );
       }
       if (token !== this.activationToken || this.slug !== slug) {
@@ -1088,7 +1092,7 @@ export class ProjectSession {
       )(cleanTarget);
       if (latestResolution.status === 'ambiguous') {
         return this.failNoteAction(
-          `Wikilink ambíguo: “${cleanTarget}” corresponde a ${latestResolution.candidates.length} ficheiros. Use um caminho mais específico.`
+          `Wikilink ambíguo: “${cleanTarget}” corresponde a ${formatNumber(latestResolution.candidates.length, i18n.locale)} arquivos. Use um caminho mais específico.`
         );
       }
       if (latestResolution.status === 'resolved' && latestResolution.targetPath !== null) {
@@ -1111,7 +1115,7 @@ export class ProjectSession {
         );
       }
 
-      // Alvos com caminho podem continuar sem resolução directa; se o título
+      // Alvos com caminho podem continuar sem resolução direta; se o título
       // derivado já existir, abre essa nota em vez de criar duplicados.
       const fallbackResolution = buildLinkResolver(
         toFileDescriptors(this.snapshot.files)
@@ -1188,7 +1192,7 @@ export class ProjectSession {
   }
 
   /**
-   * Extrai a seleção atual para uma nova nota. A nota de origem é gravada com o
+   * Extrai a seleção atual para uma nova nota. A nota de origem é salva com o
    * wikilink no lugar da seleção e a nova nota passa a ser a nota ativa.
    */
   async extractSelectionToNote(range: SelectionRange): Promise<NoteActionResult> {
@@ -1229,7 +1233,7 @@ export class ProjectSession {
 
     try {
       if (!(await this.flushPendingSave())) {
-        return this.failNoteAction(this.saveError ?? 'Não foi possível guardar a nota antes de extrair.');
+        return this.failNoteAction(this.saveError ?? 'Não foi possível salvar a nota antes de extrair.');
       }
       const current = this.verifyNoteUnchanged(token, slug, path, content);
       if (current !== null) {
@@ -1255,13 +1259,13 @@ export class ProjectSession {
           try {
             await this.storage.deleteFile(newDiskPath);
           } catch {
-            // A falha original é mais relevante; o ficheiro poderá ser removido manualmente.
+            // A falha original é mais relevante; o arquivo poderá ser removido manualmente.
           }
           throw error;
         }
       } catch (error) {
         return this.failNoteAction(
-          describeError(error, 'Não foi possível gravar a nota extraída e a nota de origem.')
+          describeError(error, 'Não foi possível salvar a nota extraída e a nota de origem.')
         );
       }
 
@@ -1321,7 +1325,7 @@ export class ProjectSession {
     }
   }
 
-  /** Adiciona a seleção como card no primeiro kanban válido, sem abrir o módulo Kanban. */
+  /** Adiciona a seleção como Card no primeiro Kanban válido, sem abrir o módulo Kanban. */
   async sendSelectionToKanban(range: SelectionRange): Promise<NoteActionResult> {
     const slug = this.slug;
     const path = this.selectedPath;
@@ -1329,7 +1333,7 @@ export class ProjectSession {
     const token = this.activationToken;
 
     if (this.status !== 'ready' || slug === null || path === null || file?.kind !== 'note') {
-      return this.failNoteAction('Não há uma nota ativa de onde enviar o card.');
+      return this.failNoteAction('Não há uma nota ativa de onde enviar o Card.');
     }
     if (
       this.noteActionBusy !== null ||
@@ -1352,7 +1356,7 @@ export class ProjectSession {
     }
     const selectionText = content.slice(from, to);
     if (selectionText.trim().length === 0) {
-      return this.failNoteAction('Selecione um texto para enviar ao kanban.');
+      return this.failNoteAction('Selecione um texto para enviar ao Kanban.');
     }
 
     this.noteActionBusy = 'kanban';
@@ -1360,7 +1364,7 @@ export class ProjectSession {
 
     try {
       if (!(await this.flushPendingSave())) {
-        return this.failNoteAction(this.saveError ?? 'Não foi possível guardar a nota antes de enviar.');
+        return this.failNoteAction(this.saveError ?? 'Não foi possível salvar a nota antes de enviar.');
       }
       const current = this.verifyNoteUnchanged(token, slug, path, content);
       if (current !== null) {
@@ -1377,7 +1381,7 @@ export class ProjectSession {
       if (token !== this.activationToken || this.slug !== slug) {
         return {
           ok: false,
-          message: 'O projeto mudou durante o envio. Verifique o kanban do projeto anterior.'
+          message: 'O projeto mudou durante o envio. Verifique o Kanban do projeto anterior.'
         };
       }
 
@@ -1393,7 +1397,7 @@ export class ProjectSession {
       return { ok: true, message: plan.message };
     } catch (error) {
       return this.failNoteAction(
-        describeError(error, 'Não foi possível enviar a seleção para o kanban.')
+        describeError(error, 'Não foi possível enviar a seleção para o Kanban.')
       );
     } finally {
       if (token === this.activationToken && this.noteActionBusy === 'kanban') {
@@ -1414,7 +1418,7 @@ export class ProjectSession {
     }
   }
 
-  /** Guarda a data do calendário para onde o utilizador pode querer voltar. */
+  /** Guarda a data do calendário para onde o usuário pode querer voltar. */
   rememberCalendarDate(dateKey: string): void {
     if (isCalendarDateKey(dateKey)) {
       this.returnToCalendar = { dateKey };
@@ -1503,15 +1507,19 @@ export class ProjectSession {
     try {
       if (!(await this.flushPendingSave())) {
         return this.failCalendarAction(
-          this.saveError ?? 'Não foi possível guardar o ficheiro atual antes de criar a nota diária.'
+          this.saveError ?? 'Não foi possível salvar o arquivo atual antes de criar a nota diária.'
         );
       }
       if (token !== this.activationToken || this.slug !== slug) {
         return this.failCalendarAction('O projeto mudou durante a criação da nota diária.');
       }
 
-      const [year, month, day] = dateKey.split('-');
-      const content = `# Nota diária — ${day}/${month}/${year}\n\n`;
+      const formattedDate = formatDate(dateKey, i18n.locale, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+      const content = `# Nota diária — ${formattedDate}\n\n`;
       await this.storage.writeText(projectFilePath(slug, path), content);
 
       if (token !== this.activationToken || this.slug !== slug) {
@@ -1549,21 +1557,21 @@ export class ProjectSession {
   createCardOnDate(input: CalendarCardInput): CalendarActionResult {
     const slug = this.slug;
     if (slug === null || this.status !== 'ready') {
-      return this.failCalendarAction('O projeto ainda não está pronto para criar o card.');
+      return this.failCalendarAction('O projeto ainda não está pronto para criar o Card.');
     }
     if (this.creatingKind !== null || this.noteActionBusy !== null || this.fileOperationBusy !== null) {
       return this.failCalendarAction('Já existe uma operação em andamento.');
     }
     if (!isCalendarDateKey(input.dateKey)) {
-      return this.failCalendarAction('Data inválida para o card.');
+      return this.failCalendarAction('Data inválida para o Card.');
     }
     if (input.title.trim().length === 0) {
-      return this.failCalendarAction('Informe um título para o card.');
+      return this.failCalendarAction('Informe um título para o Card.');
     }
 
     const source = this.sources.get(input.kanbanPath);
     if (source?.kind !== 'kanban') {
-      return this.failCalendarAction('O kanban escolhido não está disponível.');
+      return this.failCalendarAction('O Kanban escolhido não está disponível.');
     }
 
     let cardId: string | null = null;
@@ -1577,7 +1585,7 @@ export class ProjectSession {
     });
     if (next === null || cardId === null) {
       return this.failCalendarAction(
-        'Não foi possível criar o card; verifique o kanban e a coluna escolhidos.'
+        'Não foi possível criar o Card; verifique o Kanban e a coluna escolhidos.'
       );
     }
 
@@ -1736,7 +1744,7 @@ export class ProjectSession {
       return 'O projeto ainda não está pronto para alterar o calendário.';
     }
     if (this.fileOperationBusy !== null) {
-      return 'Aguarde a operação de ficheiro terminar.';
+      return 'Aguarde a operação de arquivo terminar.';
     }
     if (this.calendarRaw === null) {
       return this.calendarError ?? 'calendar.json está inválido e não será sobrescrito.';

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
   import type { CalendarItem } from './calendarItems';
-  import { formatLongDate } from './calendarItems';
+  import { formatLongDate, getWeekdayLabels } from './calendarItems';
 
   interface Props {
     days: string[];
@@ -22,7 +24,9 @@
     onOpenItem
   }: Props = $props();
 
-  const weekdays = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
+  const weekdays = $derived(getWeekdayLabels(locale));
 </script>
 
 <div class="month">
@@ -32,7 +36,7 @@
     {/each}
   </div>
 
-  <div class="month__grid" role="grid" aria-label="Calendário mensal">
+  <div class="month__grid" role="grid" aria-label={t.calendar.monthAria}>
     {#each days as day (day)}
       {@const items = itemsByDate.get(day) ?? []}
       {@const outside = day.slice(0, 7) !== anchorDate.slice(0, 7)}
@@ -47,12 +51,12 @@
           type="button"
           class="cell__day"
           aria-pressed={day === selectedDate}
-          aria-label={`Selecionar ${formatLongDate(day)}`}
+          aria-label={t.calendar.selectDay(formatLongDate(day, locale))}
           onclick={() => onSelectDay(day)}
         >
-          <span class="cell__number">{Number(day.slice(8, 10))}</span>
+          <span class="cell__number">{formatNumber(Number(day.slice(8, 10)), locale)}</span>
           {#if day === todayDate}
-            <span class="cell__today">hoje</span>
+            <span class="cell__today">{t.calendar.todayShort}</span>
           {/if}
         </button>
 
@@ -72,7 +76,7 @@
           {/each}
           {#if items.length > 3}
             <button type="button" class="cell__more" onclick={() => onSelectDay(day)}>
-              +{items.length - 3} mais
+              {t.calendar.moreItems(formatNumber(items.length - 3, locale))}
             </button>
           {/if}
         </div>

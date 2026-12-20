@@ -162,7 +162,7 @@ test('referências estruturais do grafo não alteram outgoing nem backlinks do �
   );
 });
 
-test('atualiza o grafo quando ficheiros são adicionados ou removidos', () => {
+test('atualiza o grafo quando arquivos são adicionados ou removidos', () => {
   const index = new ProjectIndex(sources);
   const linked = index.upsertFile({
     path: 'notas/c.md',

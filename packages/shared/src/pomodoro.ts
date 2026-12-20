@@ -109,7 +109,7 @@ export function parsePomodoroPreferences(value: unknown): ParsedPomodoroPreferen
     return {
       preferences,
       issues: [
-        'As preferências do Pomodoro em settings.json não contêm um objecto válido; foram usados os valores padrão.'
+        'As preferências do Pomodoro em settings.json não contêm um objeto válido; foram usados os valores padrão.'
       ]
     };
   }

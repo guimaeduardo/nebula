@@ -1,5 +1,6 @@
 import { buildLinkResolver, type IndexedFileKind } from '@nebula/core-indexer';
 import {
+  DEFAULT_LOCALE,
   createArtifactId,
   extractTags,
   parseKanbanFile,
@@ -46,8 +47,8 @@ export type KanbanCardPlan =
     }
   | { ok: false; reason: string };
 
-const NO_KANBAN_REASON = 'Ainda não existe um kanban válido neste projeto.';
-const NO_COLUMN_REASON = 'O kanban existente não tem uma coluna disponível para receber o card.';
+const NO_KANBAN_REASON = 'Ainda não existe um Kanban válido neste projeto.';
+const NO_COLUMN_REASON = 'O Kanban existente não tem uma coluna disponível para receber o Card.';
 const NOTE_TITLE_MAX = 72;
 const CARD_TITLE_MAX = 80;
 
@@ -56,7 +57,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function comparePaths(a: KanbanSource, b: KanbanSource): number {
-  return a.path.localeCompare(b.path, 'en', { numeric: true, sensitivity: 'base' });
+  return a.path.localeCompare(b.path, DEFAULT_LOCALE, { numeric: true, sensitivity: 'base' });
 }
 
 function trimTitle(value: string, maxLength: number): string {
@@ -348,7 +349,7 @@ export function planKanbanCard(
   };
 
   if (parseKanbanFile(updatedRaw) === null || !Array.isArray(updatedRaw.columns)) {
-    return { ok: false, reason: 'Não foi possível atualizar o kanban com segurança.' };
+    return { ok: false, reason: 'Não foi possível atualizar o Kanban com segurança.' };
   }
 
   return {
@@ -362,7 +363,7 @@ export function planKanbanCard(
   };
 }
 
-/** Converte a lista de ficheiros indexados para os descritores usados nestas regras. */
+/** Converte a lista de arquivos indexados para os descritores usados nestas regras. */
 export function toFileDescriptors(
   files: readonly { path: string; title: string; kind: IndexedFileKind }[]
 ): FileDescriptor[] {

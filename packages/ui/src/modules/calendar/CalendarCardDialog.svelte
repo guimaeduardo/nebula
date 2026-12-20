@@ -1,6 +1,7 @@
 <script lang="ts">
   import { parseKanbanFile } from '@nebula/shared';
   import Modal from '#lib/components/common/Modal.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import { formatLongDate } from './calendarItems';
 
@@ -19,6 +20,8 @@
   let { dateKey, onClose, onFeedback }: Props = $props();
 
   const session = getWorkspaceController().session;
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 
   let titleDraft = $state('');
   let kanbanPath = $state('');
@@ -50,7 +53,7 @@
       }
     }
     return result.sort((a, b) =>
-      a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })
+      a.title.localeCompare(b.title, locale, { sensitivity: 'base' })
     );
   });
 
@@ -93,15 +96,15 @@
     submitEvent.preventDefault();
     const title = titleDraft.trim();
     if (title.length === 0) {
-      error = 'Informe um título para o card.';
+      error = t.calendar.cardDialog.titleRequired;
       return;
     }
     if (targets.length === 0) {
-      error = 'Crie um kanban primeiro para poder adicionar cards.';
+      error = t.calendar.kanbanRequired;
       return;
     }
     if (kanbanPath.length === 0 || columnId.length === 0) {
-      error = 'Escolha um kanban e uma coluna.';
+      error = t.calendar.cardDialog.selectRequired;
       return;
     }
     const result = session.createCardOnDate({ dateKey, kanbanPath, columnId, title });
@@ -114,25 +117,24 @@
   }
 </script>
 
-<Modal title="Novo card com data" {onClose}>
+<Modal title={t.calendar.cardDialog.title} {onClose}>
   <form class="card-form" onsubmit={submit}>
     <p class="card-form__date">
-      <span>Data de vencimento</span>
-      <strong>{formatLongDate(dateKey)}</strong>
+      <span>{t.calendar.cardDialog.dueDateLabel}</span>
+      <strong>{formatLongDate(dateKey, locale)}</strong>
     </p>
 
     {#if !hasKanban}
       <p class="card-form__empty" role="status">
-        Ainda não existe um kanban válido com colunas neste projeto. Crie um kanban na barra
-        lateral e volte a tentar.
+        {t.calendar.cardDialog.emptyKanban}
       </p>
     {:else}
       <label class="field">
-        <span class="field__label">Título</span>
+        <span class="field__label">{t.calendar.cardDialog.titleLabel}</span>
         <input
           class="field__input"
           type="text"
-          placeholder="Título do card"
+          placeholder={t.calendar.cardDialog.titlePlaceholder}
           bind:value={titleDraft}
           oninput={() => (error = null)}
         />
@@ -140,7 +142,7 @@
 
       <div class="field-row">
         <label class="field">
-          <span class="field__label">Kanban</span>
+          <span class="field__label">{t.calendar.cardDialog.kanbanLabel}</span>
           <select class="field__input" value={kanbanPath} onchange={handleKanbanChange}>
             {#each targets as target (target.path)}
               <option value={target.path}>{target.title}</option>
@@ -148,7 +150,7 @@
           </select>
         </label>
         <label class="field">
-          <span class="field__label">Coluna</span>
+          <span class="field__label">{t.calendar.cardDialog.columnLabel}</span>
           <select class="field__input" bind:value={columnId}>
             {#each selectedTarget?.columns ?? [] as column (column.id)}
               <option value={column.id}>{column.title}</option>
@@ -163,9 +165,9 @@
     {/if}
 
     <div class="form-actions">
-      <button type="button" class="button" onclick={onClose}>Cancelar</button>
+      <button type="button" class="button" onclick={onClose}>{t.common.cancel}</button>
       <button type="submit" class="button button--primary" disabled={!hasKanban}>
-        Criar card
+        {t.calendar.cardDialog.createSubmit}
       </button>
     </div>
   </form>

@@ -74,7 +74,7 @@ export function parseProjectManifest(value: unknown): ProjectManifest | null {
 
 export function projectRootPath(slug: string): string {
   if (!isValidSlug(slug)) {
-    throw new Error(`Slug de projecto inválido: "${slug}".`);
+    throw new Error(`Slug de projeto inválido: "${slug}".`);
   }
   return `${PROJECTS_DIRECTORY}/${slug}`;
 }

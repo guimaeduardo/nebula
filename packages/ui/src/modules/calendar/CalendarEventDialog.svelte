@@ -3,6 +3,7 @@
   import type { CalendarEvent } from '@nebula/shared';
   import ConfirmDialog from '#lib/components/common/ConfirmDialog.svelte';
   import Modal from '#lib/components/common/Modal.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   interface Props {
@@ -15,6 +16,7 @@
   let { dateKey, event, onClose, onFeedback }: Props = $props();
 
   const session = getWorkspaceController().session;
+  const t = $derived(i18n.catalog);
 
   let titleDraft = $state(untrack(() => event?.title ?? ''));
   let dateDraft = $state(untrack(() => event?.date ?? dateKey));
@@ -27,7 +29,7 @@
     submitEvent.preventDefault();
     const title = titleDraft.trim();
     if (title.length === 0) {
-      error = 'Informe um título para o evento.';
+      error = t.calendar.eventDialog.titleRequired;
       return;
     }
     const input = {
@@ -65,23 +67,23 @@
 
 {#if confirmDelete && event !== null}
   <ConfirmDialog
-    title="Excluir evento"
-    message={`Excluir “${event.title}”? Esta ação remove o evento de calendar.json.`}
-    confirmLabel="Excluir evento"
+    title={t.calendar.eventDialog.deleteTitle}
+    message={t.calendar.eventDialog.deleteMessage(event.title)}
+    confirmLabel={t.calendar.eventDialog.deleteTitle}
     danger
     onConfirm={confirmDeleteEvent}
     onCancel={() => (confirmDelete = false)}
   />
 {:else}
-  <Modal title={event === null ? 'Novo evento' : 'Editar evento'} {onClose}>
+  <Modal title={event === null ? t.calendar.eventDialog.newTitle : t.calendar.eventDialog.editTitle} {onClose}>
     <form class="event-form" onsubmit={save}>
       <label class="field">
-        <span class="field__label">Título</span>
+        <span class="field__label">{t.calendar.eventDialog.titleLabel}</span>
         <input
           class="field__input"
           type="text"
           maxlength="160"
-          placeholder="Ex.: Reunião de equipa"
+          placeholder={t.calendar.eventDialog.titlePlaceholder}
           bind:value={titleDraft}
           oninput={() => (error = null)}
         />
@@ -89,22 +91,22 @@
 
       <div class="field-row">
         <label class="field">
-          <span class="field__label">Data</span>
+          <span class="field__label">{t.calendar.eventDialog.dateLabel}</span>
           <input class="field__input" type="date" required bind:value={dateDraft} />
         </label>
         <label class="field">
-          <span class="field__label">Hora (opcional)</span>
+          <span class="field__label">{t.calendar.eventDialog.timeLabel}</span>
           <input class="field__input" type="time" bind:value={timeDraft} />
         </label>
       </div>
 
       <label class="field">
-        <span class="field__label">Notas (opcional)</span>
+        <span class="field__label">{t.calendar.eventDialog.notesLabel}</span>
         <textarea
           class="field__input field__textarea"
           rows="4"
           maxlength="4000"
-          placeholder="Detalhes do evento…"
+          placeholder={t.calendar.eventDialog.notesPlaceholder}
           bind:value={notesDraft}
         ></textarea>
       </label>
@@ -123,13 +125,13 @@
               confirmDelete = true;
             }}
           >
-            Excluir
+            {t.common.delete}
           </button>
         {/if}
         <span class="form-actions__spacer"></span>
-        <button type="button" class="button" onclick={onClose}>Cancelar</button>
+        <button type="button" class="button" onclick={onClose}>{t.common.cancel}</button>
         <button type="submit" class="button button--primary">
-          {event === null ? 'Criar evento' : 'Guardar alterações'}
+          {event === null ? t.calendar.eventDialog.createSubmit : t.calendar.eventDialog.saveSubmit}
         </button>
       </div>
     </form>

@@ -1,19 +1,28 @@
 <script lang="ts">
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
+  import { formatLongDate } from '../../../modules/calendar/calendarItems';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
 
   const session = getWorkspaceController().session;
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
+  const dateLabel = $derived(
+    session.returnToCalendar === null
+      ? ''
+      : formatLongDate(session.returnToCalendar.dateKey, locale)
+  );
 </script>
 
 {#if session.activeView === 'file' && session.returnToCalendar !== null}
   <button
     type="button"
     class="return-button"
-    title={`Voltar ao calendário · ${session.returnToCalendar.dateKey}`}
-    aria-label={`Voltar ao calendário · ${session.returnToCalendar.dateKey}`}
+    title={t.calendar.returnButton.aria(dateLabel)}
+    aria-label={t.calendar.returnButton.aria(dateLabel)}
     onclick={() => session.openCalendar()}
   >
     <span class="return-button__arrow" aria-hidden="true">←</span>
-    <span>Calendário</span>
+    <span>{t.calendar.returnButton.label}</span>
   </button>
 {/if}
 

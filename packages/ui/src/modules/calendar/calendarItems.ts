@@ -1,5 +1,7 @@
 import type { IndexedCalendarEntry } from '@nebula/core-indexer';
-import type { CalendarFile } from '@nebula/shared';
+import { CALENDAR_WEEK_START, DEFAULT_LOCALE, type CalendarFile, type LocaleId } from '@nebula/shared';
+import { getCatalog } from '../../lib/i18n/catalog.ts';
+import { formatDate, formatNumber, formatTime } from '../../lib/i18n/formatters.ts';
 
 export type CalendarItemKind = 'note' | 'card' | 'event' | 'pomodoro';
 
@@ -10,7 +12,7 @@ export interface CalendarItem {
   title: string;
   time: string | null;
   tags: string[];
-  /** Nota, kanban ou destino vinculado a uma sessão de foco. */
+  /** Nota, Kanban ou destino vinculado a uma sessão de foco. */
   path: string | null;
   cardId: string | null;
   eventId: string | null;
@@ -24,29 +26,10 @@ const KIND_ORDER: Record<CalendarItemKind, number> = {
   pomodoro: 3
 };
 
-const LONG_DATE = new Intl.DateTimeFormat('pt-BR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric'
-});
-
-const MONTH_YEAR = new Intl.DateTimeFormat('pt-BR', {
-  month: 'long',
-  year: 'numeric'
-});
-
-const SHORT_DAY = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
-  month: 'short'
-});
-
-const WEEK_DAY = new Intl.DateTimeFormat('pt-BR', {
-  weekday: 'short'
-});
-
-function capitalize(value: string): string {
-  return value.length === 0 ? value : `${value.charAt(0).toLocaleUpperCase('pt-BR')}${value.slice(1)}`;
+function capitalize(value: string, locale: LocaleId): string {
+  return value.length === 0
+    ? value
+    : `${value.charAt(0).toLocaleUpperCase(locale)}${value.slice(1)}`;
 }
 
 /** Constrói uma data local ao meio-dia para formatar chaves sem risco de mudar de dia. */
@@ -55,37 +38,63 @@ export function dateKeyToLocalDate(dateKey: string): Date {
   return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1, 12, 0, 0, 0);
 }
 
-export function formatMonthYear(dateKey: string): string {
-  return capitalize(MONTH_YEAR.format(dateKeyToLocalDate(dateKey)));
+export function formatMonthYear(dateKey: string, locale: LocaleId = DEFAULT_LOCALE): string {
+  const value = formatDate(dateKey, locale, { month: 'long', year: 'numeric' });
+  return capitalize(value, locale);
 }
 
-export function formatLongDate(dateKey: string): string {
-  return capitalize(LONG_DATE.format(dateKeyToLocalDate(dateKey)));
+export function formatLongDate(dateKey: string, locale: LocaleId = DEFAULT_LOCALE): string {
+  const value = formatDate(dateKey, locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+  return capitalize(value, locale);
 }
 
-export function formatShortDate(dateKey: string): string {
-  return SHORT_DAY.format(dateKeyToLocalDate(dateKey)).replace('.', '');
+export function formatShortDate(dateKey: string, locale: LocaleId = DEFAULT_LOCALE): string {
+  return formatDate(dateKey, locale, { day: '2-digit', month: 'short' });
 }
 
-export function formatWeekday(dateKey: string): string {
-  return WEEK_DAY.format(dateKeyToLocalDate(dateKey)).replace('.', '');
+export function formatWeekday(dateKey: string, locale: LocaleId = DEFAULT_LOCALE): string {
+  return formatDate(dateKey, locale, { weekday: 'short' });
 }
 
-export function formatWeekRange(startKey: string, endKey: string): string {
-  return `${formatShortDate(startKey)} – ${formatShortDate(endKey)} ${endKey.slice(0, 4)}`;
+export function getWeekdayLabels(
+  locale: LocaleId = DEFAULT_LOCALE,
+  weekStartsOn: number = CALENDAR_WEEK_START
+): string[] {
+  const normalizedStart = Number.isInteger(weekStartsOn) && weekStartsOn >= 0 && weekStartsOn <= 6
+    ? weekStartsOn
+    : CALENDAR_WEEK_START;
+  return Array.from({ length: 7 }, (_entry, index) => {
+    const weekday = (normalizedStart + index) % 7;
+    const reference = new Date(2024, 0, 7 + weekday, 12, 0, 0, 0);
+    return formatDate(reference, locale, { weekday: 'short' });
+  });
 }
 
-function localTimeFromIso(iso: string): string | null {
+export function formatWeekRange(
+  startKey: string,
+  endKey: string,
+  locale: LocaleId = DEFAULT_LOCALE
+): string {
+  const start = formatShortDate(startKey, locale);
+  const end = formatShortDate(endKey, locale);
+  const year = formatDate(endKey, locale, { year: 'numeric' });
+  return `${start} – ${end} ${year}`;
+}
+
+function localTimeFromIso(iso: string, locale: LocaleId): string | null {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes}`;
+  return formatTime(date, locale, { hour: '2-digit', minute: '2-digit' });
 }
 
-function compareItems(a: CalendarItem, b: CalendarItem): number {
+function compareItems(a: CalendarItem, b: CalendarItem, locale: LocaleId): number {
   const timeA = a.time ?? '';
   const timeB = b.time ?? '';
   if (timeA !== timeB) {
@@ -100,14 +109,16 @@ function compareItems(a: CalendarItem, b: CalendarItem): number {
   if (a.kind !== b.kind) {
     return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
   }
-  return a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' });
+  return a.title.localeCompare(b.title, locale, { sensitivity: 'base' });
 }
 
 /** Combina metadados derivados pelo índice com eventos e sessões persistidos. */
 export function buildCalendarItems(
   entries: readonly IndexedCalendarEntry[],
-  calendar: CalendarFile
+  calendar: CalendarFile,
+  locale: LocaleId = DEFAULT_LOCALE
 ): CalendarItem[] {
+  const catalog = getCatalog(locale);
   const items: CalendarItem[] = [];
 
   for (const entry of entries) {
@@ -160,13 +171,13 @@ export function buildCalendarItems(
       id: `pomodoro:${session.id}`,
       kind: 'pomodoro',
       date: session.date,
-      title: session.task?.label ?? 'Sessão de foco',
-      time: localTimeFromIso(session.completedAt),
+      title: session.task?.label ?? catalog.calendar.focusSession,
+      time: localTimeFromIso(session.completedAt, locale),
       tags: [],
       path: session.task?.path ?? null,
       cardId: session.task?.kind === 'kanban-card' ? session.task.cardId : null,
       eventId: null,
-      detail: `${session.durationMinutes} min de foco`
+      detail: catalog.calendar.focusDuration(formatNumber(session.durationMinutes, locale))
     });
   }
 
@@ -174,7 +185,7 @@ export function buildCalendarItems(
     if (a.date !== b.date) {
       return a.date < b.date ? -1 : 1;
     }
-    return compareItems(a, b);
+    return compareItems(a, b, locale);
   });
 }
 
@@ -191,15 +202,9 @@ export function groupItemsByDate(items: readonly CalendarItem[]): Map<string, Ca
   return grouped;
 }
 
-export function itemKindLabel(kind: CalendarItemKind): string {
-  switch (kind) {
-    case 'note':
-      return 'Nota diária';
-    case 'card':
-      return 'Card Kanban';
-    case 'event':
-      return 'Evento';
-    case 'pomodoro':
-      return 'Pomodoro';
-  }
+export function itemKindLabel(
+  kind: CalendarItemKind,
+  locale: LocaleId = DEFAULT_LOCALE
+): string {
+  return getCatalog(locale).calendar.kinds[kind];
 }

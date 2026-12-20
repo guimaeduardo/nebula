@@ -186,6 +186,85 @@ export const ptBR = {
       `Excluir “${name}” permanentemente? Esta ação não pode ser desfeita.`,
     menuAria: 'Ações do arquivo',
     deleteDialogTitle: 'Excluir arquivo'
+  },
+  calendar: {
+    projectAria: 'Calendário do projeto',
+    eyebrow: 'Calendário',
+    saveSaving: 'Salvando…',
+    saveSaved: 'Salvo',
+    saveNotSaved: 'Não salvo',
+    saveIdle: 'Sem alterações',
+    previousPeriod: 'Período anterior',
+    nextPeriod: 'Período seguinte',
+    today: 'Hoje',
+    month: 'Mensal',
+    week: 'Semanal',
+    viewModeAria: 'Modo de visualização',
+    kanbanRequired: 'Crie um Kanban primeiro para poder adicionar Cards.',
+    openItemError: 'Não foi possível abrir o item selecionado.',
+    focusWithoutLink: 'Sessão de foco sem item vinculado.',
+    focusWithoutLinkDetail: (detail: string) =>
+      `Sessão de foco sem item vinculado · ${detail}`,
+    monthAria: 'Calendário mensal',
+    weekAria: 'Calendário semanal',
+    selectDay: (date: string) => `Selecionar ${date}`,
+    todayShort: 'hoje',
+    moreItems: (count: string) => `+${count} mais`,
+    noItems: 'Sem itens',
+    selectedDay: 'Dia selecionado',
+    noItemsTitle: 'Nenhum item',
+    itemsCount: (count: number, formatted: string) =>
+      count === 1 ? `${formatted} item` : `${formatted} itens`,
+    dayItemsAria: (date: string) => `Itens de ${date}`,
+    openDailyNote: 'Abrir nota diária',
+    newDailyNote: 'Nova nota diária',
+    newCard: 'Novo Card',
+    newEvent: 'Novo evento',
+    createCardWithDateTitle: 'Criar Card com a data deste dia',
+    createKanbanPromptTitle: 'Crie um Kanban primeiro para adicionar Cards',
+    kanbanHint: 'Crie um Kanban na barra lateral para poder adicionar Cards com data.',
+    emptyDay: 'Nenhuma nota, Card, evento ou foco registrado neste dia.',
+    kinds: {
+      note: 'Nota diária',
+      card: 'Card Kanban',
+      event: 'Evento',
+      pomodoro: 'Pomodoro'
+    },
+    focusSession: 'Sessão de foco',
+    focusDuration: (minutes: string) => `${minutes} min de foco`,
+    eventDialog: {
+      newTitle: 'Novo evento',
+      editTitle: 'Editar evento',
+      titleRequired: 'Informe um título para o evento.',
+      deleteTitle: 'Excluir evento',
+      deleteMessage: (title: string) =>
+        `Excluir “${title}”? Esta ação remove o evento de calendar.json.`,
+      titleLabel: 'Título',
+      titlePlaceholder: 'Ex.: Reunião de equipe',
+      dateLabel: 'Data',
+      timeLabel: 'Hora (opcional)',
+      notesLabel: 'Notas (opcional)',
+      notesPlaceholder: 'Detalhes do evento…',
+      createSubmit: 'Criar evento',
+      saveSubmit: 'Salvar alterações'
+    },
+    cardDialog: {
+      title: 'Novo Card com data',
+      titleRequired: 'Informe um título para o Card.',
+      selectRequired: 'Escolha um Kanban e uma coluna.',
+      emptyKanban:
+        'Ainda não existe um Kanban válido com colunas neste projeto. Crie um Kanban na barra lateral e volte a tentar.',
+      dueDateLabel: 'Data de vencimento',
+      titleLabel: 'Título',
+      titlePlaceholder: 'Título do Card',
+      kanbanLabel: 'Kanban',
+      columnLabel: 'Coluna',
+      createSubmit: 'Criar Card'
+    },
+    returnButton: {
+      label: 'Calendário',
+      aria: (date: string) => `Voltar ao calendário · ${date}`
+    }
   }
 } as const;
 
@@ -383,6 +462,85 @@ const en: Catalog = {
       `Delete “${name}” permanently? This action cannot be undone.`,
     menuAria: 'File actions',
     deleteDialogTitle: 'Delete file'
+  },
+  calendar: {
+    projectAria: 'Project calendar',
+    eyebrow: 'Calendar',
+    saveSaving: 'Saving…',
+    saveSaved: 'Saved',
+    saveNotSaved: 'Not saved',
+    saveIdle: 'No changes',
+    previousPeriod: 'Previous period',
+    nextPeriod: 'Next period',
+    today: 'Today',
+    month: 'Monthly',
+    week: 'Weekly',
+    viewModeAria: 'View mode',
+    kanbanRequired: 'Create a Kanban first to add Cards.',
+    openItemError: 'Could not open the selected item.',
+    focusWithoutLink: 'Focus session without a linked item.',
+    focusWithoutLinkDetail: (detail: string) =>
+      `Focus session without a linked item · ${detail}`,
+    monthAria: 'Monthly calendar',
+    weekAria: 'Weekly calendar',
+    selectDay: (date: string) => `Select ${date}`,
+    todayShort: 'today',
+    moreItems: (count: string) => `+${count} more`,
+    noItems: 'No items',
+    selectedDay: 'Selected day',
+    noItemsTitle: 'No items',
+    itemsCount: (count: number, formatted: string) =>
+      count === 1 ? `${formatted} item` : `${formatted} items`,
+    dayItemsAria: (date: string) => `Items on ${date}`,
+    openDailyNote: 'Open daily note',
+    newDailyNote: 'New daily note',
+    newCard: 'New Card',
+    newEvent: 'New event',
+    createCardWithDateTitle: 'Create Card for this day',
+    createKanbanPromptTitle: 'Create a Kanban first to add Cards',
+    kanbanHint: 'Create a Kanban in the sidebar to add Cards with dates.',
+    emptyDay: 'No notes, Cards, events, or focus sessions recorded for this day.',
+    kinds: {
+      note: 'Daily note',
+      card: 'Kanban Card',
+      event: 'Event',
+      pomodoro: 'Pomodoro'
+    },
+    focusSession: 'Focus session',
+    focusDuration: (minutes: string) => `${minutes} min of focus`,
+    eventDialog: {
+      newTitle: 'New event',
+      editTitle: 'Edit event',
+      titleRequired: 'Enter a title for the event.',
+      deleteTitle: 'Delete event',
+      deleteMessage: (title: string) =>
+        `Delete “${title}”? This removes the event from calendar.json.`,
+      titleLabel: 'Title',
+      titlePlaceholder: 'e.g. Team meeting',
+      dateLabel: 'Date',
+      timeLabel: 'Time (optional)',
+      notesLabel: 'Notes (optional)',
+      notesPlaceholder: 'Event details…',
+      createSubmit: 'Create event',
+      saveSubmit: 'Save changes'
+    },
+    cardDialog: {
+      title: 'New Card with date',
+      titleRequired: 'Enter a title for the Card.',
+      selectRequired: 'Choose a Kanban and a column.',
+      emptyKanban:
+        'There is no valid Kanban with columns in this project yet. Create a Kanban in the sidebar and try again.',
+      dueDateLabel: 'Due date',
+      titleLabel: 'Title',
+      titlePlaceholder: 'Card title',
+      kanbanLabel: 'Kanban',
+      columnLabel: 'Column',
+      createSubmit: 'Create Card'
+    },
+    returnButton: {
+      label: 'Calendar',
+      aria: (date: string) => `Back to calendar · ${date}`
+    }
   }
 };
 

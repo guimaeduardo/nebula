@@ -327,7 +327,7 @@ function putDirectory(app: Hono, relativePath: string): Promise<Response> {
   return Promise.resolve(app.request(directoryUrl(relativePath), { method: 'PUT' }));
 }
 
-test('cria directórios vazios de forma idempotente e com intermediários', async (t) => {
+test('cria diretórios vazios de forma idempotente e com intermediários', async (t) => {
   const { app, workspace } = await createFixture(t);
 
   const first = await putDirectory(app, 'projetos/meu-projeto/notas');
@@ -350,7 +350,7 @@ test('cria directórios vazios de forma idempotente e com intermediários', asyn
   assert.deepEqual(listed.entries, []);
 });
 
-test('rejeita directórios com caminhos inválidos, ficheiros existentes e links simbólicos', async (t) => {
+test('rejeita diretórios com caminhos inválidos, arquivos existentes e links simbólicos', async (t) => {
   const { app, workspace, outside } = await createFixture(t);
   await writeFile(path.join(workspace, 'arquivo.json'), '{}');
   await symlink(outside, path.join(workspace, 'atalho'));
@@ -394,7 +394,7 @@ test('não trata diretórios como arquivos .md', async (t) => {
   assert.deepEqual(await readdir(workspace), ['pasta.md']);
 });
 
-test('renomeia notas e artefactos JSON na mesma pasta preservando o conteúdo', async (t) => {
+test('renomeia notas e artefatos JSON na mesma pasta preservando o conteúdo', async (t) => {
   const { app, workspace } = await createFixture(t);
   const notePath = 'projetos/alfa/notas/ideia.md';
   const kanbanPath = 'projetos/alfa/boards/tarefas.kanban.json';

@@ -14,14 +14,14 @@ test('oferece o conjunto espacial com opção sem ícone', () => {
   assert.ok(icons.every((icon) => icon.length <= 16));
 });
 
-test('mantém um ícone guardado fora do conjunto espacial como opção extra', () => {
+test('mantém um ícone salvo fora do conjunto espacial como opção extra', () => {
   const choices = getProjectIconChoices('📚');
 
   assert.deepEqual(choices.at(-1), { value: '📚', isLegacy: true });
   assert.equal(choices.filter((choice) => choice.value === '📚').length, 1);
 });
 
-test('não duplica um ícone guardado que já pertence ao conjunto espacial', () => {
+test('não duplica um ícone salvo que já pertence ao conjunto espacial', () => {
   const choices = getProjectIconChoices('🚀');
 
   assert.equal(choices.filter((choice) => choice.value === '🚀').length, 1);

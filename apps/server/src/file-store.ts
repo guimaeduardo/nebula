@@ -194,7 +194,7 @@ export class FileStore {
       if (!info.isFile()) {
         throw new WorkspaceError(
           'invalid_path',
-          `O caminho "${normalized}" não aponta para um ficheiro.`
+          `O caminho "${normalized}" não aponta para um arquivo.`
         );
       }
       const fileBytes = await readFile(absolutePath);
@@ -214,7 +214,7 @@ export class FileStore {
     if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
       throw new WorkspaceError(
         'invalid_request',
-        'O anexo excede o limite de 10 MiB permitido por ficheiro.'
+        'O anexo excede o limite de 10 MiB permitido por arquivo.'
       );
     }
 
@@ -235,7 +235,7 @@ export class FileStore {
       if (existing !== null && !existing.isFile()) {
         throw new WorkspaceError(
           'invalid_path',
-          `O caminho "${normalized}" já existe e não é um ficheiro comum.`
+          `O caminho "${normalized}" já existe e não é um arquivo comum.`
         );
       }
 

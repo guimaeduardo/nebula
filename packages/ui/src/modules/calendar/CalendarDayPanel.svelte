@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
   import type { CalendarItem } from './calendarItems';
   import { formatLongDate, itemKindLabel } from './calendarItems';
 
@@ -15,49 +17,53 @@
 
   let { dateKey, items, hasKanban, onNewNote, onNewCard, onNewEvent, onOpenItem }: Props = $props();
 
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
   const hasDailyNote = $derived(items.some((item) => item.kind === 'note'));
+  const dateLabel = $derived(formatLongDate(dateKey, locale));
+  const countLabel = $derived(
+    items.length === 0
+      ? t.calendar.noItemsTitle
+      : t.calendar.itemsCount(items.length, formatNumber(items.length, locale))
+  );
 </script>
 
-<aside class="day-panel" aria-label={`Itens de ${formatLongDate(dateKey)}`}>
+<aside class="day-panel" aria-label={t.calendar.dayItemsAria(dateLabel)}>
   <header class="day-panel__header">
-    <p class="day-panel__eyebrow">Dia selecionado</p>
-    <h2 class="day-panel__title">{formatLongDate(dateKey)}</h2>
-    <p class="day-panel__count">
-      {items.length === 0 ? 'Nenhum item' : `${items.length} ${items.length === 1 ? 'item' : 'itens'}`}
-    </p>
+    <p class="day-panel__eyebrow">{t.calendar.selectedDay}</p>
+    <h2 class="day-panel__title">{dateLabel}</h2>
+    <p class="day-panel__count">{countLabel}</p>
   </header>
 
   <div class="day-panel__actions">
     <button type="button" class="action action--primary" onclick={onNewNote}>
       <Icon name="note" size={15} />
-      <span>{hasDailyNote ? 'Abrir nota diária' : 'Nova nota diária'}</span>
+      <span>{hasDailyNote ? t.calendar.openDailyNote : t.calendar.newDailyNote}</span>
     </button>
     <button
       type="button"
       class="action"
       disabled={!hasKanban}
-      title={hasKanban ? 'Criar card com a data deste dia' : 'Crie um kanban primeiro para adicionar cards'}
+      title={hasKanban ? t.calendar.createCardWithDateTitle : t.calendar.createKanbanPromptTitle}
       onclick={onNewCard}
     >
       <Icon name="kanban" size={15} />
-      <span>Novo card</span>
+      <span>{t.calendar.newCard}</span>
     </button>
     <button type="button" class="action" onclick={onNewEvent}>
       <Icon name="calendar" size={15} />
-      <span>Novo evento</span>
+      <span>{t.calendar.newEvent}</span>
     </button>
   </div>
 
   {#if !hasKanban}
-    <p class="day-panel__hint">
-      Crie um kanban na barra lateral para poder adicionar cards com data.
-    </p>
+    <p class="day-panel__hint">{t.calendar.kanbanHint}</p>
   {/if}
 
   {#if items.length === 0}
     <div class="day-panel__empty">
       <span class="day-panel__empty-icon"><Icon name="calendar" size={20} /></span>
-      <p>Nenhuma nota, card, evento ou foco registado neste dia.</p>
+      <p>{t.calendar.emptyDay}</p>
     </div>
   {:else}
     <ul class="day-panel__list">
@@ -65,7 +71,7 @@
         <li>
           <button type="button" class="entry entry--{item.kind}" onclick={() => onOpenItem(item)}>
             <span class="entry__top">
-              <span class="entry__kind">{itemKindLabel(item.kind)}</span>
+              <span class="entry__kind">{itemKindLabel(item.kind, locale)}</span>
               {#if item.time}
                 <span class="entry__time">{item.time}</span>
               {/if}

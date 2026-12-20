@@ -22,7 +22,7 @@ const notes: IndexSourceFile[] = [
   {
     path: 'notas/sub/mesmo-nome.md',
     kind: 'note',
-    content: '# Mesmo nome\n\nOutro ficheiro.'
+    content: '# Mesmo nome\n\nOutro arquivo.'
   }
 ];
 
@@ -148,7 +148,7 @@ test('constrói backlinks com trecho mesmo quando a origem vem depois do destino
   assert.match(organize?.backlinks[0]?.excerpt ?? '', /Comece por \[\[Como organizar\]\]/);
 });
 
-test('agrega tags de notas, kanban e board e remove duplicados por ficheiro', () => {
+test('agrega tags de notas, kanban e board e remove duplicados por arquivo', () => {
   const index = new ProjectIndex([...notes, ...artifacts]);
   const snapshot = index.getSnapshot();
   const tags = new Map(snapshot.tags.map((tag) => [tag.tag, tag]));
@@ -190,7 +190,7 @@ test('indexa links e tags de campos JSON com contexto e backlinks', () => {
   );
 });
 
-test('JSON inválido não quebra o índice e mantém o ficheiro com erro', () => {
+test('JSON inválido não quebra o índice e mantém o arquivo com erro', () => {
   const index = new ProjectIndex([...notes, ...artifacts]);
   const broken = index.getSnapshot().files.find(
     (file) => file.path === 'boards/quebrado.kanban.json'
@@ -270,7 +270,7 @@ test('índice deriva entradas de calendário de notas diárias e cards com dueDa
   assert.deepEqual(removed.calendarEntries.map((entry) => entry.kind), ['note']);
 });
 
-test('upsert e remove actualizam links, backlinks e tags', () => {
+test('upsert e remove atualizam links, backlinks e tags', () => {
   const index = new ProjectIndex(notes);
   const linked = index.upsertFile({
     path: 'notas/nova.md',

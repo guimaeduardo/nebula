@@ -27,7 +27,7 @@ test('createArtifactId devolve prefixo limpo e identificador único', () => {
   assert.notEqual(first, second);
 });
 
-test('parseWorkspaceSettings usa fallback de tema e ignora projecto inválido', () => {
+test('parseWorkspaceSettings usa fallback de tema e ignora projeto inválido', () => {
   const parsed = parseWorkspaceSettings(
     { version: 99, theme: 'roxo', activeProject: '../fora' },
     { fallbackTheme: 'light' }
@@ -90,7 +90,7 @@ test('parseProjectManifest valida versão, nome e campos opcionais', () => {
   assert.equal(parseProjectManifest({ version: 1, name: 'X' }), null);
 });
 
-test('helpers de projecto rejeitam slugs inválidos', () => {
+test('helpers de projeto rejeitam slugs inválidos', () => {
   assert.equal(projectRootPath('meu-projeto'), 'projetos/meu-projeto');
   assert.equal(
     projectFilePath('meu-projeto', 'notas/ideia.md'),
@@ -101,7 +101,7 @@ test('helpers de projecto rejeitam slugs inválidos', () => {
   assert.equal(normalizeProjectColor('#123'), null);
 });
 
-test('classifica apenas notas, kanbans e boards do projecto', () => {
+test('classifica apenas notas, kanbans e boards do projeto', () => {
   assert.equal(classifyProjectFilePath('notas/ideia.md'), 'note');
   assert.equal(classifyProjectFilePath('notas/sub/ideia.MD'), 'note');
   assert.equal(classifyProjectFilePath('boards/tarefas.kanban.json'), 'kanban');

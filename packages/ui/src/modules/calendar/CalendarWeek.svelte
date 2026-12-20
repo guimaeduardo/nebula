@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { i18n } from '#lib/i18n/i18n.svelte.ts';
+  import { formatNumber } from '#lib/i18n/formatters.ts';
   import type { CalendarItem } from './calendarItems';
   import { formatLongDate, formatWeekday } from './calendarItems';
 
@@ -12,10 +14,12 @@
   }
 
   let { days, selectedDate, todayDate, itemsByDate, onSelectDay, onOpenItem }: Props = $props();
+  const t = $derived(i18n.catalog);
+  const locale = $derived(i18n.locale);
 </script>
 
 <div class="week">
-  <div class="week__grid" role="grid" aria-label="Calendário semanal">
+  <div class="week__grid" role="grid" aria-label={t.calendar.weekAria}>
     {#each days as day (day)}
       {@const items = itemsByDate.get(day) ?? []}
       <div
@@ -28,13 +32,13 @@
           type="button"
           class="week-day__header"
           aria-pressed={day === selectedDate}
-          aria-label={`Selecionar ${formatLongDate(day)}`}
+          aria-label={t.calendar.selectDay(formatLongDate(day, locale))}
           onclick={() => onSelectDay(day)}
         >
-          <span class="week-day__weekday">{formatWeekday(day)}</span>
-          <span class="week-day__number">{Number(day.slice(8, 10))}</span>
+          <span class="week-day__weekday">{formatWeekday(day, locale)}</span>
+          <span class="week-day__number">{formatNumber(Number(day.slice(8, 10)), locale)}</span>
           {#if day === todayDate}
-            <span class="week-day__today">hoje</span>
+            <span class="week-day__today">{t.calendar.todayShort}</span>
           {/if}
         </button>
 
@@ -57,7 +61,7 @@
               {/if}
             </button>
           {:else}
-            <span class="week-day__empty">Sem itens</span>
+            <span class="week-day__empty">{t.calendar.noItems}</span>
           {/each}
         </div>
       </div>

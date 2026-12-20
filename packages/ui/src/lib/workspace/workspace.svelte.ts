@@ -7,6 +7,7 @@ import {
   normalizePomodoroPreferences,
   normalizeProjectColor,
   normalizeProjectIcon,
+  type LocaleId,
   type PomodoroPreferences,
   type ThemeId,
   type WorkspaceSettings
@@ -44,14 +45,17 @@ function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback;
 }
 
-function sortProjects(projects: Project[]): Project[] {
+function sortProjects(
+  projects: Project[],
+  locale: LocaleId = DEFAULT_LOCALE
+): Project[] {
   return [...projects].sort((a, b) =>
-    a.manifest.name.localeCompare(b.manifest.name, 'pt-BR', { sensitivity: 'base' })
+    a.manifest.name.localeCompare(b.manifest.name, locale, { sensitivity: 'base' })
   );
 }
 
 /**
- * Estado global do workspace: arranque, projectos, definições e tema.
+ * Estado global do workspace: arranque, projetos, configurações e tema.
  * Toda a persistência passa pelo StorageAdapter injectado.
  */
 export class WorkspaceController {
@@ -102,9 +106,9 @@ export class WorkspaceController {
 
     try {
       const fallbackTheme = readCachedTheme() ?? themeState.current ?? DEFAULT_THEME;
-      const [loaded, listed, info] = await Promise.all([
-        loadWorkspaceSettings(this.storage, fallbackTheme),
-        listProjects(this.storage),
+      const loaded = await loadWorkspaceSettings(this.storage, fallbackTheme);
+      const [listed, info] = await Promise.all([
+        listProjects(this.storage, loaded.settings.locale),
         this.storage.getWorkspaceInfo()
       ]);
 
@@ -177,7 +181,7 @@ export class WorkspaceController {
         const flushed = await this.session.flushPendingSave();
         if (!flushed) {
           this.operationError =
-            this.session.saveError ?? 'Existe uma nota por guardar. Tente novamente.';
+            this.session.saveError ?? 'Existe uma nota por salvar. Tente novamente.';
           return false;
         }
       }
@@ -192,7 +196,7 @@ export class WorkspaceController {
         this.settings = { ...this.settings, theme: options.globalTheme };
       }
 
-      this.projects = sortProjects([...this.projects, project]);
+      this.projects = sortProjects([...this.projects, project], this.settings.locale);
       return await this.openProject(project);
     } catch (error) {
       this.operationError = describeError(error, 'Não foi possível criar o setor.');
@@ -226,7 +230,8 @@ export class WorkspaceController {
     };
 
     this.projects = sortProjects(
-      this.projects.map((project) => (project.slug === slug ? updated : project))
+      this.projects.map((project) => (project.slug === slug ? updated : project)),
+      this.settings.locale
     );
     if (this.activeProject?.slug === slug) {
       this.activeProject = updated;
@@ -237,7 +242,7 @@ export class WorkspaceController {
   }
 
   /**
-   * Selector da barra superior: com override activo altera o tema do projecto;
+   * Seletor da barra superior: com override ativo altera o tema do projeto;
    * caso contrário altera o tema global.
    */
   changeTheme(theme: ThemeId): void {
@@ -294,7 +299,7 @@ export class WorkspaceController {
     try {
       await this.session.deactivate();
     } catch (error) {
-      this.operationError = describeError(error, 'Existe uma nota por guardar.');
+      this.operationError = describeError(error, 'Existe uma nota por salvar.');
       return false;
     }
 
@@ -329,7 +334,7 @@ export class WorkspaceController {
           await writeWorkspaceSettings(this.storage, snapshot);
           this.settingsError = null;
         } catch (error) {
-          this.settingsError = describeError(error, 'Não foi possível guardar settings.json.');
+          this.settingsError = describeError(error, 'Não foi possível salvar settings.json.');
         }
       }
       this.settingsWriting = null;
@@ -358,7 +363,7 @@ export class WorkspaceController {
         } catch (error) {
           this.projectWriteError = describeError(
             error,
-            'Não foi possível guardar as alterações do setor.'
+            'Não foi possível salvar as alterações do setor.'
           );
         }
       }

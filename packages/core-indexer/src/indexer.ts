@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LOCALE,
   calendarDateFromDailyNotePath,
   extractFirstHeading,
   isCalendarDateKey,
@@ -59,7 +60,7 @@ function comparePaths(a: string, b: string): number {
 }
 
 function compareText(a: string, b: string): number {
-  return a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
+  return a.localeCompare(b, DEFAULT_LOCALE, { numeric: true, sensitivity: 'base' });
 }
 
 function fallbackTitle(path: string): string {
@@ -69,7 +70,7 @@ function fallbackTitle(path: string): string {
   if (words.length === 0) {
     return path;
   }
-  return `${words.charAt(0).toLocaleUpperCase('pt-BR')}${words.slice(1)}`;
+  return `${words.charAt(0).toLocaleUpperCase(DEFAULT_LOCALE)}${words.slice(1)}`;
 }
 
 function makeExcerpt(text: string, start: number, end: number): string {
@@ -90,7 +91,7 @@ function invalidJson(path: string): WorkingFile {
     links: [],
     references: [],
     calendarEntries: [],
-    issue: { code: 'invalid_json', message: 'O ficheiro não contém JSON válido.' }
+    issue: { code: 'invalid_json', message: 'O arquivo não contém JSON válido.' }
   };
 }
 
@@ -227,7 +228,7 @@ function collectJsonFile(source: IndexSourceFile): WorkingFile {
     links,
     references,
     calendarEntries: [],
-    issue: { code: 'invalid_schema', message: 'A estrutura do artefacto JSON não é reconhecida.' },
+    issue: { code: 'invalid_schema', message: 'A estrutura do artefato JSON não é reconhecida.' },
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
   };
 }
@@ -410,7 +411,7 @@ export interface ProjectIndexChanges {
 }
 
 /**
- * Índice em memória de um projecto. Não faz I/O: recebe fontes já carregadas
+ * Índice em memória de um projeto. Não faz I/O: recebe fontes já carregadas
  * pelo adaptador de armazenamento. Cada alteração reconstrói o snapshot derivado.
  */
 export class ProjectIndex {
