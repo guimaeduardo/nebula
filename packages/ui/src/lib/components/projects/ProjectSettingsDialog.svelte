@@ -1,6 +1,7 @@
 <script lang="ts">
   import Modal from '#lib/components/common/Modal.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import LanguageSelector from '#lib/components/common/LanguageSelector.svelte';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import ProjectForm, { type ProjectFormValues } from './ProjectForm.svelte';
@@ -40,6 +41,8 @@
           <code>projetos/{project.slug}/project.json</code>
         </div>
       </div>
+
+      <LanguageSelector />
 
       <ProjectForm
         submitLabel={t.common.saveChanges}

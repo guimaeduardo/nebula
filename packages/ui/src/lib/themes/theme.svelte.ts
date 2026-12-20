@@ -1,22 +1,15 @@
 import { browser } from '$app/env';
-import { DEFAULT_THEME, isThemeId, type ThemeId } from '@nebula/shared';
+import { DEFAULT_THEME, THEME_IDS, isThemeId, type ThemeId } from '@nebula/shared';
 
-/** Cache do tema efectivo para o script de pré-pintura e fallback offline. */
+/** Cache do tema efetivo para o script de pré-pintura e fallback offline. */
 export const THEME_STORAGE_KEY = 'nebula.theme';
 
 export interface ThemeOption {
   id: ThemeId;
-  label: string;
 }
 
-export const THEME_OPTIONS: readonly ThemeOption[] = [
-  { id: 'dark', label: 'Escuro' },
-  { id: 'light', label: 'Claro' },
-  { id: 'blue', label: 'Azul' },
-  { id: 'green', label: 'Verde' },
-  { id: 'red', label: 'Vermelho' },
-  { id: 'yellow', label: 'Amarelo' }
-];
+/** Apenas IDs persistidos; os rótulos vêm do catálogo i18n conforme o locale. */
+export const THEME_OPTIONS: readonly ThemeOption[] = THEME_IDS.map((id) => ({ id }));
 
 export const themeState = $state<{ current: ThemeId }>({ current: DEFAULT_THEME });
 
@@ -51,7 +44,7 @@ export function initTheme(): void {
 }
 
 /**
- * Aplica o tema à UI e actualiza a cache local. A decisão de qual tema usar
+ * Aplica o tema à UI e atualiza a cache local. A decisão de qual tema usar
  * (global ou override do projeto) pertence ao controlador do workspace.
  */
 export function applyTheme(theme: ThemeId, options: { cache?: boolean } = {}): void {

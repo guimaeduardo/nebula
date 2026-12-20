@@ -3,6 +3,7 @@ import {
   DEFAULT_POMODORO_PREFERENCES,
   DEFAULT_THEME,
   cleanProjectName,
+  isLocaleId,
   isThemeId,
   normalizePomodoroPreferences,
   normalizeProjectColor,
@@ -270,6 +271,34 @@ export class WorkspaceController {
     this.enqueueSettingsWrite();
   }
 
+  /**
+   * Aplica o locale imediatamente e persiste settings.json pelo mesmo fluxo
+   * de salvamento do workspace. Em caso de falha, restaura o locale anterior.
+   */
+  async changeLocale(next: LocaleId): Promise<boolean> {
+    if (!isLocaleId(next)) {
+      return false;
+    }
+    const previous = this.settings.locale;
+    if (next === previous) {
+      return true;
+    }
+
+    this.settingsError = null;
+    this.settings = { ...this.settings, locale: next };
+    setLocale(next);
+
+    await this.enqueueSettingsWrite();
+    if (this.settingsError === null && this.settings.locale === next) {
+      return true;
+    }
+
+    this.settings = { ...this.settings, locale: previous };
+    setLocale(previous);
+    this.settingsError = null;
+    return false;
+  }
+
   updatePomodoroPreferences(preferences: PomodoroPreferences): boolean {
     const normalized = normalizePomodoroPreferences(preferences);
     if (normalized === null) {
@@ -320,13 +349,16 @@ export class WorkspaceController {
     applyTheme(this.activeProject?.manifest.theme ?? this.settings.theme);
   }
 
-  private enqueueSettingsWrite(): void {
+  private enqueueSettingsWrite(): Promise<void> {
     this.settingsDirty = true;
-    if (this.settingsWriting !== null) {
-      return;
+    if (this.settingsWriting === null) {
+      this.settingsWriting = this.flushSettingsWrites();
     }
+    return this.settingsWriting;
+  }
 
-    this.settingsWriting = (async () => {
+  private async flushSettingsWrites(): Promise<void> {
+    try {
       while (this.settingsDirty) {
         this.settingsDirty = false;
         const snapshot = { ...this.settings };
@@ -337,8 +369,9 @@ export class WorkspaceController {
           this.settingsError = describeError(error, 'Não foi possível salvar settings.json.');
         }
       }
+    } finally {
       this.settingsWriting = null;
-    })();
+    }
   }
 
   private queueProjectWrite(project: Project): void {

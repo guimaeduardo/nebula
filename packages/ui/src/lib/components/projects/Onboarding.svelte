@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import LanguageSelector from '#lib/components/common/LanguageSelector.svelte';
   import NebulaLogo from '#lib/components/NebulaLogo.svelte';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -57,6 +58,10 @@
       </ul>
     </div>
   {/if}
+
+  <div class="onboarding__language">
+    <LanguageSelector compact />
+  </div>
 
   <div class="onboarding__card">
     <ProjectForm
@@ -186,6 +191,13 @@
   .warning-box ul {
     margin: 0;
     padding-left: 16px;
+  }
+
+  .onboarding__language {
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
   }
 
   .onboarding__card {

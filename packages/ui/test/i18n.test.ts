@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { THEME_IDS } from '@nebula/shared';
 import { catalogs, getCatalog, resolveLocale, type Catalog } from '../src/lib/i18n/catalog.ts';
 import { formatDate, formatNumber, formatTime } from '../src/lib/i18n/formatters.ts';
 import { copy } from '../src/lib/copy.ts';
@@ -106,6 +107,8 @@ test('catálogo cobre notas, Kanban, Canvas e Grafo com interpolações', () => 
     assert.ok(catalog.inspector.openTitle('notas/a.md').includes('notas/a.md'));
     assert.ok(catalog.pomodoro.modeButtonAria('Foco').length > 0);
     assert.ok(catalog.pomodoro.pillOpenAria('Foco', '25:00', 'Sem tarefa').includes('25:00'));
+    assert.ok(catalog.language.label.length > 0);
+    assert.ok(catalog.language.saveError.length > 0);
   }
 
   assert.equal(
@@ -113,4 +116,37 @@ test('catálogo cobre notas, Kanban, Canvas e Grafo com interpolações', () => 
     'Excluir a coluna “X” e 1 Card nela? Esta ação não pode ser desfeita.'
   );
   assert.equal(formatNumber(0.5, 'pt-BR', { style: 'percent' }), '50%');
+});
+
+
+test('seletor de idioma expõe as opções conforme o locale ativo', () => {
+  assert.equal(catalogs['pt-BR'].language.options.ptBR, 'Português (Brasil)');
+  assert.equal(catalogs['pt-BR'].language.options.en, 'Inglês');
+  assert.equal(catalogs.en.language.options.ptBR, 'Português (Brasil)');
+  assert.equal(catalogs.en.language.options.en, 'English');
+});
+
+
+test('rótulos do seletor de temas acompanham o locale ativo', () => {
+  const expectedPt = {
+    dark: 'Escuro',
+    light: 'Claro',
+    blue: 'Azul',
+    green: 'Verde',
+    red: 'Vermelho',
+    yellow: 'Amarelo'
+  } as const;
+  const expectedEn = {
+    dark: 'Dark',
+    light: 'Light',
+    blue: 'Blue',
+    green: 'Green',
+    red: 'Red',
+    yellow: 'Yellow'
+  } as const;
+
+  for (const id of THEME_IDS) {
+    assert.equal(getCatalog('pt-BR').themes[id], expectedPt[id]);
+    assert.equal(getCatalog('en').themes[id], expectedEn[id]);
+  }
 });

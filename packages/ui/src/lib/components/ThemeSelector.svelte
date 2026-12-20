@@ -39,7 +39,7 @@
     onblur={() => (pointerInteraction = false)}
   >
     {#each THEME_OPTIONS as option (option.id)}
-      <option value={option.id}>{option.label}</option>
+      <option value={option.id}>{t.themes[option.id]}</option>
     {/each}
   </select>
   <span class="theme-selector__chevron" aria-hidden="true">

@@ -588,6 +588,24 @@ export const ptBR = {
       `Pomodoro ${mode}: ${time}. ${task}. Abrir na barra lateral.`,
     pillGroupAria: (mode: string, time: string) => `Pomodoro: ${mode}, ${time}`,
     pillOpenTitle: 'Abrir Pomodoro na barra lateral'
+  },
+  themes: {
+    dark: 'Escuro',
+    light: 'Claro',
+    blue: 'Azul',
+    green: 'Verde',
+    red: 'Vermelho',
+    yellow: 'Amarelo'
+  },
+  language: {
+    label: 'Idioma',
+    description: 'Escolha o idioma da interface do Nebula.',
+    options: {
+      ptBR: 'Português (Brasil)',
+      en: 'Inglês'
+    },
+    saved: 'Idioma atualizado.',
+    saveError: 'Não foi possível salvar o idioma. O idioma anterior foi restaurado.'
   }
 } as const;
 
@@ -1185,6 +1203,24 @@ const en: Catalog = {
       `Pomodoro ${mode}: ${time}. ${task}. Open in sidebar.`,
     pillGroupAria: (mode: string, time: string) => `Pomodoro: ${mode}, ${time}`,
     pillOpenTitle: 'Open Pomodoro in sidebar'
+  },
+  themes: {
+    dark: 'Dark',
+    light: 'Light',
+    blue: 'Blue',
+    green: 'Green',
+    red: 'Red',
+    yellow: 'Yellow'
+  },
+  language: {
+    label: 'Language',
+    description: 'Choose the Nebula interface language.',
+    options: {
+      ptBR: 'Português (Brasil)',
+      en: 'English'
+    },
+    saved: 'Language updated.',
+    saveError: 'Could not save the language. The previous language was restored.'
   }
 };
 

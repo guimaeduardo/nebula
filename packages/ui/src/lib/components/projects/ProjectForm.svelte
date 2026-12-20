@@ -196,7 +196,7 @@
         }}
       >
         {#each THEME_OPTIONS as option (option.id)}
-          <option value={option.id}>{option.label}</option>
+          <option value={option.id}>{t.themes[option.id]}</option>
         {/each}
       </select>
     </div>
@@ -215,7 +215,7 @@
       >
         <option value="inherit">{t.projectForm.useGlobalTheme}</option>
         {#each THEME_OPTIONS as option (option.id)}
-          <option value={option.id}>{t.projectForm.fixedTheme(option.label)}</option>
+          <option value={option.id}>{t.projectForm.fixedTheme(t.themes[option.id])}</option>
         {/each}
       </select>
       <p class="field__hint">{t.sector.themeHint}</p>
