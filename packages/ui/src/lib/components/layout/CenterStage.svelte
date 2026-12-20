@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import ReturnToCalendarButton from '#lib/components/files/ReturnToCalendarButton.svelte';
+  import CalendarView from '../../../modules/calendar/CalendarView.svelte';
   import CanvasLoader from '../../../modules/canvas/CanvasLoader.svelte';
   import KanbanBoard from '../../../modules/kanban/KanbanBoard.svelte';
   import NoteEditor from '../../../modules/notes/NoteEditor.svelte';
@@ -23,6 +25,10 @@
   });
 
 </script>
+
+{#snippet fileHeaderAction()}
+  <ReturnToCalendarButton />
+{/snippet}
 
 {#if workspace.phase === 'loading'}
   <section class="center-stage center-stage--center" aria-live="polite">
@@ -80,17 +86,21 @@
       </button>
     </div>
   </section>
+{:else if session.activeView === 'calendar'}
+  {#key `${project?.slug ?? ''}:calendar`}
+    <CalendarView />
+  {/key}
 {:else if selected?.kind === 'note'}
   {#key `${project?.slug ?? ''}:${selected.path}`}
-    <NoteEditor />
+    <NoteEditor headerAction={fileHeaderAction} />
   {/key}
 {:else if selected?.kind === 'kanban'}
   {#key `${project?.slug ?? ''}:${selected.path}`}
-    <KanbanBoard />
+    <KanbanBoard headerAction={fileHeaderAction} />
   {/key}
 {:else if selected?.kind === 'board'}
   {#key `${project?.slug ?? ''}:${selected.path}`}
-    <CanvasLoader />
+    <CanvasLoader headerAction={fileHeaderAction} />
   {/key}
 {:else if project}
   <section class="center-stage center-stage--center" aria-labelledby="stage-title">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick, type Snippet } from 'svelte';
   import { buildLinkResolver } from '@nebula/core-indexer';
   import {
     BOARD_BLOCK_DEFAULTS,
@@ -69,6 +69,12 @@
   interface ConnectPreview {
     path: string;
   }
+
+  interface Props {
+    headerAction?: Snippet;
+  }
+
+  let { headerAction }: Props = $props();
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
@@ -1011,6 +1017,7 @@
 {:else}
   <div class="canvas" class:canvas--space={spaceHeld}>
     <header class="canvas__header">
+      {@render headerAction?.()}
       <span class="canvas__icon" aria-hidden="true"><Icon name="board" size={17} /></span>
       <div class="canvas__meta">
         <strong class="canvas__title">{board.title}</strong>

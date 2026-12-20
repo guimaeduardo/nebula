@@ -15,25 +15,34 @@
 
   const workspace = getWorkspaceController();
   const selected = $derived(workspace.session.selectedFile);
+  const calendarOpen = $derived(workspace.session.activeView === 'calendar');
 
   const title = $derived(
-    selected?.title ??
-      workspace.activeProject?.manifest.name ??
-      (workspace.phase === 'onboarding'
-        ? 'Primeiro acesso'
-        : workspace.phase === 'picker'
-          ? 'Seleccionar projecto'
-          : 'Início')
+    calendarOpen
+      ? 'Calendário'
+      : (selected?.title ??
+        workspace.activeProject?.manifest.name ??
+        (workspace.phase === 'onboarding'
+          ? 'Primeiro acesso'
+          : workspace.phase === 'picker'
+            ? 'Seleccionar projecto'
+            : 'Início'))
   );
 
   const titleIcon = $derived(
-    selected?.kind === 'note'
-      ? 'note'
-      : selected?.kind === 'kanban'
-        ? 'kanban'
-        : selected?.kind === 'board'
-          ? 'board'
-          : 'home'
+    calendarOpen
+      ? 'calendar'
+      : selected?.kind === 'note'
+        ? 'note'
+        : selected?.kind === 'kanban'
+          ? 'kanban'
+          : selected?.kind === 'board'
+            ? 'board'
+            : 'home'
+  );
+
+  const calendarAvailable = $derived(
+    workspace.phase === 'ready' && workspace.session.status === 'ready'
   );
 
   const showThemeSelector = $derived(
@@ -98,9 +107,12 @@
       <button
         type="button"
         class="icon-button"
-        disabled
-        title="Calendário — disponível em breve"
-        aria-label="Calendário (disponível em breve)"
+        class:icon-button--active={calendarOpen}
+        disabled={!calendarAvailable}
+        aria-pressed={calendarOpen}
+        title={calendarOpen ? 'Voltar ao arquivo' : 'Abrir calendário'}
+        aria-label={calendarOpen ? 'Voltar ao arquivo' : 'Abrir calendário'}
+        onclick={() => workspace.session.toggleCalendar()}
       >
         <Icon name="calendar" />
       </button>
@@ -257,6 +269,12 @@
     display: flex;
     align-items: center;
     gap: 2px;
+  }
+
+  .icon-button--active {
+    border-color: var(--border-accent);
+    background: var(--bg-accent-soft);
+    color: var(--accent);
   }
 
   @media (max-width: 1180px) {

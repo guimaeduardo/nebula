@@ -200,6 +200,76 @@ test('JSON inválido não quebra o índice e mantém o ficheiro com erro', () =>
   assert.deepEqual(broken?.outgoing, []);
 });
 
+test('índice deriva entradas de calendário de notas diárias e cards com dueDate válido', () => {
+  const index = new ProjectIndex([
+    {
+      path: 'notas/2026-12-19.md',
+      kind: 'note',
+      content: '# Sexta-feira\n\n#pessoal'
+    },
+    {
+      path: 'notas/2026-02-30.md',
+      kind: 'note',
+      content: '# Data impossível'
+    },
+    {
+      path: 'notas/sub/2026-12-20.md',
+      kind: 'note',
+      content: '# Fora da convenção'
+    },
+    {
+      path: 'boards/tarefas.kanban.json',
+      kind: 'kanban',
+      content: JSON.stringify({
+        id: 'kanban-1',
+        title: 'Tarefas',
+        columns: [{ id: 'col-1', title: 'A fazer', cardIds: ['card-1', 'card-2'] }],
+        cards: {
+          'card-1': {
+            id: 'card-1',
+            title: 'Entregar relatório',
+            description: '',
+            tags: ['Trabalho'],
+            checklist: [],
+            dueDate: '2026-12-20'
+          },
+          'card-2': {
+            id: 'card-2',
+            title: 'Data inválida',
+            description: '',
+            tags: [],
+            checklist: [],
+            dueDate: '20/12/2026'
+          }
+        }
+      })
+    }
+  ]);
+
+  const entries = index.getSnapshot().calendarEntries;
+  assert.deepEqual(
+    entries.map((entry) => [entry.date, entry.kind, entry.sourcePath, entry.cardId, entry.title]),
+    [
+      ['2026-12-19', 'note', 'notas/2026-12-19.md', null, 'Sexta-feira'],
+      ['2026-12-20', 'kanban-card', 'boards/tarefas.kanban.json', 'card-1', 'Entregar relatório']
+    ]
+  );
+  assert.deepEqual(entries[0]?.tags, ['pessoal']);
+  assert.deepEqual(entries[1]?.tags, ['trabalho']);
+
+  const updated = index.upsertFile({
+    path: 'notas/2026-12-19.md',
+    kind: 'note',
+    content: '# Sexta-feira atualizada'
+  });
+  assert.equal(
+    updated.calendarEntries.find((entry) => entry.kind === 'note')?.title,
+    'Sexta-feira atualizada'
+  );
+  const removed = index.removeFile('boards/tarefas.kanban.json');
+  assert.deepEqual(removed.calendarEntries.map((entry) => entry.kind), ['note']);
+});
+
 test('upsert e remove actualizam links, backlinks e tags', () => {
   const index = new ProjectIndex(notes);
   const linked = index.upsertFile({

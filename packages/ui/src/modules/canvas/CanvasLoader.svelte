@@ -1,8 +1,14 @@
 <script lang="ts">
-  import { onMount, type Component } from 'svelte';
+  import { onMount, type Component, type Snippet } from 'svelte';
   import Icon from '#lib/components/Icon.svelte';
 
-  let CanvasBoard = $state<Component | null>(null);
+  interface Props {
+    headerAction?: Snippet;
+  }
+
+  let { headerAction }: Props = $props();
+
+  let CanvasBoard = $state<Component<{ headerAction?: Snippet }> | null>(null);
   let failed = $state(false);
 
   onMount(() => {
@@ -25,7 +31,7 @@
 </script>
 
 {#if CanvasBoard !== null}
-  <CanvasBoard />
+  <CanvasBoard {headerAction} />
 {:else if failed}
   <section class="canvas-loader" role="alert">
     <span class="canvas-loader__icon"><Icon name="warning" size={22} /></span>

@@ -7,6 +7,8 @@
     | 'orbit'
     | 'layers'
     | 'chevron-down'
+    | 'chevron-left'
+    | 'chevron-right'
     | 'home'
     | 'search'
     | 'graph'
@@ -80,6 +82,10 @@
     <path d="m3 12 9 5 9-5" />
   {:else if name === 'chevron-down'}
     <path d="m6 9 6 6 6-6" />
+  {:else if name === 'chevron-left'}
+    <path d="m15 6-6 6 6 6" />
+  {:else if name === 'chevron-right'}
+    <path d="m9 6 6 6-6 6" />
   {:else if name === 'home'}
     <path d="m3 11 9-8 9 8" />
     <path d="M5 9.5V20h14V9.5" />

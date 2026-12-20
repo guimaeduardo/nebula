@@ -6,22 +6,44 @@ import {
   type ProjectIndexSnapshot
 } from '@nebula/core-indexer';
 import {
+  CALENDAR_FILE,
   MAX_ATTACHMENT_BYTES,
+  addCalendarEvent as createCalendarEvent,
+  addCard,
   addImageBlock,
+  addPomodoroSession,
   applyBoardMutation,
+  applyCalendarMutation,
+  applyKanbanMutation,
   attachmentContentType,
+  calendarDailyNotePath,
+  calendarDateFromDailyNotePath,
+  calendarDateKey,
   composeFileNameForRename,
+  createEmptyCalendarFile,
+  deleteCalendarEvent as removeCalendarEvent,
+  isCalendarDateKey,
   parseBoardFile,
+  parseCalendarFile,
   parseKanbanFile,
   projectFilePath,
   projectRootPath,
+  serializeCalendarFile,
   slugify,
   splitFileNameForRename,
+  updateCalendarEvent as patchCalendarEvent,
+  updateCard,
   updateContentForFileRename,
+  type CalendarEventInput,
+  type CalendarEventPatch,
+  type CalendarFile,
+  type CalendarTaskSnapshot,
+  type PomodoroTaskRef,
   type ProjectFileKind
 } from '@nebula/shared';
 import { loadProjectSources } from '#lib/index/loadProjectSources.ts';
 import type { StorageAdapter } from '#lib/storage/index.ts';
+import { loadProjectCalendar, type LoadedProjectCalendar } from './calendarRepository';
 import {
   inspectKanbanSources,
   planExtractedNote,
@@ -38,6 +60,31 @@ export type SessionStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export type NoteActionKind = 'extract' | 'kanban' | 'link';
 export type FileOperationKind = 'rename' | 'delete' | 'image';
+export type WorkspaceView = 'file' | 'calendar';
+
+export interface PomodoroSessionRecord {
+  completedAt: string;
+  durationMinutes: number;
+  task: PomodoroTaskRef | null;
+}
+
+export type CalendarActionResult =
+  | {
+      ok: true;
+      message: string;
+      id?: string;
+      path?: string;
+      cardId?: string;
+      alreadyExisted?: boolean;
+    }
+  | { ok: false; message: string };
+
+export interface CalendarCardInput {
+  dateKey: string;
+  kanbanPath: string;
+  columnId: string;
+  title: string;
+}
 
 export type NoteActionResult =
   | { ok: true; message: string; path?: string }
@@ -70,7 +117,7 @@ interface PendingWrite {
 }
 
 const SAVE_DEBOUNCE_MS = 500;
-const EMPTY_SNAPSHOT: ProjectIndexSnapshot = { files: [], tags: [] };
+const EMPTY_SNAPSHOT: ProjectIndexSnapshot = { files: [], tags: [], calendarEntries: [] };
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback;
@@ -116,11 +163,16 @@ export class ProjectSession {
   actionError = $state<string | null>(null);
   noteActionBusy = $state<NoteActionKind | null>(null);
   fileOperationBusy = $state<FileOperationKind | null>(null);
+  calendar = $state<CalendarFile>(createEmptyCalendarFile());
+  calendarError = $state<string | null>(null);
+  activeView = $state<WorkspaceView>('file');
+  returnToCalendar = $state<{ dateKey: string } | null>(null);
 
   private indexer = new ProjectIndex();
   private sources = new Map<string, IndexSourceFile>();
   private slug: string | null = null;
-  private pendingWrite: PendingWrite | null = null;
+  private pendingWrites = new Map<string, PendingWrite>();
+  private calendarRaw: string | null = serializeCalendarFile(createEmptyCalendarFile());
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private inFlight: Promise<boolean> | null = null;
   private activationToken = 0;
@@ -150,11 +202,15 @@ export class ProjectSession {
     this.status = 'loading';
 
     try {
-      const sources = await loadProjectSources(this.storage, slug);
+      const [sources, projectCalendar] = await Promise.all([
+        loadProjectSources(this.storage, slug),
+        loadProjectCalendar(this.storage, slug)
+      ]);
       if (token !== this.activationToken) {
         return;
       }
       this.installSources(sources);
+      this.installCalendar(projectCalendar);
       this.status = 'ready';
     } catch (error) {
       if (token !== this.activationToken) {
@@ -198,11 +254,15 @@ export class ProjectSession {
     this.actionError = null;
 
     try {
-      const sources = await loadProjectSources(this.storage, slug);
+      const [sources, projectCalendar] = await Promise.all([
+        loadProjectSources(this.storage, slug),
+        loadProjectCalendar(this.storage, slug)
+      ]);
       if (token !== this.activationToken || this.slug !== slug) {
         return;
       }
       this.installSources(sources);
+      this.installCalendar(projectCalendar);
 
       if (previousSelection !== null && this.snapshot.files.some((file) => file.path === previousSelection)) {
         this.selectedPath = previousSelection;
@@ -231,7 +291,10 @@ export class ProjectSession {
     }
   }
 
-  async selectFile(path: string): Promise<boolean> {
+  async selectFile(
+    path: string,
+    options: { returnToCalendarDate?: string } = {}
+  ): Promise<boolean> {
     if (
       this.status !== 'ready' ||
       this.noteActionBusy !== null ||
@@ -240,6 +303,8 @@ export class ProjectSession {
       return false;
     }
     if (path === this.selectedPath) {
+      this.activeView = 'file';
+      this.applyReturnToCalendar(options.returnToCalendarDate);
       return true;
     }
     const target = this.snapshot.files.find((file) => file.path === path);
@@ -253,6 +318,8 @@ export class ProjectSession {
     }
 
     this.selectedPath = path;
+    this.activeView = 'file';
+    this.applyReturnToCalendar(options.returnToCalendarDate);
     this.draftContent = target.kind === 'note' ? (this.sources.get(path)?.content ?? '') : '';
     this.saveStatus = 'idle';
     this.saveError = null;
@@ -470,8 +537,11 @@ export class ProjectSession {
     this.sources.set(path, source);
     this.snapshot = this.indexer.upsertFile(source);
     this.dropStaleTagFilter();
+    this.queuePendingWrite(slug, path, content);
+  }
 
-    this.pendingWrite = { slug, path, content };
+  private queuePendingWrite(slug: string, path: string, content: string): void {
+    this.pendingWrites.set(path, { slug, path, content });
     this.saveStatus = 'saving';
     this.saveError = null;
 
@@ -496,44 +566,59 @@ export class ProjectSession {
       if (!ok) {
         return false;
       }
-      if (this.pendingWrite !== null) {
+      if (this.pendingWrites.size > 0) {
         return this.flushPendingSave();
       }
       return true;
     }
 
-    const job = this.pendingWrite;
-    if (job === null) {
+    if (this.pendingWrites.size === 0) {
       return true;
     }
 
-    this.pendingWrite = null;
+    const jobs = [...this.pendingWrites.values()];
+    this.pendingWrites.clear();
+    const jobSlug = jobs[0]?.slug ?? null;
     this.saveStatus = 'saving';
 
     const run = (async (): Promise<boolean> => {
-      try {
-        await this.storage.writeText(projectFilePath(job.slug, job.path), job.content);
-        if (this.slug === job.slug && this.pendingWrite === null) {
+      let failure: unknown = null;
+      for (const job of jobs) {
+        try {
+          await this.storage.writeText(projectFilePath(job.slug, job.path), job.content);
+        } catch (error) {
+          if (failure === null) {
+            failure = error;
+          }
+          // Uma edição mais recente do mesmo arquivo prevalece sobre a que falhou.
+          if (!this.pendingWrites.has(job.path)) {
+            this.pendingWrites.set(job.path, job);
+          }
+        }
+      }
+
+      if (this.slug === jobSlug) {
+        if (failure !== null) {
+          this.saveStatus = 'error';
+          this.saveError = describeError(failure, 'Não foi possível guardar o ficheiro.');
+        } else if (this.pendingWrites.size === 0) {
           this.saveStatus = 'saved';
           this.saveError = null;
+        } else {
+          this.saveStatus = 'saving';
         }
-        return true;
-      } catch (error) {
-        if (this.slug === job.slug) {
-          if (this.pendingWrite === null) {
-            this.pendingWrite = job;
-          }
-          this.saveStatus = 'error';
-          this.saveError = describeError(error, 'Não foi possível guardar o ficheiro.');
-        }
-        return false;
-      } finally {
-        this.inFlight = null;
       }
+      return failure === null;
     })();
 
     this.inFlight = run;
-    return run;
+    try {
+      return await run;
+    } finally {
+      if (this.inFlight === run) {
+        this.inFlight = null;
+      }
+    }
   }
 
   async createFile(kind: ProjectFileKind): Promise<boolean> {
@@ -575,6 +660,8 @@ export class ProjectSession {
       this.sources.set(source.path, source);
       this.snapshot = this.indexer.upsertFile(source);
       this.selectedPath = source.path;
+      this.activeView = 'file';
+      this.returnToCalendar = null;
       this.draftContent = kind === 'note' ? artifact.content : '';
       this.saveStatus = 'idle';
       this.saveError = null;
@@ -790,9 +877,7 @@ export class ProjectSession {
       if (this.selectedPath === path) {
         this.selectedPath = null;
         this.draftContent = '';
-        if (this.pendingWrite?.path === path) {
-          this.pendingWrite = null;
-        }
+        this.pendingWrites.delete(path);
         this.saveStatus = 'idle';
         this.saveError = null;
       }
@@ -945,8 +1030,8 @@ export class ProjectSession {
       this.dropStaleTagFilter();
 
       this.selectedPath = plan.path;
+      this.activeView = 'file';
       this.draftContent = plan.content;
-      this.pendingWrite = null;
       this.saveStatus = 'saved';
       this.saveError = null;
 
@@ -1085,8 +1170,8 @@ export class ProjectSession {
       }
 
       this.selectedPath = plan.path;
+      this.activeView = 'file';
       this.draftContent = plan.content;
-      this.pendingWrite = null;
       this.saveStatus = 'saved';
       this.saveError = null;
       return {
@@ -1186,6 +1271,346 @@ export class ProjectSession {
     }
   }
 
+  openCalendar(): void {
+    if (this.status === 'ready') {
+      this.activeView = 'calendar';
+    }
+  }
+
+  closeCalendar(): void {
+    if (this.activeView === 'calendar') {
+      this.activeView = 'file';
+    }
+  }
+
+  /** Guarda a data do calendário para onde o utilizador pode querer voltar. */
+  rememberCalendarDate(dateKey: string): void {
+    if (isCalendarDateKey(dateKey)) {
+      this.returnToCalendar = { dateKey };
+    }
+  }
+
+  clearReturnToCalendar(): void {
+    this.returnToCalendar = null;
+  }
+
+  /**
+   * Abre um arquivo a partir do calendário e mantém o contexto de retorno.
+   * A seleção manual normal continua a limpar `returnToCalendar`.
+   */
+  async selectFileFromCalendar(path: string, dateKey: string): Promise<boolean> {
+    return this.selectFile(path, { returnToCalendarDate: dateKey });
+  }
+
+  private applyReturnToCalendar(dateKey: string | undefined): void {
+    if (dateKey !== undefined && isCalendarDateKey(dateKey)) {
+      this.returnToCalendar = { dateKey };
+    } else {
+      this.returnToCalendar = null;
+    }
+  }
+
+  toggleCalendar(): void {
+    if (this.status !== 'ready') {
+      return;
+    }
+    this.activeView = this.activeView === 'calendar' ? 'file' : 'calendar';
+  }
+
+  /** Cria (ou abre, se já existir) a nota diária `notas/YYYY-MM-DD.md`. */
+  async createDailyNote(dateKey: string): Promise<CalendarActionResult> {
+    const path = calendarDailyNotePath(dateKey);
+    if (path === null) {
+      return this.failCalendarAction('Data inválida para a nota diária.');
+    }
+    const slug = this.slug;
+    if (slug === null || this.status !== 'ready') {
+      return this.failCalendarAction('O projeto ainda não está pronto para criar a nota diária.');
+    }
+    if (this.creatingKind !== null || this.noteActionBusy !== null || this.fileOperationBusy !== null) {
+      return this.failCalendarAction('Já existe uma operação em andamento.');
+    }
+
+    const existing = this.snapshot.files.find(
+      (file) => file.kind === 'note' && calendarDateFromDailyNotePath(file.path) === dateKey
+    );
+    if (existing !== undefined) {
+      const opened = await this.selectFileFromCalendar(existing.path, dateKey);
+      return opened
+        ? {
+            ok: true,
+            path: existing.path,
+            alreadyExisted: true,
+            message: 'A nota diária já existia e foi aberta.'
+          }
+        : this.failCalendarAction(this.saveError ?? 'Não foi possível abrir a nota diária.');
+    }
+
+    const token = this.activationToken;
+    this.creatingKind = 'note';
+    this.actionError = null;
+    try {
+      if (!(await this.flushPendingSave())) {
+        return this.failCalendarAction(
+          this.saveError ?? 'Não foi possível guardar o ficheiro atual antes de criar a nota diária.'
+        );
+      }
+      if (token !== this.activationToken || this.slug !== slug) {
+        return this.failCalendarAction('O projeto mudou durante a criação da nota diária.');
+      }
+
+      const [year, month, day] = dateKey.split('-');
+      const content = `# Nota diária — ${day}/${month}/${year}\n\n`;
+      await this.storage.writeText(projectFilePath(slug, path), content);
+
+      if (token !== this.activationToken || this.slug !== slug) {
+        return this.failCalendarAction('O projeto mudou durante a criação da nota diária.');
+      }
+
+      const source: IndexSourceFile = {
+        path,
+        kind: 'note',
+        content,
+        modifiedAt: new Date().toISOString()
+      };
+      this.sources.set(path, source);
+      this.snapshot = this.indexer.upsertFile(source);
+      this.dropStaleTagFilter();
+      this.selectedPath = path;
+      this.activeView = 'file';
+      this.returnToCalendar = { dateKey };
+      this.draftContent = content;
+      this.saveStatus = 'saved';
+      this.saveError = null;
+      return { ok: true, path, message: 'Nota diária criada e aberta.' };
+    } catch (error) {
+      return this.failCalendarAction(
+        describeError(error, 'Não foi possível criar a nota diária.')
+      );
+    } finally {
+      if (this.creatingKind === 'note') {
+        this.creatingKind = null;
+      }
+    }
+  }
+
+  /** Cria um card num kanban existente com o `dueDate` preenchido, sem sair do calendário. */
+  createCardOnDate(input: CalendarCardInput): CalendarActionResult {
+    const slug = this.slug;
+    if (slug === null || this.status !== 'ready') {
+      return this.failCalendarAction('O projeto ainda não está pronto para criar o card.');
+    }
+    if (this.creatingKind !== null || this.noteActionBusy !== null || this.fileOperationBusy !== null) {
+      return this.failCalendarAction('Já existe uma operação em andamento.');
+    }
+    if (!isCalendarDateKey(input.dateKey)) {
+      return this.failCalendarAction('Data inválida para o card.');
+    }
+    if (input.title.trim().length === 0) {
+      return this.failCalendarAction('Informe um título para o card.');
+    }
+
+    const source = this.sources.get(input.kanbanPath);
+    if (source?.kind !== 'kanban') {
+      return this.failCalendarAction('O kanban escolhido não está disponível.');
+    }
+
+    let cardId: string | null = null;
+    const next = applyKanbanMutation(source.content, (kanban) => {
+      const added = addCard(kanban, input.columnId, input.title);
+      if (added === null) {
+        return kanban;
+      }
+      cardId = added.cardId;
+      return updateCard(added.kanban, added.cardId, { dueDate: input.dateKey });
+    });
+    if (next === null || cardId === null) {
+      return this.failCalendarAction(
+        'Não foi possível criar o card; verifique o kanban e a coluna escolhidos.'
+      );
+    }
+
+    this.stageContentEdit(slug, input.kanbanPath, 'kanban', next, new Date().toISOString());
+    return {
+      ok: true,
+      path: input.kanbanPath,
+      cardId,
+      message: 'Card criado com a data escolhida.'
+    };
+  }
+
+  addCalendarEvent(input: CalendarEventInput): CalendarActionResult {
+    const blocked = this.calendarWriteBlockReason();
+    if (blocked !== null) {
+      return this.failCalendarAction(blocked);
+    }
+    const raw = this.calendarRaw;
+    const slug = this.slug;
+    if (raw === null || slug === null) {
+      return this.failCalendarAction('O calendário não está disponível.');
+    }
+
+    let eventId: string | null = null;
+    let invalid = false;
+    const next = applyCalendarMutation(raw, (calendar) => {
+      const added = createCalendarEvent(calendar, input);
+      if (added === null) {
+        invalid = true;
+        return calendar;
+      }
+      eventId = added.event.id;
+      return added.calendar;
+    });
+    if (next === null) {
+      return this.failCalendarAction('Não foi possível atualizar calendar.json com segurança.');
+    }
+    if (invalid || eventId === null) {
+      return this.failCalendarAction('Informe um título e uma data válidos para o evento.');
+    }
+    if (!this.commitCalendarRaw(slug, next)) {
+      return this.failCalendarAction('Não foi possível atualizar calendar.json com segurança.');
+    }
+    return { ok: true, id: eventId, message: 'Evento criado.' };
+  }
+
+  updateCalendarEvent(eventId: string, patch: CalendarEventPatch): CalendarActionResult {
+    const blocked = this.calendarWriteBlockReason();
+    if (blocked !== null) {
+      return this.failCalendarAction(blocked);
+    }
+    const raw = this.calendarRaw;
+    const slug = this.slug;
+    if (raw === null || slug === null) {
+      return this.failCalendarAction('O calendário não está disponível.');
+    }
+    if (!this.calendar.events.some((event) => event.id === eventId)) {
+      return this.failCalendarAction('O evento já não existe.');
+    }
+
+    let changed = false;
+    const next = applyCalendarMutation(raw, (calendar) => {
+      const updated = patchCalendarEvent(calendar, eventId, patch);
+      if (updated === calendar) {
+        return calendar;
+      }
+      changed = true;
+      return updated;
+    });
+    if (next === null) {
+      return this.failCalendarAction('Não foi possível atualizar calendar.json com segurança.');
+    }
+    if (!changed) {
+      return this.failCalendarAction('Os dados do evento são inválidos.');
+    }
+    if (!this.commitCalendarRaw(slug, next)) {
+      return this.failCalendarAction('Não foi possível atualizar calendar.json com segurança.');
+    }
+    return { ok: true, id: eventId, message: 'Evento atualizado.' };
+  }
+
+  deleteCalendarEvent(eventId: string): CalendarActionResult {
+    const blocked = this.calendarWriteBlockReason();
+    if (blocked !== null) {
+      return this.failCalendarAction(blocked);
+    }
+    const raw = this.calendarRaw;
+    const slug = this.slug;
+    if (raw === null || slug === null) {
+      return this.failCalendarAction('O calendário não está disponível.');
+    }
+    if (!this.calendar.events.some((event) => event.id === eventId)) {
+      return this.failCalendarAction('O evento já não existe.');
+    }
+
+    const next = applyCalendarMutation(raw, (calendar) => removeCalendarEvent(calendar, eventId));
+    if (next === null) {
+      return this.failCalendarAction('Não foi possível atualizar calendar.json com segurança.');
+    }
+    if (!this.commitCalendarRaw(slug, next)) {
+      return this.failCalendarAction('Não foi possível atualizar calendar.json com segurança.');
+    }
+    return { ok: true, id: eventId, message: 'Evento excluído.' };
+  }
+
+  /** Registra uma sessão de foco concluída no `calendar.json` do projeto ativo. */
+  recordPomodoroCompletion(record: PomodoroSessionRecord): void {
+    const slug = this.slug;
+    if (slug === null || this.status !== 'ready' || this.calendarRaw === null) {
+      return;
+    }
+    const completedDate = new Date(record.completedAt);
+    if (Number.isNaN(completedDate.getTime())) {
+      return;
+    }
+    const durationMinutes = Math.round(record.durationMinutes);
+    if (!Number.isInteger(durationMinutes) || durationMinutes <= 0) {
+      return;
+    }
+
+    let task: CalendarTaskSnapshot | null = null;
+    if (record.task !== null && record.task.projectSlug === slug) {
+      task =
+        record.task.kind === 'note'
+          ? { kind: 'note', path: record.task.path, label: record.task.label }
+          : {
+              kind: 'kanban-card',
+              path: record.task.path,
+              cardId: record.task.cardId,
+              label: record.task.label
+            };
+    }
+
+    const raw = this.calendarRaw;
+    const next = applyCalendarMutation(raw, (calendar) => {
+      const added = addPomodoroSession(calendar, {
+        date: calendarDateKey(completedDate),
+        completedAt: completedDate.toISOString(),
+        durationMinutes,
+        task
+      });
+      return added?.calendar ?? calendar;
+    });
+    if (next === null) {
+      return;
+    }
+    this.commitCalendarRaw(slug, next);
+  }
+
+  private failCalendarAction(message: string): CalendarActionResult {
+    return { ok: false, message };
+  }
+
+  private calendarWriteBlockReason(): string | null {
+    if (this.slug === null || this.status !== 'ready') {
+      return 'O projeto ainda não está pronto para alterar o calendário.';
+    }
+    if (this.fileOperationBusy !== null) {
+      return 'Aguarde a operação de ficheiro terminar.';
+    }
+    if (this.calendarRaw === null) {
+      return this.calendarError ?? 'calendar.json está inválido e não será sobrescrito.';
+    }
+    return null;
+  }
+
+  private commitCalendarRaw(slug: string, raw: string): boolean {
+    let value: unknown;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    const calendar = parseCalendarFile(value);
+    if (calendar === null) {
+      return false;
+    }
+    this.calendar = calendar;
+    this.calendarRaw = raw;
+    this.calendarError = null;
+    this.queuePendingWrite(slug, CALENDAR_FILE, raw);
+    return true;
+  }
+
   toggleTag(tag: string): void {
     this.tagFilter = this.tagFilter === tag ? null : tag;
   }
@@ -1243,15 +1668,28 @@ export class ProjectSession {
     this.error = null;
   }
 
+  private installCalendar(loaded: LoadedProjectCalendar): void {
+    this.calendar = loaded.calendar;
+    this.calendarError = loaded.issue;
+    this.calendarRaw =
+      loaded.raw ??
+      (loaded.issue === null ? serializeCalendarFile(createEmptyCalendarFile()) : null);
+  }
+
   private resetSession(): void {
     if (this.saveTimer !== null) {
       clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
-    this.pendingWrite = null;
+    this.pendingWrites.clear();
     this.sources = new Map();
     this.indexer = new ProjectIndex();
     this.snapshot = EMPTY_SNAPSHOT;
+    this.calendar = createEmptyCalendarFile();
+    this.calendarRaw = serializeCalendarFile(createEmptyCalendarFile());
+    this.calendarError = null;
+    this.activeView = 'file';
+    this.returnToCalendar = null;
     this.selectedPath = null;
     this.tagFilter = null;
     this.draftContent = '';

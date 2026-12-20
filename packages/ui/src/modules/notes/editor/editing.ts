@@ -438,6 +438,73 @@ export const formatItalic: Command = (view) => {
   return true;
 };
 
+export type HeadingLevel = 1 | 2 | 3;
+
+interface HeadingLineEdit {
+  /** Quantos caracteres do início da linha são substituídos. */
+  prefixLength: number;
+  prefix: string;
+}
+
+const HEADING_LINE = /^( {0,3})(#{1,6})(?:([ \t]+)(.*))?$/;
+
+/**
+ * Calcula a edição de título de uma linha: adiciona o prefixo, substitui um
+ * nível diferente ou remove o prefixo quando o nível já é o escolhido.
+ */
+export function headingEditForLine(lineText: string, level: HeadingLevel): HeadingLineEdit {
+  const marker = `${'#'.repeat(level)} `;
+  const match = HEADING_LINE.exec(lineText);
+  if (match === null) {
+    return { prefixLength: 0, prefix: marker };
+  }
+
+  const indent = match[1] ?? '';
+  const hashes = match[2] ?? '';
+  const gap = match[3] ?? '';
+  const prefixLength = indent.length + hashes.length + gap.length;
+
+  if (hashes.length === level) {
+    return { prefixLength, prefix: indent };
+  }
+  return { prefixLength, prefix: `${indent}${marker}` };
+}
+
+/** Aplica H1, H2 ou H3 às linhas tocadas pela seleção, com toggle por linha. */
+export function formatHeading(level: HeadingLevel): Command {
+  return (view) => {
+    const state = view.state;
+    const selection = state.selection.main;
+    if (selection.empty) {
+      return false;
+    }
+
+    const startLine = state.doc.lineAt(selection.from).number;
+    const endLine = state.doc.lineAt(selection.to - 1).number;
+    const changes: Array<{ from: number; to: number; insert: string }> = [];
+
+    for (let lineNumber = startLine; lineNumber <= endLine; lineNumber += 1) {
+      const line = state.doc.line(lineNumber);
+      const edit = headingEditForLine(line.text, level);
+      changes.push({
+        from: line.from,
+        to: line.from + edit.prefixLength,
+        insert: edit.prefix
+      });
+    }
+
+    if (changes.length === 0) {
+      return false;
+    }
+    view.dispatch({
+      changes,
+      userEvent: 'input.format',
+      scrollIntoView: true
+    });
+    return true;
+  };
+}
+
 export const formatWikilink: Command = (view) => {
   const selection = view.state.selection.main;
   if (selection.empty) {

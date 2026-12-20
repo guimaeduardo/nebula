@@ -4,6 +4,7 @@ export type {
   FileIssueCode,
   IndexSourceFile,
   IndexedBacklink,
+  IndexedCalendarEntry,
   IndexedFile,
   IndexedFileIssue,
   IndexedFileKind,

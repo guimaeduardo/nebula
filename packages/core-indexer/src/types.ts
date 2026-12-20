@@ -65,7 +65,19 @@ export interface TagSummary {
   count: number;
 }
 
+export interface IndexedCalendarEntry {
+  /** Data civil local no formato YYYY-MM-DD. */
+  date: string;
+  kind: 'note' | 'kanban-card';
+  /** Caminho da nota diária ou do `.kanban.json`. */
+  sourcePath: string;
+  title: string;
+  cardId: string | null;
+  tags: string[];
+}
+
 export interface ProjectIndexSnapshot {
   files: IndexedFile[];
   tags: TagSummary[];
+  calendarEntries: IndexedCalendarEntry[];
 }

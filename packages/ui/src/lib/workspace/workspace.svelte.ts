@@ -82,6 +82,9 @@ export class WorkspaceController {
       preferences: this.settings.pomodoro,
       persistPreferences: (preferences) => {
         this.updatePomodoroPreferences(preferences);
+      },
+      onFocusCompleted: (completion) => {
+        this.session.recordPomodoroCompletion(completion);
       }
     });
   }

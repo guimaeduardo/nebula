@@ -18,9 +18,16 @@ export interface PomodoroCompletion {
   nextMode: PomodoroMode;
 }
 
+export interface FocusSessionCompletion {
+  completedAt: string;
+  durationMinutes: number;
+  task: PomodoroTaskRef | null;
+}
+
 export interface PomodoroControllerOptions {
   preferences: PomodoroPreferences;
   persistPreferences: (preferences: PomodoroPreferences) => void;
+  onFocusCompleted?: (completion: FocusSessionCompletion) => void;
 }
 
 const TICK_MS = 250;
@@ -74,6 +81,7 @@ export class PomodoroController {
   private deadline = 0;
   private completionId = 0;
   private completedFocusSessions = 0;
+  private activeFocusMinutes: number | null = null;
 
   constructor(private readonly options: PomodoroControllerOptions) {
     const initial = normalizePomodoroPreferences(options.preferences);
@@ -97,6 +105,9 @@ export class PomodoroController {
     }
     if (this.remainingMs <= 0) {
       this.remainingMs = pomodoroModeDurationMs(this.preferences, this.mode);
+    }
+    if (this.mode === 'focus' && this.status === 'idle') {
+      this.activeFocusMinutes = this.preferences.focusMinutes;
     }
     this.completion = null;
     this.deadline = Date.now() + this.remainingMs;
@@ -131,6 +142,7 @@ export class PomodoroController {
     this.status = 'idle';
     this.remainingMs = pomodoroModeDurationMs(this.preferences, this.mode);
     this.completion = null;
+    this.activeFocusMinutes = null;
   }
 
   selectMode(mode: PomodoroMode): void {
@@ -139,6 +151,7 @@ export class PomodoroController {
     this.status = 'idle';
     this.remainingMs = pomodoroModeDurationMs(this.preferences, mode);
     this.completion = null;
+    this.activeFocusMinutes = null;
   }
 
   /**
@@ -163,6 +176,7 @@ export class PomodoroController {
     this.status = 'idle';
     this.remainingMs = pomodoroModeDurationMs(this.preferences, 'focus');
     this.completion = null;
+    this.activeFocusMinutes = this.preferences.focusMinutes;
     this.start();
     return 'started';
   }
@@ -253,8 +267,16 @@ export class PomodoroController {
   private complete(): void {
     this.clearTimer();
     const completedMode = this.mode;
+    const completedAt = new Date().toISOString();
+    const focusDuration =
+      completedMode === 'focus'
+        ? (this.activeFocusMinutes ?? this.preferences.focusMinutes)
+        : null;
+    const completedTask =
+      completedMode === 'focus' && this.task !== null ? copyTask(this.task) : null;
     if (completedMode === 'focus') {
       this.completedFocusSessions += 1;
+      this.activeFocusMinutes = null;
     }
     const nextMode = nextPomodoroModeAfterCompletion(
       completedMode,
@@ -266,5 +288,17 @@ export class PomodoroController {
     this.remainingMs = pomodoroModeDurationMs(this.preferences, nextMode);
     this.completionId += 1;
     this.completion = { id: this.completionId, completedMode, nextMode };
+
+    if (completedMode === 'focus' && focusDuration !== null) {
+      try {
+        this.options.onFocusCompleted?.({
+          completedAt,
+          durationMinutes: focusDuration,
+          task: completedTask
+        });
+      } catch {
+        // O registo de histórico nunca deve interromper a conclusão do ciclo.
+      }
+    }
   }
 }

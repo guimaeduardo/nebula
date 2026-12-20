@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
   import {
     addCard,
     addChecklistItem,
@@ -28,6 +28,12 @@
     tone: 'info' | 'error';
     text: string;
   }
+
+  interface Props {
+    headerAction?: Snippet;
+  }
+
+  let { headerAction }: Props = $props();
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
@@ -401,6 +407,7 @@
 {:else}
   <div class="kanban" class:kanban--dragging={drag.active}>
     <header class="kanban__header">
+      {@render headerAction?.()}
       <span class="kanban__icon" aria-hidden="true"><Icon name="kanban" size={17} /></span>
       <div class="kanban__meta">
         <strong class="kanban__title">{kanban.title}</strong>

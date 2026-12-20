@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import type { EditorView } from '@codemirror/view';
   import Icon from '#lib/components/Icon.svelte';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -12,6 +12,7 @@
   } from './actions';
   import {
     formatBold,
+    formatHeading,
     formatItalic,
     formatTag,
     formatWikilink,
@@ -26,6 +27,12 @@
     y: number;
     selectionText: string;
   }
+
+  interface Props {
+    headerAction?: Snippet;
+  }
+
+  let { headerAction }: Props = $props();
 
   const workspace = getWorkspaceController();
   const session = workspace.session;
@@ -85,6 +92,35 @@
         label: 'Itálico',
         disabled: busy,
         onSelect: () => runFormat(formatItalic)
+      },
+      {
+        id: 'heading',
+        label: 'Título',
+        description: 'Aplicar ou remover título nas linhas selecionadas',
+        disabled: busy,
+        actions: [
+          {
+            id: 'h1',
+            label: 'H1',
+            title: 'Título 1 (#)',
+            disabled: busy,
+            onSelect: () => runFormat(formatHeading(1))
+          },
+          {
+            id: 'h2',
+            label: 'H2',
+            title: 'Título 2 (##)',
+            disabled: busy,
+            onSelect: () => runFormat(formatHeading(2))
+          },
+          {
+            id: 'h3',
+            label: 'H3',
+            title: 'Título 3 (###)',
+            disabled: busy,
+            onSelect: () => runFormat(formatHeading(3))
+          }
+        ]
       },
       {
         id: 'wikilink',
@@ -271,6 +307,7 @@
 {#if file && file.kind === 'note'}
   <div class="note-editor">
     <header class="note-editor__header">
+      {@render headerAction?.()}
       <span class="note-editor__icon" aria-hidden="true"><Icon name="note" size={17} /></span>
       <div class="note-editor__meta">
         <span class="note-editor__path">{file.path}</span>

@@ -1,5 +1,7 @@
 import {
+  calendarDateFromDailyNotePath,
   extractFirstHeading,
+  isCalendarDateKey,
   parseBoardFile,
   parseContent,
   parseKanbanFile,
@@ -9,6 +11,7 @@ import {
 import { buildLinkResolver, stripArtifactExtension, type ResolvableFile } from './resolve';
 import type {
   IndexedBacklink,
+  IndexedCalendarEntry,
   IndexedFile,
   IndexedFileIssue,
   IndexedFileKind,
@@ -35,6 +38,7 @@ interface WorkingFile {
   title: string;
   tags: Set<string>;
   links: CollectedLink[];
+  calendarEntries: IndexedCalendarEntry[];
   issue: IndexedFileIssue | null;
   modifiedAt?: string;
 }
@@ -76,6 +80,7 @@ function invalidJson(path: string): WorkingFile {
     title: fallbackTitle(path),
     tags: new Set(),
     links: [],
+    calendarEntries: [],
     issue: { code: 'invalid_json', message: 'O ficheiro não contém JSON válido.' }
   };
 }
@@ -105,6 +110,7 @@ function collectKanban(
   tags: Set<string>,
   links: CollectedLink[]
 ): WorkingFile {
+  const calendarEntries: IndexedCalendarEntry[] = [];
   for (const card of Object.values(kanban.cards)) {
     for (const tag of card.tags) {
       tags.add(tag);
@@ -114,6 +120,17 @@ function collectKanban(
     if (card.description.length > 0) {
       collectTextField(card.description, `${label} · descrição`, tags, links);
     }
+    const dueDate = typeof card.dueDate === 'string' ? card.dueDate.trim() : '';
+    if (isCalendarDateKey(dueDate)) {
+      calendarEntries.push({
+        date: dueDate,
+        kind: 'kanban-card',
+        sourcePath: source.path,
+        title: card.title,
+        cardId: card.id,
+        tags: [...card.tags]
+      });
+    }
   }
 
   return {
@@ -122,6 +139,7 @@ function collectKanban(
     title: kanban.title,
     tags,
     links,
+    calendarEntries,
     issue: null,
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
   };
@@ -148,6 +166,7 @@ function collectBoard(
     title: board.title,
     tags,
     links,
+    calendarEntries: [],
     issue: null,
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
   };
@@ -182,6 +201,7 @@ function collectJsonFile(source: IndexSourceFile): WorkingFile {
     title: fallbackTitle(source.path),
     tags,
     links,
+    calendarEntries: [],
     issue: { code: 'invalid_schema', message: 'A estrutura do artefacto JSON não é reconhecida.' },
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
   };
@@ -195,13 +215,29 @@ function collectFile(source: IndexSourceFile): WorkingFile {
   const tags = new Set<string>();
   const links: CollectedLink[] = [];
   collectTextField(source.content, null, tags, links);
+  const title = extractFirstHeading(source.content) ?? fallbackTitle(source.path);
+  const dailyDate = calendarDateFromDailyNotePath(source.path);
+  const calendarEntries: IndexedCalendarEntry[] =
+    dailyDate === null
+      ? []
+      : [
+          {
+            date: dailyDate,
+            kind: 'note',
+            sourcePath: source.path,
+            title,
+            cardId: null,
+            tags: [...tags].sort(compareText)
+          }
+        ];
 
   return {
     path: source.path,
     kind: source.kind,
-    title: extractFirstHeading(source.content) ?? fallbackTitle(source.path),
+    title,
     tags,
     links,
+    calendarEntries,
     issue: null,
     ...(source.modifiedAt !== undefined ? { modifiedAt: source.modifiedAt } : {})
   };
@@ -293,7 +329,23 @@ function buildSnapshot(sources: ReadonlyMap<string, IndexSourceFile>): ProjectIn
     }))
     .sort((a, b) => compareText(a.tag, b.tag));
 
-  return { files, tags };
+  const calendarEntries = working
+    .flatMap((file) => file.calendarEntries)
+    .sort((a, b) => {
+      if (a.date !== b.date) {
+        return a.date < b.date ? -1 : 1;
+      }
+      const byPath = comparePaths(a.sourcePath, b.sourcePath);
+      if (byPath !== 0) {
+        return byPath;
+      }
+      if (a.kind !== b.kind) {
+        return a.kind < b.kind ? -1 : 1;
+      }
+      return compareText(a.cardId ?? a.title, b.cardId ?? b.title);
+    });
+
+  return { files, tags, calendarEntries };
 }
 
 /**
