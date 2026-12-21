@@ -5,6 +5,7 @@
   import { layoutState } from '#lib/state/layout.svelte.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
+  import { installDesktopCloseHandler } from '#lib/desktop/lifecycle.ts';
   import CenterStage from './CenterStage.svelte';
   import LeftSidebar from './LeftSidebar.svelte';
   import PomodoroPill from './PomodoroPill.svelte';
@@ -94,7 +95,23 @@
     window.addEventListener('pagehide', flushDraft);
     document.addEventListener('visibilitychange', handleVisibility);
 
+    let disposed = false;
+    let unlistenDesktopClose: (() => void) | null = null;
+    void installDesktopCloseHandler(() => workspace.flushBeforeClose())
+      .then((unlisten) => {
+        if (disposed) {
+          unlisten();
+          return;
+        }
+        unlistenDesktopClose = unlisten;
+      })
+      .catch((error: unknown) => {
+        console.error('Não foi possível registrar o fechamento seguro do Nebula.', error);
+      });
+
     return () => {
+      disposed = true;
+      unlistenDesktopClose?.();
       mediaQuery.removeEventListener('change', syncViewport);
       window.removeEventListener('keydown', handleKeydown);
       window.removeEventListener('pagehide', flushDraft);

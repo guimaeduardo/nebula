@@ -1,0 +1,311 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
+export const repositoryRoot = path.resolve(scriptDirectory, '../../..');
+const desktopDirectory = path.resolve(scriptDirectory, '..');
+const serverEntry = path.join(repositoryRoot, 'apps/server/src/index.ts');
+const binariesDirectory = path.join(desktopDirectory, 'src-tauri/binaries');
+const nodeCacheDirectory = path.join(desktopDirectory, '.cache', 'node');
+const SEA_FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
+
+function hostTriple() {
+  if (process.platform !== 'linux') {
+    throw new Error('O sidecar desktop desta etapa só é suportado em Linux.');
+  }
+  if (process.arch === 'x64') {
+    return 'x86_64-unknown-linux-gnu';
+  }
+  if (process.arch === 'arm64') {
+    return 'aarch64-unknown-linux-gnu';
+  }
+  throw new Error(`Arquitetura Linux não suportada para o sidecar: ${process.arch}.`);
+}
+
+function resolveTargetTriple() {
+  const host = hostTriple();
+  const requested =
+    process.env.TAURI_ENV_TARGET_TRIPLE?.trim() || process.env.NEBULA_DESKTOP_TARGET_TRIPLE?.trim();
+  if (requested && requested !== host) {
+    throw new Error(
+      `Compilação cruzada do sidecar não é suportada: host ${host}, alvo solicitado ${requested}. ` +
+        'Gere os pacotes na arquitetura de destino.'
+    );
+  }
+  return host;
+}
+
+async function collectFiles(directory, result = []) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await collectFiles(fullPath, result);
+    } else if (entry.isFile()) {
+      result.push(fullPath);
+    }
+  }
+  return result;
+}
+
+async function newestMtime(files) {
+  let newest = 0;
+  for (const file of files) {
+    const info = await stat(file);
+    if (info.mtimeMs > newest) {
+      newest = info.mtimeMs;
+    }
+  }
+  return newest;
+}
+
+async function buildFingerprint(triple) {
+  const files = [
+    ...(await collectFiles(path.join(repositoryRoot, 'apps/server/src'))),
+    ...(await collectFiles(path.join(repositoryRoot, 'packages/shared/src'))),
+    path.join(repositoryRoot, 'pnpm-lock.yaml'),
+    fileURLToPath(import.meta.url)
+  ];
+  return {
+    node: process.version,
+    triple,
+    nodeRuntime: process.env.NEBULA_DESKTOP_NODE_BINARY?.trim() ?? 'official',
+    sourcesMtime: await newestMtime(files)
+  };
+}
+
+async function isUpToDate(binaryPath, stampPath, fingerprint) {
+  try {
+    const [binaryInfo, stampText] = await Promise.all([
+      stat(binaryPath),
+      readFile(stampPath, 'utf8')
+    ]);
+    const stamp = JSON.parse(stampText);
+    return (
+      binaryInfo.isFile() &&
+      stamp.node === fingerprint.node &&
+      stamp.triple === fingerprint.triple &&
+      stamp.nodeRuntime === fingerprint.nodeRuntime &&
+      stamp.sourcesMtime === fingerprint.sourcesMtime &&
+      binaryInfo.mtimeMs >= fingerprint.sourcesMtime
+    );
+  } catch {
+    return false;
+  }
+}
+
+function run(command, args) {
+  try {
+    return execFileSync(command, args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 16 * 1024 * 1024
+    });
+  } catch (error) {
+    const stderr = typeof error?.stderr === 'string' ? error.stderr.trim() : '';
+    const stdout = typeof error?.stdout === 'string' ? error.stdout.trim() : '';
+    const detail = [stderr, stdout].filter(Boolean).join('\n');
+    throw new Error(
+      `Falha ao executar ${path.basename(command)} ${args.join(' ')}${detail ? `:\n${detail}` : ''}`,
+      { cause: error }
+    );
+  }
+}
+
+function validateNodeRuntime(candidate) {
+  let version;
+  try {
+    version = execFileSync(candidate, ['--version'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe']
+    }).trim();
+  } catch {
+    return false;
+  }
+  if (version !== process.version) {
+    throw new Error(
+      `O Node usado no sidecar deve ser exatamente ${process.version}; "${candidate}" é ${version}.`
+    );
+  }
+  return true;
+}
+
+/**
+ * O Node SEA precisa de uma distribuição oficial do Node: algumas builds de
+ * distro são remontadas de forma incompatível com a injeção ELF do postject.
+ * A distribuição oficial é baixada uma vez, verificada por SHA-256 e cacheada.
+ */
+async function resolveSealedNodeRuntime() {
+  const configured = process.env.NEBULA_DESKTOP_NODE_BINARY?.trim();
+  if (configured) {
+    const candidate = path.resolve(configured);
+    if (!validateNodeRuntime(candidate)) {
+      throw new Error(`NEBULA_DESKTOP_NODE_BINARY não é executável: ${candidate}`);
+    }
+    return candidate;
+  }
+
+  if (process.arch !== 'x64' && process.arch !== 'arm64') {
+    throw new Error(`Arquitetura sem Node oficial para SEA: ${process.arch}.`);
+  }
+
+  const version = process.version;
+  const architecture = process.arch === 'x64' ? 'x64' : 'arm64';
+  const distribution = `node-${version}-linux-${architecture}`;
+  const cacheDirectory = path.join(nodeCacheDirectory, version, architecture);
+  const nodeBinary = path.join(cacheDirectory, distribution, 'bin', 'node');
+
+  try {
+    await stat(nodeBinary);
+    if (validateNodeRuntime(nodeBinary)) {
+      return nodeBinary;
+    }
+  } catch {
+    // Cache ausente ou incompleto: baixa novamente.
+  }
+
+  const baseUrl = `https://nodejs.org/dist/${version}`;
+  const archiveName = `${distribution}.tar.xz`;
+  console.log(`[desktop] Baixando Node oficial ${version} (${architecture}) para o SEA…`);
+
+  const sumsResponse = await fetch(`${baseUrl}/SHASUMS256.txt`);
+  if (!sumsResponse.ok) {
+    throw new Error(`Não foi possível obter SHASUMS256.txt do Node ${version}: HTTP ${sumsResponse.status}.`);
+  }
+  const sums = await sumsResponse.text();
+  const checksumLine = sums
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .find((parts) => parts.length === 2 && parts[1] === archiveName);
+  if (!checksumLine || !/^[a-f0-9]{64}$/i.test(checksumLine[0])) {
+    throw new Error(`Checksum oficial não encontrado para ${archiveName}.`);
+  }
+
+  const archiveResponse = await fetch(`${baseUrl}/${archiveName}`);
+  if (!archiveResponse.ok) {
+    throw new Error(`Não foi possível baixar ${archiveName}: HTTP ${archiveResponse.status}.`);
+  }
+  const archiveBytes = Buffer.from(await archiveResponse.arrayBuffer());
+  const actualChecksum = createHash('sha256').update(archiveBytes).digest('hex');
+  if (actualChecksum !== checksumLine[0].toLowerCase()) {
+    throw new Error(`Checksum inválido para ${archiveName}; o download foi descartado.`);
+  }
+
+  await rm(cacheDirectory, { recursive: true, force: true });
+  await mkdir(cacheDirectory, { recursive: true });
+  const archivePath = path.join(cacheDirectory, archiveName);
+  try {
+    await writeFile(archivePath, archiveBytes);
+    run('tar', ['-xJf', archivePath, '-C', cacheDirectory, `${distribution}/bin/node`]);
+  } finally {
+    await rm(archivePath, { force: true });
+  }
+
+  if (!validateNodeRuntime(nodeBinary)) {
+    throw new Error('O Node oficial baixado não pôde ser executado.');
+  }
+  return nodeBinary;
+}
+
+export async function buildSidecar({ ifNeeded = false } = {}) {
+  const triple = resolveTargetTriple();
+  const binaryName = `nebula-server-${triple}`;
+  const binaryPath = path.join(binariesDirectory, binaryName);
+  const stampPath = `${binaryPath}.build.json`;
+  const fingerprint = await buildFingerprint(triple);
+
+  if (ifNeeded && (await isUpToDate(binaryPath, stampPath, fingerprint))) {
+    console.log(`[desktop] Sidecar atualizado: ${path.relative(repositoryRoot, binaryPath)}`);
+    return binaryPath;
+  }
+
+  const nodeRuntime = await resolveSealedNodeRuntime();
+  console.log(`[desktop] Gerando sidecar Node SEA (${triple})…`);
+  await mkdir(binariesDirectory, { recursive: true });
+  const workDirectory = await mkdtemp(path.join(tmpdir(), 'nebula-sidecar-'));
+  const stagingPath = path.join(binariesDirectory, `.${binaryName}.${process.pid}.tmp`);
+
+  try {
+    const bundlePath = path.join(workDirectory, 'server.cjs');
+    await build({
+      entryPoints: [serverEntry],
+      outfile: bundlePath,
+      bundle: true,
+      platform: 'node',
+      target: 'node22',
+      format: 'cjs',
+      sourcemap: false,
+      legalComments: 'none',
+      logLevel: 'warning',
+      define: {
+        'import.meta.url': JSON.stringify(pathToFileURL(serverEntry).href)
+      }
+    });
+
+    const blobPath = path.join(workDirectory, 'server.blob');
+    const seaConfigPath = path.join(workDirectory, 'sea-config.json');
+    await writeFile(
+      seaConfigPath,
+      JSON.stringify({
+        main: bundlePath,
+        output: blobPath,
+        disableExperimentalSEAWarning: true,
+        useSnapshot: false,
+        useCodeCache: false
+      })
+    );
+    run(nodeRuntime, ['--experimental-sea-config', seaConfigPath]);
+
+    const require = createRequire(import.meta.url);
+    const postjectPackagePath = require.resolve('postject/package.json');
+    const postjectPackage = JSON.parse(await readFile(postjectPackagePath, 'utf8'));
+    const postjectCli = path.resolve(path.dirname(postjectPackagePath), postjectPackage.bin.postject);
+
+    const injectedBinaryPath = path.join(workDirectory, binaryName);
+    await copyFile(nodeRuntime, injectedBinaryPath);
+    run(process.execPath, [
+      postjectCli,
+      injectedBinaryPath,
+      'NODE_SEA_BLOB',
+      blobPath,
+      '--sentinel-fuse',
+      SEA_FUSE
+    ]);
+
+    await copyFile(injectedBinaryPath, stagingPath);
+    await chmod(stagingPath, 0o755);
+    await rename(stagingPath, binaryPath);
+    await writeFile(stampPath, `${JSON.stringify(fingerprint, null, 2)}\n`);
+    console.log(`[desktop] Sidecar pronto: ${path.relative(repositoryRoot, binaryPath)}`);
+    return binaryPath;
+  } finally {
+    await rm(stagingPath, { force: true });
+    await rm(workDirectory, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const ifNeeded = process.argv.includes('--if-needed');
+  buildSidecar({ ifNeeded }).catch((error) => {
+    console.error(`[desktop] ${error instanceof Error ? error.message : error}`);
+    process.exitCode = 1;
+  });
+}

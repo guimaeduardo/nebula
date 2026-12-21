@@ -22,7 +22,8 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@nebula/core-indexer": "workspace:*",
-    "@nebula/shared": "workspace:*"
+    "@nebula/shared": "workspace:*",
+    "@tauri-apps/api": "^2.13.0"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",

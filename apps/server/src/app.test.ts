@@ -20,7 +20,10 @@ interface Fixture {
   outside: string;
 }
 
-async function createFixture(t: TestContext): Promise<Fixture> {
+async function createFixture(
+  t: TestContext,
+  options: { accessToken?: string; allowedOrigins?: string[] } = {}
+): Promise<Fixture> {
   const base = await mkdtemp(path.join(tmpdir(), 'nebula-server-'));
   const workspace = path.join(base, 'workspace');
   const outside = path.join(base, 'outside');
@@ -31,7 +34,7 @@ async function createFixture(t: TestContext): Promise<Fixture> {
     await rm(base, { recursive: true, force: true });
   });
 
-  return { app: createApp({ store }), workspace, outside };
+  return { app: createApp({ store, ...options }), workspace, outside };
 }
 
 function fileUrl(relativePath: string): string {
@@ -50,6 +53,21 @@ function putFile(app: Hono, relativePath: string, content: string): Promise<Resp
     app.request(fileUrl(relativePath), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    })
+  );
+}
+
+function putFileWithHeaders(
+  app: Hono,
+  relativePath: string,
+  content: string,
+  extraHeaders: Record<string, string>
+): Promise<Response> {
+  return Promise.resolve(
+    app.request(fileUrl(relativePath), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...extraHeaders },
       body: JSON.stringify({ content })
     })
   );
@@ -489,4 +507,102 @@ test('rejeita nomes inválidos, travessia e destinos existentes no rename', asyn
   assert.equal(symlinkResponse.status, 400);
   assert.equal((await readJson<ApiErrorBody>(symlinkResponse)).error.code, 'invalid_path');
   assert.equal(await readFile(path.join(outside, 'segredo.md'), 'utf8'), 'segredo');
+});
+
+test('modo desktop exige token válido em todas as rotas da API', async (t) => {
+  const token = 'token-desktop-de-teste-1234567890';
+  const { app, workspace } = await createFixture(t, {
+    accessToken: token,
+    allowedOrigins: ['tauri://localhost']
+  });
+
+  for (const path of ['/api/health', listUrl(), '/api/rota-inexistente']) {
+    const missing = await app.request(path);
+    assert.equal(missing.status, 401, `expected 401 without token for ${path}`);
+    assert.equal((await readJson<ApiErrorBody>(missing)).error.code, 'unavailable');
+
+    const wrong = await app.request(path, { headers: { Authorization: 'Bearer token-errado' } });
+    assert.equal(wrong.status, 401, `expected 401 with wrong token for ${path}`);
+  }
+
+  const health = await app.request('/api/health', {
+    headers: { Authorization: `Bearer ${token}`, Origin: 'tauri://localhost' }
+  });
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get('access-control-allow-origin'), 'tauri://localhost');
+  assert.deepEqual(await readJson<HealthResponse>(health), {
+    status: 'ok',
+    workspace: await realpath(workspace)
+  });
+
+  const write = await putFileWithHeaders(app, 'notas/desktop.md', '# Desktop\n', {
+    Authorization: `Bearer ${token}`,
+    Origin: 'tauri://localhost'
+  });
+  assert.equal(write.status, 204);
+  assert.equal(await readFile(path.join(workspace, 'notas/desktop.md'), 'utf8'), '# Desktop\n');
+});
+
+test('modo desktop restringe CORS às origens permitidas e responde ao preflight', async (t) => {
+  const token = 'token-desktop-de-teste-1234567890';
+  const { app } = await createFixture(t, {
+    accessToken: token,
+    allowedOrigins: ['tauri://localhost', 'http://localhost:5173']
+  });
+
+  const preflight = await app.request('/api/file?path=notas%2Fteste.md', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'tauri://localhost',
+      'Access-Control-Request-Method': 'PUT',
+      'Access-Control-Request-Headers': 'authorization, content-type'
+    }
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'tauri://localhost');
+  assert.match(preflight.headers.get('access-control-allow-methods') ?? '', /PUT/);
+  assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /Authorization/i);
+
+  const disallowedPreflight = await app.request('/api/file?path=notas%2Fteste.md', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://exemplo.invalido',
+      'Access-Control-Request-Method': 'PUT'
+    }
+  });
+  assert.equal(disallowedPreflight.status, 403);
+  assert.equal(disallowedPreflight.headers.get('access-control-allow-origin'), null);
+
+  const disallowedRead = await app.request('/api/health', {
+    headers: { Authorization: `Bearer ${token}`, Origin: 'https://exemplo.invalido' }
+  });
+  assert.equal(disallowedRead.status, 403);
+  assert.equal(disallowedRead.headers.get('access-control-allow-origin'), null);
+
+  const devOrigin = await app.request('/api/health', {
+    headers: { Authorization: `Bearer ${token}`, Origin: 'http://localhost:5173' }
+  });
+  assert.equal(devOrigin.status, 200);
+  assert.equal(devOrigin.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+
+  const wildcardRead = await app.request('/api/health', {
+    headers: { Authorization: `Bearer ${token}`, Origin: 'http://localhost:5173.evil.test' }
+  });
+  assert.equal(wildcardRead.status, 403);
+});
+
+test('modo desktop mantém a validação de caminhos e não cria fallback sem token', async (t) => {
+  const token = 'token-desktop-de-teste-1234567890';
+  const { app, workspace, outside } = await createFixture(t, {
+    accessToken: token,
+    allowedOrigins: ['tauri://localhost']
+  });
+  const auth = { Authorization: `Bearer ${token}`, Origin: 'tauri://localhost' };
+
+  const traversal = await putFileWithHeaders(app, '../fora.md', 'invasão', auth);
+  assert.equal(traversal.status, 400);
+  assert.equal(traversal.headers.get('access-control-allow-origin'), 'tauri://localhost');
+  assert.equal((await readJson<ApiErrorBody>(traversal)).error.code, 'invalid_path');
+  assert.deepEqual(await readdir(outside), []);
+  assert.deepEqual(await readdir(workspace), []);
 });

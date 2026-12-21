@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createStorageAdapter, isTauriRuntime } from '../src/lib/storage/DesktopAdapter.ts';
+import { LocalAdapter } from '../src/lib/storage/LocalAdapter.ts';
+
+test('LocalAdapter envia o token apenas quando configurado e preserva a base URL', async () => {
+  const calls: { url: string; authorization: string | null }[] = [];
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const headers = new Headers(init?.headers);
+    calls.push({
+      url,
+      authorization: headers.get('Authorization')
+    });
+
+    if (url.includes('/attachment')) {
+      return new Response(new Blob(['binary'], { type: 'image/png' }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ entries: [] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  }) as typeof fetch;
+
+  const authenticated = new LocalAdapter('http://127.0.0.1:4567/api/', {
+    accessToken: 'token-somente-em-memoria',
+    fetch: fakeFetch
+  });
+  await authenticated.list();
+  await authenticated.readBinary('projetos/alfa/anexos/foto.png');
+
+  assert.deepEqual(calls, [
+    {
+      url: 'http://127.0.0.1:4567/api/files?path=',
+      authorization: 'Bearer token-somente-em-memoria'
+    },
+    {
+      url: 'http://127.0.0.1:4567/api/attachment?path=projetos%2Falfa%2Fanexos%2Ffoto.png',
+      authorization: 'Bearer token-somente-em-memoria'
+    }
+  ]);
+
+  calls.length = 0;
+  const browser = new LocalAdapter('/api', { fetch: fakeFetch });
+  await browser.list();
+  assert.deepEqual(calls, [{ url: '/api/files?path=', authorization: null }]);
+});
+
+test('fora do Tauri a fábrica mantém o LocalAdapter do navegador', () => {
+  assert.equal(isTauriRuntime(), false);
+  assert.ok(createStorageAdapter() instanceof LocalAdapter);
+});

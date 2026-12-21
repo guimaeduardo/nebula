@@ -32,8 +32,25 @@ O script `scripts/dev.mjs` não usa dependências externas: encerra os dois serv
 | `pnpm check` | `tsc --noEmit` em shared/core/server e `svelte-check` na UI |
 | `pnpm test` | Testes de shared, core-indexer e API local com `node:test` |
 | `pnpm build` | Gera a SPA estática em `packages/ui/build` |
+| `pnpm desktop:dev` | Abre o app desktop Tauri v2 em desenvolvimento (Linux) |
+| `pnpm desktop:build` | Gera os pacotes Linux AppImage, `.deb` e `.rpm` em `apps/desktop/src-tauri/target/release/bundle` |
+| `pnpm desktop:sidecar` | Gera apenas o sidecar Node do servidor desktop |
+| `pnpm desktop:smoke` | Valida o sidecar isoladamente (token, CORS, escrita e disco) |
 
 Para conferir o build com a API ligada, rode `pnpm --filter @nebula/ui preview` (http://localhost:4173); o proxy de `/api` também está configurado no preview.
+
+### Desktop Linux (Tauri v2)
+
+O app desktop consome a mesma SPA (`packages/ui/build`) e inicia o servidor
+Node existente como sidecar, com o workspace em
+`~/.local/share/com.guimaeduardo.nebula/workspace`. O frontend não recebe
+permissões de shell/filesystem/HTTP amplo: o acesso ao disco continua passando
+pelo `StorageAdapter` e pela API local autenticada por token efêmero.
+
+Requisitos adicionais (Rust, bibliotecas WebKitGTK, sidecar e formato dos
+pacotes) e detalhes de integridade estão em
+[`apps/desktop/README.md`](./apps/desktop/README.md). Os fluxos web acima não
+dependem de Rust nem do sidecar.
 
 ## Variáveis de ambiente
 
@@ -56,6 +73,7 @@ packages/
   ui/             SvelteKit 3 em modo SPA (adapter-static) + Svelte 5 + Vite
 apps/
   server/         API HTTP leve com Hono + fs/promises
+  desktop/        Invólucro Tauri v2 (Linux) + scripts do sidecar
 scripts/
   dev.mjs         executor dos dois serviços em paralelo
 ```

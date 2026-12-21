@@ -40,6 +40,7 @@ export interface ProjectUpdateInput {
 interface ProjectWriteQueue {
   pending: Project | null;
   running: Promise<void> | null;
+  failed: boolean;
 }
 
 function describeError(error: unknown, fallback: string): string {
@@ -82,6 +83,7 @@ export class WorkspaceController {
 
   private settingsDirty = false;
   private settingsWriting: Promise<void> | null = null;
+  private settingsFlushFailed = false;
   private readonly projectWrites = new Map<string, ProjectWriteQueue>();
 
   constructor(private readonly storage: StorageAdapter) {
@@ -324,6 +326,56 @@ export class WorkspaceController {
     this.projectWriteError = null;
   }
 
+  /**
+   * Antes de fechar a janela desktop, persiste notas no debounce e aguarda
+   * settings/project.json em voo. Retorna false se algum salvamento falhar.
+   */
+  async flushBeforeClose(): Promise<boolean> {
+    const idle = await this.waitForBusyToFinish();
+    if (!idle) {
+      this.operationError = 'Aguarde a operação em andamento antes de fechar o Nebula.';
+      return false;
+    }
+
+    const notesSaved = await this.session.flushPendingSave();
+    if (!notesSaved) {
+      return false;
+    }
+
+    await this.waitForBackgroundWrites();
+    const projectFailed = [...this.projectWrites.values()].some((queue) => queue.failed);
+    return !this.settingsFlushFailed && !projectFailed;
+  }
+
+  private async waitForBusyToFinish(timeoutMs = 10_000): Promise<boolean> {
+    const startedAt = Date.now();
+    while (this.busy) {
+      if (Date.now() - startedAt >= timeoutMs) {
+        return false;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    return true;
+  }
+
+  private async waitForBackgroundWrites(): Promise<void> {
+    for (;;) {
+      const waits: Promise<void>[] = [];
+      if (this.settingsWriting !== null) {
+        waits.push(this.settingsWriting);
+      }
+      for (const queue of this.projectWrites.values()) {
+        if (queue.running !== null) {
+          waits.push(queue.running);
+        }
+      }
+      if (waits.length === 0) {
+        return;
+      }
+      await Promise.all(waits);
+    }
+  }
+
   private async openProject(project: Project): Promise<boolean> {
     try {
       await this.session.deactivate();
@@ -365,8 +417,10 @@ export class WorkspaceController {
         try {
           await writeWorkspaceSettings(this.storage, snapshot);
           this.settingsError = null;
+          this.settingsFlushFailed = false;
         } catch (error) {
           this.settingsError = describeError(error, 'Não foi possível salvar settings.json.');
+          this.settingsFlushFailed = true;
         }
       }
     } finally {
@@ -377,7 +431,7 @@ export class WorkspaceController {
   private queueProjectWrite(project: Project): void {
     let queue = this.projectWrites.get(project.slug);
     if (!queue) {
-      queue = { pending: null, running: null };
+      queue = { pending: null, running: null, failed: false };
       this.projectWrites.set(project.slug, queue);
     }
     queue.pending = project;
@@ -393,11 +447,13 @@ export class WorkspaceController {
         try {
           await saveProjectManifest(this.storage, next);
           this.projectWriteError = null;
+          queue.failed = false;
         } catch (error) {
           this.projectWriteError = describeError(
             error,
             'Não foi possível salvar as alterações do setor.'
           );
+          queue.failed = true;
         }
       }
       queue.running = null;

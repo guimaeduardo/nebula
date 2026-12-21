@@ -11,6 +11,10 @@
     "dev": "node scripts/dev.mjs",
     "dev:server": "pnpm --filter @nebula/server dev",
     "dev:ui": "pnpm --filter @nebula/ui dev",
+    "desktop:dev": "pnpm --filter @nebula/desktop tauri dev",
+    "desktop:sidecar": "node apps/desktop/scripts/build-sidecar.mjs",
+    "desktop:smoke": "node apps/desktop/scripts/smoke-sidecar.mjs",
+    "desktop:build": "pnpm --filter @nebula/desktop tauri build",
     "build": "pnpm --filter @nebula/ui build",
     "check": "pnpm -r --if-present check",
     "test": "pnpm -r --if-present test"

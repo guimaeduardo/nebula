@@ -2,7 +2,7 @@
   import '#lib/themes/themes.css';
   import '../app.css';
   import type { LayoutProps } from './$types';
-  import { LocalAdapter, setStorageAdapter } from '#lib/storage/index.ts';
+  import { createStorageAdapter, setStorageAdapter } from '#lib/storage/index.ts';
   import { initTheme } from '#lib/themes/theme.svelte.ts';
   import { WorkspaceController } from '#lib/workspace/workspace.svelte.ts';
   import { setWorkspaceController } from '#lib/workspace/context.ts';
@@ -10,7 +10,7 @@
   let { children }: LayoutProps = $props();
 
   initTheme();
-  const storage = new LocalAdapter();
+  const storage = createStorageAdapter();
   setStorageAdapter(storage);
   const workspace = new WorkspaceController(storage);
   setWorkspaceController(workspace);

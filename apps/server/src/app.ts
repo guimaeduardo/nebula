@@ -1,4 +1,5 @@
-import { Hono } from 'hono';
+import { timingSafeEqual } from 'node:crypto';
+import { Hono, type Context } from 'hono';
 import {
   MAX_ATTACHMENT_BYTES,
   type ApiErrorBody,
@@ -13,10 +14,37 @@ import type { FileStore } from './file-store';
 
 export interface AppOptions {
   store: FileStore;
+  /** Modo desktop: exige `Authorization: Bearer <token>` em todas as rotas /api. */
+  accessToken?: string;
+  /** Origens de navegador permitidas no modo desktop (ex.: tauri://localhost). */
+  allowedOrigins?: readonly string[];
 }
 
-export function createApp({ store }: AppOptions): Hono {
+const CORS_ALLOW_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
+const CORS_ALLOW_HEADERS = 'Authorization, Content-Type, Accept';
+
+function hasValidBearerToken(header: string | undefined, expectedToken: string): boolean {
+  if (header === undefined || !header.startsWith('Bearer ')) {
+    return false;
+  }
+  const supplied = Buffer.from(header.slice('Bearer '.length), 'utf8');
+  const expected = Buffer.from(expectedToken, 'utf8');
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+function setAllowedOriginHeaders(context: Context, origin: string | undefined): void {
+  if (origin === undefined) {
+    return;
+  }
+  context.header('Access-Control-Allow-Origin', origin);
+  context.header('Vary', 'Origin');
+}
+
+export function createApp({ store, accessToken, allowedOrigins = [] }: AppOptions): Hono {
   const app = new Hono();
+  const desktopToken = accessToken?.trim() ?? '';
+  const desktopMode = desktopToken.length > 0;
+  const allowedOriginSet = new Set(allowedOrigins.map((origin) => origin.trim()).filter(Boolean));
 
   app.onError((error, context) => {
     const workspaceError =
@@ -28,6 +56,13 @@ export function createApp({ store }: AppOptions): Hono {
       console.error('[server] erro interno:', workspaceError.cause ?? workspaceError);
     }
 
+    if (desktopMode) {
+      const origin = context.req.header('Origin');
+      if (origin === undefined || allowedOriginSet.has(origin)) {
+        setAllowedOriginHeaders(context, origin);
+      }
+    }
+
     const body: ApiErrorBody = {
       error: {
         code: workspaceError.code,
@@ -36,6 +71,46 @@ export function createApp({ store }: AppOptions): Hono {
     };
     return context.json(body, workspaceError.status);
   });
+
+  if (desktopMode) {
+    app.use('/api/*', async (context, next) => {
+      const origin = context.req.header('Origin');
+      const originAllowed = origin === undefined || allowedOriginSet.has(origin);
+      if (origin !== undefined && allowedOriginSet.has(origin)) {
+        setAllowedOriginHeaders(context, origin);
+      }
+
+      if (!originAllowed) {
+        const body: ApiErrorBody = {
+          error: {
+            code: 'invalid_request',
+            message: 'Origem não permitida para acesso à API local.'
+          }
+        };
+        return context.json(body, 403);
+      }
+
+      if (context.req.method === 'OPTIONS') {
+        context.header('Access-Control-Allow-Methods', CORS_ALLOW_METHODS);
+        context.header('Access-Control-Allow-Headers', CORS_ALLOW_HEADERS);
+        context.header('Access-Control-Max-Age', '600');
+        return context.body(null, 204);
+      }
+
+      if (!hasValidBearerToken(context.req.header('Authorization'), desktopToken)) {
+        context.header('WWW-Authenticate', 'Bearer');
+        const body: ApiErrorBody = {
+          error: {
+            code: 'unavailable',
+            message: 'Acesso não autorizado à API local do Nebula.'
+          }
+        };
+        return context.json(body, 401);
+      }
+
+      await next();
+    });
+  }
 
   app.get('/api/health', (context) => {
     const body: HealthResponse = {

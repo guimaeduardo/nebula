@@ -13,15 +13,25 @@ import { StorageError, type StorageAdapter } from './StorageAdapter';
 
 type Endpoint = '/files' | '/file' | '/directory' | '/attachment';
 
+export interface LocalAdapterOptions {
+  /** Token efêmero do sidecar desktop; nunca é persistido no WebView. */
+  accessToken?: string;
+  fetch?: typeof fetch;
+}
+
 /**
  * Implementação do StorageAdapter que conversa com o servidor local do Nebula.
  * É o único arquivo da UI autorizado a chamar `fetch`.
  */
 export class LocalAdapter implements StorageAdapter {
   private readonly baseUrl: string;
+  private readonly accessToken: string | null;
+  private readonly fetchImpl: typeof fetch;
 
-  constructor(baseUrl = '/api') {
+  constructor(baseUrl = '/api', options: LocalAdapterOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.accessToken = options.accessToken?.trim() || null;
+    this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
   async list(directory = ''): Promise<StorageEntry[]> {
@@ -98,7 +108,10 @@ export class LocalAdapter implements StorageAdapter {
     const url = this.buildUrl('/attachment', { path });
     let response: Response;
     try {
-      response = await fetch(url, { method: 'GET', headers: { Accept: 'image/*' } });
+      response = await this.fetchImpl(url, {
+        method: 'GET',
+        headers: this.buildHeaders({ Accept: 'image/*' })
+      });
     } catch {
       throw new StorageError(
         'unavailable',
@@ -140,17 +153,25 @@ export class LocalAdapter implements StorageAdapter {
     return `${this.baseUrl}${endpoint}?${new URLSearchParams(query).toString()}`;
   }
 
+  private buildHeaders(initial?: HeadersInit): Headers {
+    const headers = new Headers(initial);
+    if (this.accessToken !== null) {
+      headers.set('Authorization', `Bearer ${this.accessToken}`);
+    }
+    return headers;
+  }
+
   private async request<T>(
     url: string,
     init: RequestInit,
     allowEmptyResponse = false
   ): Promise<T> {
-    const headers = new Headers(init.headers);
+    const headers = this.buildHeaders(init.headers);
     headers.set('Accept', 'application/json');
 
     let response: Response;
     try {
-      response = await fetch(url, { ...init, headers });
+      response = await this.fetchImpl(url, { ...init, headers });
     } catch {
       throw new StorageError(
         'unavailable',

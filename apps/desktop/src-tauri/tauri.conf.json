@@ -1,0 +1,46 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Nebula",
+  "version": "0.1.0",
+  "identifier": "com.guimaeduardo.nebula",
+  "build": {
+    "beforeDevCommand": "node scripts/dev.mjs",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "node scripts/prepare.mjs",
+    "frontendDist": "../../../packages/ui/build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Nebula",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* http://localhost:5173 ws://localhost:5173; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "deb", "rpm"],
+    "category": "Productivity",
+    "publisher": "Eduardo",
+    "shortDescription": "Workspace de produtividade local-first",
+    "longDescription": "Nebula é um workspace local-first para notas em Markdown, projetos, kanban, canvas, calendário e grafo, com os dados sempre em arquivos .md e .json no disco.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "externalBin": ["binaries/nebula-server"]
+  }
+}
