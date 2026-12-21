@@ -111,7 +111,7 @@
   .rt__marker {
     flex: 0 0 auto;
     min-width: 14px;
-    color: var(--text-muted);
+    color: var(--card-counter-text, var(--text-muted));
     font-variant-numeric: tabular-nums;
   }
 
@@ -124,7 +124,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--accent);
+    color: var(--card-link, var(--accent));
     font: inherit;
     text-align: left;
     text-decoration: underline;
@@ -134,7 +134,7 @@
   }
 
   .rt__wikilink:hover {
-    color: var(--accent-hover);
+    color: var(--card-link, var(--accent-hover));
     text-decoration-style: solid;
   }
 
@@ -142,8 +142,8 @@
     display: inline;
     padding: 1px 4px;
     border-radius: var(--radius-xs);
-    background: var(--bg-accent-soft);
-    color: var(--accent);
+    background: var(--card-chip-bg, var(--bg-accent-soft));
+    color: var(--card-chip-text, var(--accent));
     font-size: 0.92em;
     font-weight: 560;
   }
@@ -151,7 +151,8 @@
   .rt__code {
     padding: 1px 4px;
     border-radius: 4px;
-    background: var(--bg-input);
+    background: var(--card-counter-bg, var(--bg-input));
+    color: var(--card-counter-text, inherit);
     font-family: var(--font-mono);
     font-size: 0.9em;
   }
@@ -162,7 +163,7 @@
 
   .rt__empty {
     margin: 0;
-    color: var(--text-muted);
+    color: var(--card-counter-text, var(--text-muted));
     font-style: italic;
   }
 </style>

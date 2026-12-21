@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
+    CARD_COLOR_IDS,
     normalizeTag,
     type KanbanCard,
     type KanbanCardPatch,
@@ -9,6 +10,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import { formatNumber } from '#lib/i18n/formatters.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
+  import { CARD_COLOR_PALETTES, resolveCardColor } from '#lib/themes/cardColors.ts';
   import Modal from '#lib/components/common/Modal.svelte';
   import KanbanRichText from './KanbanRichText.svelte';
 
@@ -61,6 +63,7 @@
   let tagError = $state<string | null>(null);
   let confirmDelete = $state(false);
 
+  const selectedColor = $derived(resolveCardColor(card.color)?.id ?? null);
   const doneCount = $derived(card.checklist.filter((item) => item.done).length);
   const totalCount = $derived(card.checklist.length);
   const linkedNoteMissing = $derived(
@@ -267,6 +270,47 @@
       {:else}
         <p class="field__hint">{t.kanban.editor.tagsHint}</p>
       {/if}
+    </section>
+
+    <section class="field" aria-labelledby="color-title">
+      <span id="color-title" class="field__label">{t.kanban.editor.colorLabel}</span>
+      <div class="color-picker" role="radiogroup" aria-labelledby="color-title">
+        <label class="color-option" class:color-option--selected={selectedColor === null}>
+          <input
+            class="color-option__input"
+            type="radio"
+            name="card-color"
+            value=""
+            checked={selectedColor === null}
+            onchange={() => onPatch({ color: null })}
+          />
+          <span
+            class="color-option__swatch color-option__swatch--none"
+            aria-hidden="true"
+          ></span>
+          <span class="color-option__label">{t.kanban.editor.colorNone}</span>
+        </label>
+        {#each CARD_COLOR_IDS as colorId (colorId)}
+          {@const palette = CARD_COLOR_PALETTES[colorId]}
+          <label class="color-option" class:color-option--selected={selectedColor === colorId}>
+            <input
+              class="color-option__input"
+              type="radio"
+              name="card-color"
+              value={colorId}
+              checked={selectedColor === colorId}
+              onchange={() => onPatch({ color: colorId })}
+            />
+            <span
+              class="color-option__swatch"
+              style:background={palette.bg}
+              style:border-color={palette.border}
+              aria-hidden="true"
+            ></span>
+            <span class="color-option__label">{t.kanban.editor.colorNames[colorId]}</span>
+          </label>
+        {/each}
+      </div>
     </section>
 
     <div class="grid">
@@ -563,6 +607,77 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+
+  .color-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .color-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px 5px 6px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 570;
+    cursor: pointer;
+    transition:
+      border-color var(--transition-fast),
+      background-color var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .color-option:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .color-option--selected {
+    border-color: var(--border-accent);
+    background: var(--bg-accent-soft);
+    color: var(--text-primary);
+  }
+
+  .color-option:has(.color-option__input:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  .color-option__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .color-option__swatch {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+  }
+
+  .color-option__swatch--none {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--border-strong) 0 2px,
+      transparent 2px 4px
+    );
+    border-style: dashed;
+  }
+
+  .color-option__label {
+    white-space: nowrap;
   }
 
   .linked {

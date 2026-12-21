@@ -97,6 +97,11 @@ test('catálogo cobre notas, Kanban, Canvas e Grafo com interpolações', () => 
     assert.ok(catalog.kanban.deleteColumnMessage('Coluna', 2, '2').includes('Coluna'));
     assert.ok(catalog.kanban.column.delete(1, '1').includes('1'));
     assert.ok(catalog.kanban.editor.invalidTag.length > 0);
+    assert.ok(catalog.kanban.editor.colorLabel.length > 0);
+    assert.ok(catalog.kanban.editor.colorNone.length > 0);
+    for (const label of Object.values(catalog.kanban.editor.colorNames)) {
+      assert.ok(label.length > 0);
+    }
     assert.ok(catalog.canvas.properties.missingRef('notas/a.md').includes('notas/a.md'));
     assert.ok(catalog.canvas.edgeAria('a', 'b').includes('a'));
     assert.ok(catalog.starMap.countVisible('1', '2').length > 0);
@@ -149,4 +154,31 @@ test('rótulos do seletor de temas acompanham o locale ativo', () => {
     assert.equal(getCatalog('pt-BR').themes[id], expectedPt[id]);
     assert.equal(getCatalog('en').themes[id], expectedEn[id]);
   }
+});
+
+test('rótulos de cor dos Cards do Kanban acompanham o locale ativo', () => {
+  assert.equal(catalogs['pt-BR'].kanban.editor.colorLabel, 'Cor do Card');
+  assert.equal(catalogs['pt-BR'].kanban.editor.colorNone, 'Sem cor');
+  assert.deepEqual(catalogs['pt-BR'].kanban.editor.colorNames, {
+    red: 'Vermelho',
+    orange: 'Laranja',
+    yellow: 'Amarelo',
+    green: 'Verde',
+    teal: 'Verde-água',
+    blue: 'Azul',
+    purple: 'Roxo',
+    pink: 'Rosa'
+  });
+  assert.equal(catalogs.en.kanban.editor.colorLabel, 'Card color');
+  assert.equal(catalogs.en.kanban.editor.colorNone, 'No color');
+  assert.deepEqual(catalogs.en.kanban.editor.colorNames, {
+    red: 'Red',
+    orange: 'Orange',
+    yellow: 'Yellow',
+    green: 'Green',
+    teal: 'Teal',
+    blue: 'Blue',
+    purple: 'Purple',
+    pink: 'Pink'
+  });
 });

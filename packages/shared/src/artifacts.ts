@@ -2,6 +2,23 @@ import { normalizeTag } from './content';
 
 export type ProjectFileKind = 'note' | 'kanban' | 'board';
 
+export const CARD_COLOR_IDS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink'
+] as const;
+
+export type CardColor = (typeof CARD_COLOR_IDS)[number];
+
+export function isCardColor(value: unknown): value is CardColor {
+  return typeof value === 'string' && (CARD_COLOR_IDS as readonly string[]).includes(value);
+}
+
 export interface KanbanChecklistItem {
   id: string;
   text: string;
@@ -16,6 +33,7 @@ export interface KanbanCard {
   dueDate?: string | null;
   checklist: KanbanChecklistItem[];
   linkedNote?: string | null;
+  color?: CardColor | null;
 }
 
 export interface KanbanColumn {
@@ -160,7 +178,8 @@ export function parseKanbanFile(value: unknown): KanbanFile | null {
       checklist: parseChecklist(entry.checklist),
       ...(entry.linkedNote === null || typeof entry.linkedNote === 'string'
         ? { linkedNote: entry.linkedNote }
-        : {})
+        : {}),
+      ...(isCardColor(entry.color) ? { color: entry.color } : {})
     };
   }
 

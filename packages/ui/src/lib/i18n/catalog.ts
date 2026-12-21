@@ -415,6 +415,18 @@ export const ptBR = {
       invalidTag: 'Tag inválida. Use letras, números, -, _ ou / e sem espaços.',
       tagsHint:
         'As #tags escritas no título/descrição também são indexadas automaticamente.',
+      colorLabel: 'Cor do Card',
+      colorNone: 'Sem cor',
+      colorNames: {
+        red: 'Vermelho',
+        orange: 'Laranja',
+        yellow: 'Amarelo',
+        green: 'Verde',
+        teal: 'Verde-água',
+        blue: 'Azul',
+        purple: 'Roxo',
+        pink: 'Rosa'
+      },
       dueDateLabel: 'Data / prazo',
       columnLabel: 'Coluna',
       noColumn: 'Sem coluna',
@@ -1031,6 +1043,18 @@ const en: Catalog = {
       addTagAria: 'Add tag',
       invalidTag: 'Invalid tag. Use letters, numbers, -, _ or / without spaces.',
       tagsHint: '#tags written in the title/description are also indexed automatically.',
+      colorLabel: 'Card color',
+      colorNone: 'No color',
+      colorNames: {
+        red: 'Red',
+        orange: 'Orange',
+        yellow: 'Yellow',
+        green: 'Green',
+        teal: 'Teal',
+        blue: 'Blue',
+        purple: 'Purple',
+        pink: 'Pink'
+      },
       dueDateLabel: 'Date / due date',
       columnLabel: 'Column',
       noColumn: 'No column',

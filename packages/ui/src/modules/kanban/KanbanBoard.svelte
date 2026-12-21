@@ -20,6 +20,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import { formatNumber } from '#lib/i18n/formatters.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
+  import { resolveCardColor } from '#lib/themes/cardColors.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import KanbanCardEditor from './KanbanCardEditor.svelte';
   import KanbanColumnView from './KanbanColumn.svelte';
@@ -112,6 +113,10 @@
 
   const draggingCardId = $derived(
     drag.active && drag.source?.kind === 'card' ? drag.source.cardId : null
+  );
+
+  const dragPreviewColor = $derived(
+    drag.preview === null ? null : resolveCardColor(drag.preview.color)
   );
 
   const dropColumnEnd = $derived(
@@ -345,7 +350,7 @@
       event,
       { kind: 'card', cardId, columnId },
       cardEl,
-      { title: card.title, width: rect.width, height: rect.height },
+      { title: card.title, width: rect.width, height: rect.height, color: card.color ?? null },
       (source, target) => {
         if (source.kind !== 'card' || target.kind !== 'card') {
           return;
@@ -534,6 +539,8 @@
       <div
         class="drag-preview"
         class:drag-preview--column={drag.source.kind === 'column'}
+        data-card-color={dragPreviewColor?.id}
+        data-card-polarity={dragPreviewColor?.polarity}
         style:width={`${drag.preview.width}px`}
         style:height={drag.source.kind === 'card' ? `${drag.preview.height}px` : undefined}
         style:transform={`translate3d(${drag.previewX}px, ${drag.previewY}px, 0)`}
@@ -770,9 +777,9 @@
     gap: 8px;
     padding: 10px 12px;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border-accent);
-    background: var(--bg-elevated);
-    color: var(--text-primary);
+    border: 1px solid var(--card-border, var(--border-accent));
+    background: var(--card-bg, var(--bg-elevated));
+    color: var(--card-text, var(--text-primary));
     box-shadow: var(--shadow-md);
     font-size: 0.79rem;
     font-weight: 600;

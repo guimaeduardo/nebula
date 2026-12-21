@@ -1,3 +1,5 @@
+import type { CardColor } from '@nebula/shared';
+
 export type DragSource =
   | { kind: 'card'; cardId: string; columnId: string }
   | { kind: 'column'; columnId: string };
@@ -10,6 +12,7 @@ export interface DragPreview {
   title: string;
   width: number;
   height: number;
+  color?: CardColor | null;
 }
 
 export type DropHandler = (source: DragSource, target: DropTarget) => void;

@@ -1,5 +1,11 @@
-import { parseKanbanFile } from './artifacts';
-import type { KanbanCard, KanbanChecklistItem, KanbanColumn, KanbanFile } from './artifacts';
+import { isCardColor, parseKanbanFile } from './artifacts';
+import type {
+  CardColor,
+  KanbanCard,
+  KanbanChecklistItem,
+  KanbanColumn,
+  KanbanFile
+} from './artifacts';
 import { normalizeTag } from './content';
 import { createArtifactId } from './naming';
 
@@ -10,6 +16,7 @@ export interface KanbanCardPatch {
   dueDate?: string | null;
   linkedNote?: string | null;
   checklist?: KanbanChecklistItem[];
+  color?: CardColor | null;
 }
 
 export interface KanbanWithColumn {
@@ -209,6 +216,13 @@ export function updateCard(kanban: KanbanFile, cardId: string, patch: KanbanCard
   }
   if (patch.checklist !== undefined) {
     next.checklist = patch.checklist.map((item) => ({ ...item }));
+  }
+  if (patch.color !== undefined) {
+    if (patch.color === null) {
+      delete next.color;
+    } else if (isCardColor(patch.color)) {
+      next.color = patch.color;
+    }
   }
 
   return replaceCard(kanban, cardId, next);
@@ -412,6 +426,11 @@ function mergeCard(
     merged.linkedNote = card.linkedNote;
   } else {
     delete merged.linkedNote;
+  }
+  if (card.color !== undefined && card.color !== null) {
+    merged.color = card.color;
+  } else {
+    delete merged.color;
   }
 
   return merged;

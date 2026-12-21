@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { CARD_COLOR_IDS, isCardColor, parseKanbanFile } from '../src/artifacts';
 import type { KanbanFile } from '../src/artifacts';
 import {
   addCard,
@@ -193,4 +194,94 @@ test('applyKanbanMutation preserva campos desconhecidos e rejeita JSON/schema in
   assert.equal(applyKanbanMutation('{ não é json', (kanban) => kanban), null);
   assert.equal(applyKanbanMutation('{"id":"x"}', (kanban) => kanban), null);
   assert.equal(applyKanbanMutation(raw, () => ({ ...baseKanban(), id: '' })), null);
+});
+
+test('cor opcional do Card: válida, ausente, null, legada ou inválida', () => {
+  assert.deepEqual([...CARD_COLOR_IDS], [
+    'red',
+    'orange',
+    'yellow',
+    'green',
+    'teal',
+    'blue',
+    'purple',
+    'pink'
+  ]);
+  assert.equal(isCardColor('red'), true);
+  assert.equal(isCardColor('pink'), true);
+  assert.equal(isCardColor('void'), false);
+  assert.equal(isCardColor('supernova'), false);
+  assert.equal(isCardColor('roxo'), false);
+  assert.equal(isCardColor(null), false);
+
+  const parsed = parseKanbanFile({
+    id: 'kanban-1',
+    title: 'Tarefas',
+    columns: [{ id: 'col-1', title: 'A fazer', cardIds: ['c1', 'c2', 'c3', 'c4', 'c5'] }],
+    cards: {
+      c1: { id: 'c1', title: 'Válido', color: 'green', description: 'mantida', extraCard: 1 },
+      c2: { id: 'c2', title: 'Null', color: null },
+      c3: { id: 'c3', title: 'Ausente' },
+      c4: { id: 'c4', title: 'Legado', color: 'void', description: 'preservada' },
+      c5: { id: 'c5', title: 'Inválido', color: 'roxo' }
+    }
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.cards['c1']?.color, 'green');
+  assert.equal(parsed.cards['c1']?.description, 'mantida');
+  assert.equal(parsed.cards['c2']?.color, undefined);
+  assert.equal(parsed.cards['c3']?.color, undefined);
+  assert.equal(parsed.cards['c4']?.color, undefined);
+  assert.equal(parsed.cards['c4']?.description, 'preservada');
+  assert.equal(parsed.cards['c5']?.color, undefined);
+});
+
+test('updateCard e applyKanbanMutation definem, limpam e preservam cor', () => {
+  const withColor = updateCard(baseKanban(), 'card-1', { color: 'blue' });
+  assert.equal(withColor.cards['card-1']?.color, 'blue');
+  assert.equal(baseKanban().cards['card-1']?.color, undefined);
+
+  const changed = updateCard(withColor, 'card-1', { color: 'orange' });
+  assert.equal(changed.cards['card-1']?.color, 'orange');
+
+  const cleared = updateCard(changed, 'card-1', { color: null });
+  assert.equal(cleared.cards['card-1']?.color, undefined);
+
+  const raw = JSON.stringify(
+    {
+      id: 'kanban-1',
+      title: 'Tarefas',
+      columns: [{ id: 'col-todo', title: 'A fazer', cardIds: ['card-1'] }],
+      cards: {
+        'card-1': {
+          id: 'card-1',
+          title: 'Um',
+          description: '',
+          tags: [],
+          checklist: [],
+          color: 'zenith',
+          extraCard: 'mantido'
+        }
+      }
+    },
+    null,
+    2
+  );
+
+  const recolored = applyKanbanMutation(raw, (kanban) =>
+    updateCard(kanban, 'card-1', { color: 'teal' })
+  );
+  assert.ok(recolored);
+  const parsed = JSON.parse(recolored) as Record<string, any>;
+  assert.equal(parsed.cards['card-1'].color, 'teal');
+  assert.equal(parsed.cards['card-1'].extraCard, 'mantido');
+  assert.equal(parsed.cards['card-1'].title, 'Um');
+
+  const withoutColor = applyKanbanMutation(recolored, (kanban) =>
+    updateCard(kanban, 'card-1', { color: null })
+  );
+  assert.ok(withoutColor);
+  const clearedParsed = JSON.parse(withoutColor) as Record<string, any>;
+  assert.equal('color' in clearedParsed.cards['card-1'], false);
+  assert.equal(clearedParsed.cards['card-1'].extraCard, 'mantido');
 });

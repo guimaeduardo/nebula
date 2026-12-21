@@ -257,3 +257,104 @@
   --shadow-md: 0 16px 40px rgba(42, 36, 22, 0.16);
   --shadow-pill: 0 10px 28px rgba(42, 36, 22, 0.18);
 }
+
+/*
+ * Cores opcionais de Cards do Kanban.
+ * Sem [data-card-color], os componentes usam os tokens do tema ativo como fallback.
+ * Chips e contadores usam overlay do próprio texto do card, respeitando a polaridade.
+ */
+[data-card-color='red'] {
+  --card-bg: #b3122a;
+  --card-border: #7d0c1d;
+  --card-text: #fff5f6;
+  --card-link: #ffd6db;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #fff5f6;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #fff5f6;
+  --card-drag: #ffd0d6;
+}
+
+[data-card-color='orange'] {
+  --card-bg: #ff922b;
+  --card-border: #d9480f;
+  --card-text: #201205;
+  --card-link: #5c2400;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #201205;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #201205;
+  --card-drag: #4d2a0a;
+}
+
+[data-card-color='yellow'] {
+  --card-bg: #fcc419;
+  --card-border: #c99000;
+  --card-text: #211a00;
+  --card-link: #4d3900;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #211a00;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #211a00;
+  --card-drag: #40320a;
+}
+
+[data-card-color='green'] {
+  --card-bg: #51cf66;
+  --card-border: #2b8a3e;
+  --card-text: #081c0d;
+  --card-link: #06401a;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #081c0d;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #081c0d;
+  --card-drag: #1e3a24;
+}
+
+[data-card-color='teal'] {
+  --card-bg: #20c997;
+  --card-border: #0c8599;
+  --card-text: #031d15;
+  --card-link: #004238;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #031d15;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #031d15;
+  --card-drag: #143c32;
+}
+
+[data-card-color='blue'] {
+  --card-bg: #0f4c9c;
+  --card-border: #0a3570;
+  --card-text: #eff7ff;
+  --card-link: #cfe7ff;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #eff7ff;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #eff7ff;
+  --card-drag: #bcdcff;
+}
+
+[data-card-color='purple'] {
+  --card-bg: #4c2fb0;
+  --card-border: #341f80;
+  --card-text: #f5f1ff;
+  --card-link: #e0d4ff;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #f5f1ff;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #f5f1ff;
+  --card-drag: #d0c1ff;
+}
+
+[data-card-color='pink'] {
+  --card-bg: #a61e4d;
+  --card-border: #751436;
+  --card-text: #fff2f6;
+  --card-link: #ffd0e0;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #fff2f6;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #fff2f6;
+  --card-drag: #ffc9da;
+}

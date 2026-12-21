@@ -3,6 +3,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import { formatDate, formatNumber } from '#lib/i18n/formatters.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
+  import { resolveCardColor } from '#lib/themes/cardColors.ts';
   import KanbanRichText from './KanbanRichText.svelte';
 
   interface Props {
@@ -29,6 +30,7 @@
   const t = $derived(i18n.catalog);
   const locale = $derived(i18n.locale);
 
+  const cardColor = $derived(resolveCardColor(card.color));
   const doneCount = $derived(card.checklist.filter((item) => item.done).length);
   const totalCount = $derived(card.checklist.length);
   const allDone = $derived(totalCount > 0 && doneCount === totalCount);
@@ -88,6 +90,8 @@
   class:card--dragging={dragging}
   class:card--drop-before={dropBefore}
   data-kanban-card={card.id}
+  data-card-color={cardColor?.id}
+  data-card-polarity={cardColor?.polarity}
 >
   <div
     class="card__main"
@@ -158,8 +162,8 @@
     align-items: stretch;
     gap: 2px;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-elevated);
+    border: 1px solid var(--card-border, var(--border-subtle));
+    background: var(--card-bg, var(--bg-elevated));
     box-shadow: var(--shadow-sm);
     transition:
       border-color var(--transition-fast),
@@ -167,7 +171,7 @@
   }
 
   .card:hover {
-    border-color: var(--border-strong);
+    border-color: var(--card-border, var(--border-strong));
   }
 
   .card--dragging {
@@ -204,7 +208,7 @@
   }
 
   .card__title {
-    color: var(--text-primary);
+    color: var(--card-text, var(--text-primary));
     font-size: 0.79rem;
     font-weight: 590;
     line-height: 1.4;
@@ -224,9 +228,9 @@
     gap: 3px;
     padding: 1px 5px;
     border-radius: var(--radius-pill);
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-input);
-    color: var(--text-muted);
+    border: 1px solid var(--card-border, var(--border-subtle));
+    background: var(--card-counter-bg, var(--bg-input));
+    color: var(--card-counter-text, var(--text-muted));
     font-size: 0.63rem;
     font-weight: 580;
     font-variant-numeric: tabular-nums;
@@ -243,21 +247,27 @@
     border-color: color-mix(in srgb, var(--danger) 35%, transparent);
   }
 
+  .card[data-card-color] .badge--done,
+  .card[data-card-color] .badge--overdue {
+    color: var(--card-counter-text, var(--text-muted));
+    border-color: var(--card-border, var(--border-subtle));
+  }
+
   .tag {
     display: inline-flex;
     align-items: center;
     padding: 1px 5px;
     border-radius: var(--radius-xs);
-    background: var(--bg-accent-soft);
-    color: var(--accent);
+    background: var(--card-chip-bg, var(--bg-accent-soft));
+    color: var(--card-chip-text, var(--accent));
     font-size: 0.62rem;
     font-weight: 560;
     line-height: 1.5;
   }
 
   .tag--more {
-    background: var(--bg-input);
-    color: var(--text-muted);
+    background: var(--card-counter-bg, var(--bg-input));
+    color: var(--card-counter-text, var(--text-muted));
   }
 
   .card__linked {
@@ -269,7 +279,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--accent);
+    color: var(--card-link, var(--accent));
     font-size: 0.65rem;
     font-weight: 560;
     text-align: left;
@@ -282,7 +292,7 @@
   }
 
   .card__linked:hover {
-    color: var(--accent-hover);
+    color: var(--card-link, var(--accent-hover));
     text-decoration: underline;
   }
 
@@ -295,7 +305,7 @@
     border: 0;
     border-radius: var(--radius-xs);
     background: transparent;
-    color: var(--text-muted);
+    color: var(--card-drag, var(--text-muted));
     opacity: 0.55;
     cursor: grab;
     touch-action: none;
@@ -310,8 +320,8 @@
   }
 
   .card__handle:hover {
-    background: var(--bg-hover);
-    color: var(--text-secondary);
+    background: color-mix(in srgb, var(--card-drag, var(--text-secondary)) 18%, transparent);
+    color: var(--card-text, var(--text-secondary));
   }
 
   .card__handle:active {

@@ -115,13 +115,16 @@ export {
   type ProjectManifest
 } from './project';
 export {
+  CARD_COLOR_IDS,
   classifyProjectFilePath,
+  isCardColor,
   parseBoardFile,
   parseKanbanFile,
   type BoardBlock,
   type BoardBlockType,
   type BoardEdge,
   type BoardFile,
+  type CardColor,
   type KanbanCard,
   type KanbanChecklistItem,
   type KanbanColumn,
