@@ -15,9 +15,10 @@ import {
 } from '@nebula/shared';
 import { setLocale } from '#lib/i18n/i18n.svelte.ts';
 import { applyTheme, readCachedTheme, themeState } from '#lib/themes/theme.svelte.ts';
-import type { StorageAdapter } from '#lib/storage/index.ts';
+import { StorageError, type StorageAdapter } from '#lib/storage/index.ts';
 import { PomodoroController } from '../../modules/pomodoro/pomodoro.svelte.ts';
 import { ProjectSession } from './projectSession.svelte.ts';
+import { canDeleteProject, chooseNextProject } from './projectDeletion.ts';
 import type { CreateProjectInput } from './templates.ts';
 import {
   createProjectOnDisk,
@@ -36,6 +37,12 @@ export interface ProjectUpdateInput {
   color: string | null;
   theme: ThemeId | null;
 }
+
+export type DeleteProjectFailure = 'last' | 'busy' | 'save' | 'missing' | 'failed';
+
+export type DeleteProjectResult =
+  | { ok: true; nextSlug: string | null }
+  | { ok: false; reason: DeleteProjectFailure };
 
 interface ProjectWriteQueue {
   pending: Project | null;
@@ -85,6 +92,7 @@ export class WorkspaceController {
   private settingsWriting: Promise<void> | null = null;
   private settingsFlushFailed = false;
   private readonly projectWrites = new Map<string, ProjectWriteQueue>();
+  private readonly deletingProjects = new Set<string>();
 
   constructor(private readonly storage: StorageAdapter) {
     this.session = new ProjectSession(storage);
@@ -192,7 +200,8 @@ export class WorkspaceController {
       const project = await createProjectOnDisk(
         this.storage,
         input,
-        this.projects.map((item) => item.slug)
+        this.projects.map((item) => item.slug),
+        this.settings.locale
       );
 
       if (options.globalTheme !== undefined && isThemeId(options.globalTheme)) {
@@ -205,6 +214,111 @@ export class WorkspaceController {
       this.operationError = describeError(error, 'Não foi possível criar o setor.');
       return false;
     } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Exclui um setor do disco. Para o setor ativo, salva e encerra a sessão
+   * antes de apagar a pasta e abre o setor vizinho na lista ordenada.
+   */
+  async deleteProject(slug: string): Promise<DeleteProjectResult> {
+    if (this.busy) {
+      return { ok: false, reason: 'busy' };
+    }
+    const target = this.projects.find((project) => project.slug === slug);
+    if (!target) {
+      return { ok: false, reason: 'missing' };
+    }
+    if (!canDeleteProject(this.projects, slug)) {
+      return { ok: false, reason: 'last' };
+    }
+
+    const wasActive = this.activeProject?.slug === slug;
+    let deactivated = false;
+    let deleted = false;
+    this.busy = true;
+    this.deletingProjects.add(slug);
+
+    try {
+      if (wasActive) {
+        if (
+          this.session.creatingKind !== null ||
+          this.session.noteActionBusy !== null ||
+          this.session.fileOperationBusy !== null
+        ) {
+          return { ok: false, reason: 'busy' };
+        }
+        const flushed = await this.session.flushPendingSave();
+        if (!flushed) {
+          return { ok: false, reason: 'save' };
+        }
+        try {
+          await this.session.deactivate();
+        } catch {
+          return { ok: false, reason: 'save' };
+        }
+        deactivated = true;
+      }
+
+      await this.discardProjectWrites(slug);
+      await this.storage.deleteProject(slug);
+      deleted = true;
+      this.deletingProjects.delete(slug);
+
+      const next = wasActive ? chooseNextProject(this.projects, slug) : null;
+      this.projects = this.projects.filter((project) => project.slug !== slug);
+
+      if (wasActive) {
+        if (next !== null) {
+          const opened = await this.openProject(next);
+          if (!opened) {
+            this.activeProject = null;
+            this.settings = { ...this.settings, activeProject: null };
+            this.configuredTheme();
+            this.phase = this.projects.length > 0 ? 'picker' : 'onboarding';
+            this.enqueueSettingsWrite();
+            return { ok: true, nextSlug: null };
+          }
+          return { ok: true, nextSlug: next.slug };
+        }
+
+        this.activeProject = null;
+        this.settings = { ...this.settings, activeProject: null };
+        this.configuredTheme();
+        this.phase = this.projects.length > 0 ? 'picker' : 'onboarding';
+        this.enqueueSettingsWrite();
+        return { ok: true, nextSlug: null };
+      }
+
+      return { ok: true, nextSlug: null };
+    } catch (error) {
+      if (deleted) {
+        this.activeProject = null;
+        this.settings = { ...this.settings, activeProject: null };
+        this.configuredTheme();
+        this.phase = this.projects.length > 0 ? 'picker' : 'onboarding';
+        this.enqueueSettingsWrite();
+        return { ok: true, nextSlug: null };
+      }
+      if (deactivated && wasActive) {
+        try {
+          await this.openProject(target);
+        } catch {
+          this.operationError = 'Não foi possível reabrir o setor após a falha.';
+        }
+      }
+      if (error instanceof StorageError && error.code === 'conflict') {
+        return { ok: false, reason: 'last' };
+      }
+      if (error instanceof StorageError && error.code === 'not_found') {
+        return { ok: false, reason: 'missing' };
+      }
+      return { ok: false, reason: 'failed' };
+    } finally {
+      if (!deleted) {
+        this.deletingProjects.delete(slug);
+      }
       this.busy = false;
     }
   }
@@ -428,7 +542,24 @@ export class WorkspaceController {
     }
   }
 
+  private async discardProjectWrites(slug: string): Promise<void> {
+    const queue = this.projectWrites.get(slug);
+    if (!queue) {
+      return;
+    }
+    queue.pending = null;
+    if (queue.running !== null) {
+      await queue.running;
+    }
+    if (this.projectWrites.get(slug) === queue) {
+      this.projectWrites.delete(slug);
+    }
+  }
+
   private queueProjectWrite(project: Project): void {
+    if (this.deletingProjects.has(project.slug)) {
+      return;
+    }
     let queue = this.projectWrites.get(project.slug);
     if (!queue) {
       queue = { pending: null, running: null, failed: false };

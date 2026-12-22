@@ -180,6 +180,18 @@ export function createApp({ store, accessToken, allowedOrigins = [] }: AppOption
     return context.body(null, 204);
   });
 
+  app.delete('/api/project', async (context) => {
+    const slug = context.req.query('slug');
+    if (slug === undefined || slug === '') {
+      throw new WorkspaceError(
+        'invalid_path',
+        'Informe o parâmetro "slug" do setor que será excluído.'
+      );
+    }
+    await store.deleteProject(slug);
+    return context.body(null, 204);
+  });
+
   app.get('/api/attachment', async (context) => {
     const relativePath = requireFilePath(context.req.query('path'));
     const { bytes, contentType } = await store.readAttachment(relativePath);

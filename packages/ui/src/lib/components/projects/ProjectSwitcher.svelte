@@ -88,6 +88,7 @@
     aria-expanded={open}
     title={disabled ? t.sector.unavailable : t.sector.select}
     onclick={() => (open = !open)}
+    oncontextmenu={(event) => event.preventDefault()}
   >
     {#if workspace.activeProject?.manifest.icon}
       <span class="project-switcher__icon" aria-hidden="true">{workspace.activeProject.manifest.icon}</span>
@@ -99,7 +100,13 @@
   </button>
 
   {#if open}
-    <div class="menu" role="menu" aria-label={t.sector.menuLabel}>
+    <div
+      class="menu"
+      role="menu"
+      tabindex="-1"
+      aria-label={t.sector.menuLabel}
+      oncontextmenu={(event) => event.preventDefault()}
+    >
       <p class="menu__heading">{t.sector.heading}</p>
       <div class="menu__list">
         {#each workspace.projects as project (project.slug)}

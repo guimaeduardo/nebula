@@ -62,6 +62,10 @@ export class DesktopAdapter implements StorageAdapter {
     return this.withDelegate((adapter) => adapter.ensureDirectory(directory));
   }
 
+  deleteProject(slug: string): Promise<void> {
+    return this.withDelegate((adapter) => adapter.deleteProject(slug));
+  }
+
   getWorkspaceInfo(): Promise<HealthResponse> {
     return this.withDelegate((adapter) => adapter.getWorkspaceInfo());
   }

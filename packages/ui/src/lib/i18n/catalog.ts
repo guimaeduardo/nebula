@@ -100,7 +100,26 @@ export const ptBR = {
     heading: 'Setores',
     settings: 'Configurações do setor',
     themeOverride: 'Tema do setor (sobrepõe o global)',
-    globalTheme: 'Tema global'
+    globalTheme: 'Tema global',
+    dangerZone: 'Zona de perigo',
+    deleteDescription:
+      'Excluir este setor remove permanentemente do disco as notas, Kanbans, Boards, anexos e o calendário dele.',
+    deleteButton: 'Excluir setor…',
+    deleteLastHint: 'O último setor não pode ser excluído. Crie outro setor antes.',
+    deleteConfirmTitle: 'Excluir setor?',
+    deleteConfirmMessage: (name: string) =>
+      `Todos os arquivos de “${name}” serão excluídos permanentemente do disco. Esta ação não pode ser desfeita.`,
+    deleteConfirmNext: (name: string) =>
+      `Depois da exclusão, o Nebula abrirá o setor “${name}”.`,
+    deleteConfirmAction: 'Excluir setor e arquivos',
+    deleting: 'Excluindo…',
+    deleteErrors: {
+      last: 'O último setor não pode ser excluído. Crie outro setor antes.',
+      busy: 'Aguarde a operação em andamento antes de excluir o setor.',
+      save: 'Não foi possível salvar as alterações pendentes. O setor não foi excluído.',
+      missing: 'O setor já não existe no workspace.',
+      failed: 'Não foi possível concluir a exclusão. Verifique as permissões e tente novamente.'
+    }
   },
   topBar: {
     calendar: 'Calendário',
@@ -729,7 +748,26 @@ const en: Catalog = {
     heading: 'Sectors',
     settings: 'Sector settings',
     themeOverride: 'Sector theme (overrides global)',
-    globalTheme: 'Global theme'
+    globalTheme: 'Global theme',
+    dangerZone: 'Danger zone',
+    deleteDescription:
+      'Deleting this sector permanently removes its notes, Kanbans, Boards, attachments, and calendar from disk.',
+    deleteButton: 'Delete sector…',
+    deleteLastHint: 'The last sector cannot be deleted. Create another sector first.',
+    deleteConfirmTitle: 'Delete sector?',
+    deleteConfirmMessage: (name: string) =>
+      `All files in “${name}” will be permanently deleted from disk. This action cannot be undone.`,
+    deleteConfirmNext: (name: string) =>
+      `After deletion, Nebula will open the “${name}” sector.`,
+    deleteConfirmAction: 'Delete sector and files',
+    deleting: 'Deleting…',
+    deleteErrors: {
+      last: 'The last sector cannot be deleted. Create another sector first.',
+      busy: 'Wait for the current operation to finish before deleting the sector.',
+      save: 'Could not save pending changes. The sector was not deleted.',
+      missing: 'The sector no longer exists in the workspace.',
+      failed: 'Could not complete deletion. Check permissions and try again.'
+    }
   },
   topBar: {
     calendar: 'Calendar',

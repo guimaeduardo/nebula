@@ -6,15 +6,21 @@ import {
   readdir,
   realpath,
   rename,
+  rm,
   unlink,
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
 import {
   MAX_ATTACHMENT_BYTES,
+  PROJECTS_DIRECTORY,
+  PROJECT_MANIFEST_FILE,
   isSupportedAttachmentExtension,
   isSupportedExtension,
   isValidFileName,
+  isValidSlug,
+  parseProjectManifest,
+  projectRootPath,
   type StorageEntry
 } from '@nebula/shared';
 import { WorkspaceError, isErrnoException, mapFsError } from './errors';
@@ -41,6 +47,8 @@ function compareEntries(a: StorageEntry, b: StorageEntry): number {
  * garante que o destino final permaneça dentro da raiz.
  */
 export class FileStore {
+  private deleteQueue: Promise<void> = Promise.resolve();
+
   private constructor(private readonly root: string) {}
 
   static async create(rootDirectory: string): Promise<FileStore> {
@@ -339,6 +347,101 @@ export class FileStore {
       await unlink(absolutePath);
     } catch (error) {
       throw mapFsError(error, normalized);
+    }
+  }
+
+  /**
+   * Remove apenas um setor reconhecido em `projetos/<slug>`.
+   * A operação é serializada para impedir que dois pedidos concorrentes
+   * removam os últimos setores ao mesmo tempo.
+   */
+  async deleteProject(slug: string): Promise<void> {
+    if (!isValidSlug(slug)) {
+      throw new WorkspaceError('invalid_path', 'Slug de setor inválido.');
+    }
+
+    const operation = this.deleteQueue.then(
+      () => this.performDeleteProject(slug),
+      () => this.performDeleteProject(slug)
+    );
+    this.deleteQueue = operation.then(
+      () => undefined,
+      () => undefined
+    );
+    return operation;
+  }
+
+  private async performDeleteProject(slug: string): Promise<void> {
+    const projectsRelative = PROJECTS_DIRECTORY;
+    const targetRelative = projectRootPath(slug);
+    const projectsPath = await this.resolveWithoutSymlinks(projectsRelative);
+    const targetPath = await this.resolveWithoutSymlinks(targetRelative);
+
+    try {
+      const projectsInfo = await lstat(projectsPath);
+      if (!projectsInfo.isDirectory() || projectsInfo.isSymbolicLink()) {
+        throw new WorkspaceError('invalid_path', 'A pasta de setores não é um diretório válido.');
+      }
+
+      const targetInfo = await lstat(targetPath);
+      if (!targetInfo.isDirectory() || targetInfo.isSymbolicLink()) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `O caminho "${targetRelative}" não aponta para um setor.`
+        );
+      }
+
+      const [realProjects, realTarget] = await Promise.all([
+        realpath(projectsPath),
+        realpath(targetPath)
+      ]);
+      if (
+        path.dirname(realTarget) !== realProjects ||
+        path.basename(realTarget) !== slug
+      ) {
+        throw new WorkspaceError('invalid_path', 'O setor está fora da pasta de setores.');
+      }
+
+      if (!(await this.hasValidManifest(targetPath))) {
+        throw new WorkspaceError(
+          'invalid_path',
+          `A pasta "${targetRelative}" não contém um setor válido.`
+        );
+      }
+
+      let otherSectors = 0;
+      for (const dirent of await readdir(projectsPath, { withFileTypes: true })) {
+        if (dirent.name === slug || !dirent.isDirectory() || !isValidSlug(dirent.name)) {
+          continue;
+        }
+        const childPath = path.join(projectsPath, dirent.name);
+        const childInfo = await lstat(childPath);
+        if (childInfo.isSymbolicLink()) {
+          continue;
+        }
+        if (await this.hasValidManifest(childPath)) {
+          otherSectors += 1;
+        }
+      }
+      if (otherSectors === 0) {
+        throw new WorkspaceError(
+          'conflict',
+          'O último setor não pode ser excluído. Crie outro setor antes.'
+        );
+      }
+
+      await rm(targetPath, { recursive: true, force: false });
+    } catch (error) {
+      throw mapFsError(error, targetRelative);
+    }
+  }
+
+  private async hasValidManifest(projectDirectory: string): Promise<boolean> {
+    try {
+      const raw = await readFile(path.join(projectDirectory, PROJECT_MANIFEST_FILE), 'utf8');
+      return parseProjectManifest(JSON.parse(raw) as unknown) !== null;
+    } catch {
+      return false;
     }
   }
 

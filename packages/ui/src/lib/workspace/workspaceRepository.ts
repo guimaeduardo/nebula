@@ -165,7 +165,8 @@ function nextSlug(base: string, existingSlugs: ReadonlySet<string>): string {
 export async function createProjectOnDisk(
   adapter: StorageAdapter,
   input: CreateProjectInput,
-  existingSlugs: Iterable<string>
+  existingSlugs: Iterable<string>,
+  locale: LocaleId = DEFAULT_LOCALE
 ): Promise<Project> {
   const name = cleanProjectName(input.name);
   if (name === null) {
@@ -205,7 +206,7 @@ export async function createProjectOnDisk(
       await adapter.ensureDirectory(`${root}/${subdirectory}`);
     }
 
-    const seedFiles = input.withExample ? buildExampleSeedFiles() : [];
+    const seedFiles = input.withExample ? buildExampleSeedFiles(locale) : [];
     for (const seed of seedFiles) {
       const workspacePath = projectFilePath(slug, seed.path);
       await adapter.writeText(workspacePath, seed.content);

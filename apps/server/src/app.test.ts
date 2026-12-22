@@ -73,6 +73,31 @@ function putFileWithHeaders(
   );
 }
 
+function projectUrl(slug: string): string {
+  return `/api/project?${new URLSearchParams({ slug }).toString()}`;
+}
+
+function deleteProject(app: Hono, slug: string): Promise<Response> {
+  return Promise.resolve(app.request(projectUrl(slug), { method: 'DELETE' }));
+}
+
+async function createSector(
+  app: Hono,
+  slug: string,
+  name = slug
+): Promise<void> {
+  const manifest = JSON.stringify({
+    version: 1,
+    name,
+    icon: null,
+    color: null,
+    theme: null,
+    createdAt: '2026-12-22T12:00:00.000Z'
+  });
+  const response = await putFile(app, `projetos/${slug}/project.json`, manifest);
+  assert.equal(response.status, 204);
+}
+
 function attachmentUrl(relativePath: string): string {
   return `/api/attachment?${new URLSearchParams({ path: relativePath }).toString()}`;
 }
@@ -172,6 +197,97 @@ test('grava, lê, sobrescreve, lista e exclui arquivos .md e .json', async (t) =
     (await app.request(fileUrl(notePath), { method: 'DELETE' })).status,
     404
   );
+});
+
+test('exclui somente a pasta do setor pedido e preserva os demais', async (t) => {
+  const { app, workspace, outside } = await createFixture(t);
+  await createSector(app, 'alfa', 'Alfa');
+  await createSector(app, 'beta', 'Beta');
+  assert.equal((await putFile(app, 'projetos/alfa/notas/ideia.md', '# Ideia\n')).status, 204);
+  assert.equal(
+    (
+      await putFile(
+        app,
+        'projetos/alfa/boards/tarefas.kanban.json',
+        '{"id":"k1","title":"Tarefas","columns":[],"cards":{}}'
+      )
+    ).status,
+    204
+  );
+  await mkdir(path.join(workspace, 'projetos/alfa/anexos'), { recursive: true });
+  await writeFile(path.join(workspace, 'projetos/alfa/anexos/foto.png'), 'png');
+  await writeFile(path.join(outside, 'segredo.md'), 'segredo');
+
+  const response = await deleteProject(app, 'alfa');
+  assert.equal(response.status, 204);
+  assert.deepEqual(await readdir(path.join(workspace, 'projetos')), ['beta']);
+  assert.equal(
+    await readFile(path.join(workspace, 'projetos/beta/project.json'), 'utf8').then(
+      (raw) => (JSON.parse(raw) as { name: string }).name
+    ),
+    'Beta'
+  );
+  assert.equal(await readFile(path.join(outside, 'segredo.md'), 'utf8'), 'segredo');
+
+  const missing = await deleteProject(app, 'alfa');
+  assert.equal(missing.status, 404);
+  assert.equal((await readJson<ApiErrorBody>(missing)).error.code, 'not_found');
+});
+
+test('impede excluir o último setor, inclusive com pedidos concorrentes', async (t) => {
+  const { app, workspace } = await createFixture(t);
+  await createSector(app, 'alfa', 'Alfa');
+
+  const last = await deleteProject(app, 'alfa');
+  assert.equal(last.status, 409);
+  assert.equal((await readJson<ApiErrorBody>(last)).error.code, 'conflict');
+  assert.deepEqual(await readdir(path.join(workspace, 'projetos')), ['alfa']);
+
+  await createSector(app, 'beta', 'Beta');
+  const responses = await Promise.all([
+    deleteProject(app, 'alfa'),
+    deleteProject(app, 'beta')
+  ]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [204, 409]);
+  assert.equal((await readdir(path.join(workspace, 'projetos'))).length, 1);
+});
+
+test('rejeita slugs inválidos, pastas sem manifesto e alvos simbólicos', async (t) => {
+  const { app, workspace, outside } = await createFixture(t);
+  await createSector(app, 'alfa', 'Alfa');
+  await createSector(app, 'beta', 'Beta');
+
+  for (const slug of ['', '../fora', 'alfa/notas', 'Alfa', '.oculto', 'alfa\\beta']) {
+    const response = await deleteProject(app, slug);
+    assert.equal(response.status, 400, `esperava 400 para "${slug}"`);
+    assert.equal((await readJson<ApiErrorBody>(response)).error.code, 'invalid_path');
+  }
+
+  await mkdir(path.join(workspace, 'projetos/solto'));
+  const stray = await deleteProject(app, 'solto');
+  assert.equal(stray.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(stray)).error.code, 'invalid_path');
+  assert.deepEqual(await readdir(path.join(workspace, 'projetos/solto')), []);
+
+  const outsideSector = path.join(outside, 'externo');
+  await mkdir(outsideSector, { recursive: true });
+  await writeFile(
+    path.join(outsideSector, 'project.json'),
+    JSON.stringify({ version: 1, name: 'Externo', createdAt: '2026-12-22T12:00:00.000Z' })
+  );
+  await symlink(outsideSector, path.join(workspace, 'projetos/link'));
+  const symlinkTarget = await deleteProject(app, 'link');
+  assert.equal(symlinkTarget.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(symlinkTarget)).error.code, 'invalid_path');
+  assert.equal(await readFile(path.join(outsideSector, 'project.json'), 'utf8').then(Boolean), true);
+
+  assert.equal((await deleteProject(app, 'alfa')).status, 204);
+  await rm(path.join(workspace, 'projetos'), { recursive: true, force: true });
+  await symlink(outside, path.join(workspace, 'projetos'));
+  const symlinkRoot = await deleteProject(app, 'externo');
+  assert.equal(symlinkRoot.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(symlinkRoot)).error.code, 'invalid_path');
+  assert.equal(await readFile(path.join(outsideSector, 'project.json'), 'utf8').then(Boolean), true);
 });
 
 test('aceita extensões suportadas sem diferenciar maiúsculas e rejeita as demais', async (t) => {

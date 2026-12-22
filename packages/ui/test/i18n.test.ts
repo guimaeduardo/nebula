@@ -114,6 +114,11 @@ test('catálogo cobre notas, Kanban, Canvas e Grafo com interpolações', () => 
     assert.ok(catalog.pomodoro.pillOpenAria('Foco', '25:00', 'Sem tarefa').includes('25:00'));
     assert.ok(catalog.language.label.length > 0);
     assert.ok(catalog.language.saveError.length > 0);
+    assert.ok(catalog.sector.deleteConfirmMessage('Estudos').includes('Estudos'));
+    assert.ok(catalog.sector.deleteConfirmNext('Trabalho').includes('Trabalho'));
+    assert.ok(catalog.sector.deleteLastHint.length > 0);
+    assert.ok(catalog.sector.deleteErrors.last.length > 0);
+    assert.ok(catalog.sector.deleteErrors.save.length > 0);
   }
 
   assert.equal(

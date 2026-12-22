@@ -46,6 +46,34 @@ test('LocalAdapter envia o token apenas quando configurado e preserva a base URL
   assert.deepEqual(calls, [{ url: '/api/files?path=', authorization: null }]);
 });
 
+test('LocalAdapter exclui setor pelo endpoint dedicado com token', async () => {
+  const calls: { url: string; method: string; authorization: string | null }[] = [];
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const headers = new Headers(init?.headers);
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      authorization: headers.get('Authorization')
+    });
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+
+  const adapter = new LocalAdapter('http://127.0.0.1:4567/api', {
+    accessToken: 'token-de-teste',
+    fetch: fakeFetch
+  });
+  await adapter.deleteProject('estudos-2026');
+
+  assert.deepEqual(calls, [
+    {
+      url: 'http://127.0.0.1:4567/api/project?slug=estudos-2026',
+      method: 'DELETE',
+      authorization: 'Bearer token-de-teste'
+    }
+  ]);
+});
+
 test('fora do Tauri a fábrica mantém o LocalAdapter do navegador', () => {
   assert.equal(isTauriRuntime(), false);
   assert.ok(createStorageAdapter() instanceof LocalAdapter);

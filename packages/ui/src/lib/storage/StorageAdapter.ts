@@ -20,6 +20,8 @@ export interface StorageAdapter {
   writeBinary(path: string, data: Blob): Promise<void>;
   /** Cria um diretório e os seus intermediários; é idempotente se já existir. */
   ensureDirectory(directory: string): Promise<void>;
+  /** Remove exclusivamente `projetos/<slug>`; o servidor valida o alvo e o último setor. */
+  deleteProject(slug: string): Promise<void>;
   /** Confirma que o servidor está disponível e devolve a raiz configurada. */
   getWorkspaceInfo(): Promise<HealthResponse>;
 }

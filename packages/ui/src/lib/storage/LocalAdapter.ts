@@ -11,7 +11,7 @@ import {
 } from '@nebula/shared';
 import { StorageError, type StorageAdapter } from './StorageAdapter';
 
-type Endpoint = '/files' | '/file' | '/directory' | '/attachment';
+type Endpoint = '/files' | '/file' | '/directory' | '/project' | '/attachment';
 
 export interface LocalAdapterOptions {
   /** Token efêmero do sidecar desktop; nunca é persistido no WebView. */
@@ -141,6 +141,14 @@ export class LocalAdapter implements StorageAdapter {
     await this.request<void>(
       this.buildUrl('/directory', { path: directory }),
       { method: 'PUT' },
+      true
+    );
+  }
+
+  async deleteProject(slug: string): Promise<void> {
+    await this.request<void>(
+      this.buildUrl('/project', { slug }),
+      { method: 'DELETE' },
       true
     );
   }

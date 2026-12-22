@@ -681,7 +681,11 @@ export class ProjectSession {
     const token = this.activationToken;
 
     try {
-      const artifact = buildNewArtifact(kind, this.snapshot.files.map((file) => file.path));
+      const artifact = buildNewArtifact(
+        kind,
+        this.snapshot.files.map((file) => file.path),
+        i18n.locale
+      );
       await this.storage.writeText(projectFilePath(slug, artifact.path), artifact.content);
 
       if (token !== this.activationToken || this.slug !== slug) {
