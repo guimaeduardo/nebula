@@ -4,13 +4,23 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to validate, e.g. v0.1.0. Dry run only; nothing is published.'
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
     steps:
       - name: Checkout repository
@@ -24,6 +34,60 @@ jobs:
         with:
           node-version: 22
           cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Validate release tag and manifest versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9] ]] || {
+            echo "::error::Release tag must start with v and a number: $RELEASE_TAG"
+            exit 1
+          }
+
+          expected="${RELEASE_TAG#v}"
+          pkg_version=$(node -p "require('./package.json').version")
+          tauri_version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          cargo_version=$(awk -F'"' '
+            /^\[package\]/ { in_package=1; next }
+            /^\[/ { in_package=0 }
+            in_package && /^version[[:space:]]*=/ { print $2; exit }
+          ' apps/desktop/src-tauri/Cargo.toml)
+
+          printf 'Tag: %s\npackage.json: %s\ntauri.conf.json: %s\nCargo.toml: %s\n' \
+            "$expected" "$pkg_version" "$tauri_version" "$cargo_version"
+
+          if [[ "$pkg_version" != "$expected" ||
+                "$tauri_version" != "$expected" ||
+                "$cargo_version" != "$expected" ]]; then
+            echo "::error::Tag v$expected does not exactly match all manifest versions."
+            exit 1
+          fi
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            curl \
+            wget \
+            file \
+            patchelf \
+            rpm \
+            libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev \
+            librsvg2-dev \
+            libayatana-appindicator3-dev \
+            libxdo-dev \
+            libssl-dev
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -34,36 +98,73 @@ jobs:
       - name: Run type checks
         run: pnpm check
 
-      - name: Build project
-        run: pnpm build
-
-      - name: Package release archive
+      - name: Build desktop packages
         run: |
+          rm -rf apps/desktop/src-tauri/target/release/bundle
+          pnpm desktop:build
+
+      - name: Stage and verify desktop bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle_dir="apps/desktop/src-tauri/target/release/bundle"
+          version="${RELEASE_TAG#v}"
+
+          rm -rf dist-release
           mkdir -p dist-release
-          VERSION="${GITHUB_REF_NAME}"
-          tar --exclude='./.git' \
-              --exclude='./node_modules' \
-              --exclude='./*/node_modules' \
-              --exclude='./*/*/node_modules' \
-              --exclude='./dist-release' \
-              -czf "dist-release/nebula-${VERSION}.tar.gz" .
-          cd dist-release
-          sha256sum "nebula-${VERSION}.tar.gz" > SHA256SUMS.txt
+
+          for spec in "appimage:AppImage" "deb:deb" "rpm:rpm"; do
+            dir="${spec%%:*}"
+            ext="${spec##*:}"
+
+            mapfile -t files < <(
+              find "$bundle_dir/$dir" -maxdepth 1 -type f -name "*.$ext" -print
+            )
+
+            if [[ ${#files[@]} -ne 1 ]]; then
+              echo "::error::Expected exactly one .$ext in $bundle_dir/$dir, found ${#files[@]}."
+              printf '%s\n' "${files[@]}"
+              exit 1
+            fi
+
+            file="${files[0]}"
+            basename "$file" | grep -Fq "$version" || {
+              echo "::error::Artifact filename does not contain version $version: $file"
+              exit 1
+            }
+
+            test -s "$file"
+            cp "$file" dist-release/
+          done
+
+          (
+            cd dist-release
+            sha256sum *.AppImage *.deb *.rpm > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+          ls -lh dist-release
 
       - name: Detect prerelease
         id: meta
+        if: github.event_name == 'push'
         run: |
-          if [[ "${GITHUB_REF_NAME}" =~ -(alpha|beta|rc) ]]; then
+          if [[ "$RELEASE_TAG" == v*-* ]]; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_name }}
           prerelease: ${{ steps.meta.outputs.prerelease }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
+          overwrite_files: true
           files: |
-            dist-release/nebula-*.tar.gz
+            dist-release/*.AppImage
+            dist-release/*.deb
+            dist-release/*.rpm
             dist-release/SHA256SUMS.txt
