@@ -36,7 +36,9 @@ export {
 } from './naming';
 export {
   FILE_NAME_MAX_LENGTH,
+  composeFileNameForKind,
   composeFileNameForRename,
+  fileSuffixForKind,
   isValidFileName,
   normalizeFileBaseName,
   splitFileNameForRename,

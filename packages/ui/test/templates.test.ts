@@ -5,6 +5,7 @@ import { parseBoardFile, parseKanbanFile } from '@nebula/shared';
 import {
   EMPTY_NOTE_CONTENT,
   buildExampleSeedFiles,
+  buildNamedArtifact,
   buildNewArtifact,
   createEmptyBoard,
   createEmptyKanban,
@@ -117,6 +118,34 @@ test('novos artefatos usam nomes e conteúdo padrão do locale', () => {
   assert.equal(ptKanban.title, 'Novo Kanban');
   assert.equal(ptKanban.columns[0]?.title, 'A fazer');
   assert.equal(createEmptyBoard('en').title, 'New Board');
+});
+
+test('artefatos nomeados usam o nome informado e rejeitam duplicados sem diferenciar caixa', () => {
+  const note = buildNamedArtifact('note', '  Reunião  ', [], 'pt-BR');
+  assert.ok(note.ok);
+  assert.equal(note.artifact.path, 'notas/Reunião.md');
+  assert.equal(note.artifact.content, '# Reunião\n\n');
+
+  const kanban = buildNamedArtifact('kanban', 'Backlog', ['boards/backlog.KANBAN.JSON'], 'pt-BR');
+  assert.deepEqual(kanban, {
+    ok: false,
+    reason: 'duplicate',
+    fileName: 'Backlog.kanban.json',
+    path: 'boards/Backlog.kanban.json'
+  });
+
+  const board = buildNamedArtifact('board', 'Mapa', [], 'en');
+  assert.ok(board.ok);
+  assert.equal(board.artifact.path, 'boards/Mapa.board.json');
+  const parsedBoard = parseBoardFile(JSON.parse(board.artifact.content));
+  assert.ok(parsedBoard);
+  assert.equal(parsedBoard.title, 'Mapa');
+
+  assert.deepEqual(buildNamedArtifact('note', '   ', []), { ok: false, reason: 'invalid' });
+  assert.deepEqual(buildNamedArtifact('kanban', 'pasta/novo', []), {
+    ok: false,
+    reason: 'invalid'
+  });
 });
 
 test('colisão de nomes padrão usa o idioma selecionado e adiciona sufixo', () => {

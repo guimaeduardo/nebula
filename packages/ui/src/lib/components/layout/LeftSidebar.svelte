@@ -28,10 +28,17 @@
   ];
 
   const ready = $derived(session.status === 'ready');
-  const actionsBlocked = $derived(!ready || session.creatingKind !== null || workspace.busy);
+  const actionsBlocked = $derived(
+    !ready ||
+      session.creatingKind !== null ||
+      session.noteActionBusy !== null ||
+      session.fileOperationBusy !== null ||
+      workspace.busy
+  );
+  let fileTree = $state<{ beginCreate: (kind: ProjectFileKind) => void } | null>(null);
 
-  async function create(kind: ProjectFileKind): Promise<void> {
-    await session.createFile(kind);
+  function create(kind: ProjectFileKind): void {
+    fileTree?.beginCreate(kind);
   }
 </script>
 
@@ -65,7 +72,7 @@
             disabled={actionsBlocked}
             aria-busy={session.creatingKind === action.kind}
             title={t.leftSidebar.createIn(t.leftSidebar.quickActions[action.kind], action.folder)}
-            onclick={() => void create(action.kind)}
+            onclick={() => create(action.kind)}
           >
             <span class="quick-action__icon"><Icon name={action.icon} size={18} /></span>
             <span class="quick-action__label">
@@ -126,7 +133,7 @@
           </button>
         </div>
       {:else}
-        <FileTree />
+        <FileTree bind:this={fileTree} />
       {/if}
     </section>
 

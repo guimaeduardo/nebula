@@ -1,6 +1,8 @@
 import {
   DEFAULT_LOCALE,
+  composeFileNameForKind,
   createArtifactId,
+  normalizeFileBaseName,
   type BoardFile,
   type KanbanFile,
   type LocaleId,
@@ -252,21 +254,27 @@ export function serializeJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-export function createEmptyKanban(locale: LocaleId = DEFAULT_LOCALE): KanbanFile {
+export function createEmptyKanban(
+  locale: LocaleId = DEFAULT_LOCALE,
+  title?: string
+): KanbanFile {
   const strings = resolveTemplates(locale);
   return {
     id: createArtifactId('kanban'),
-    title: strings.newKanbanTitle,
+    title: title ?? strings.newKanbanTitle,
     columns: [{ id: 'col-todo', title: strings.defaultColumnTitle, cardIds: [] }],
     cards: {}
   };
 }
 
-export function createEmptyBoard(locale: LocaleId = DEFAULT_LOCALE): BoardFile {
+export function createEmptyBoard(
+  locale: LocaleId = DEFAULT_LOCALE,
+  title?: string
+): BoardFile {
   const strings = resolveTemplates(locale);
   return {
     id: createArtifactId('board'),
-    title: strings.newBoardTitle,
+    title: title ?? strings.newBoardTitle,
     width: 1920,
     height: 1080,
     blocks: [],
@@ -296,6 +304,59 @@ export interface NewArtifact {
   path: string;
   kind: ProjectFileKind;
   content: string;
+}
+
+export type NamedArtifactResult =
+  | { ok: true; artifact: NewArtifact }
+  | { ok: false; reason: 'invalid' }
+  | { ok: false; reason: 'duplicate'; fileName: string; path: string };
+
+function artifactDirectory(kind: ProjectFileKind): 'notas' | 'boards' {
+  return kind === 'note' ? 'notas' : 'boards';
+}
+
+/** Gera um artefato com o nome escolhido pelo usuário, rejeitando nomes inválidos ou duplicados. */
+export function buildNamedArtifact(
+  kind: ProjectFileKind,
+  rawBaseName: string,
+  existingPaths: Iterable<string>,
+  locale: LocaleId = DEFAULT_LOCALE
+): NamedArtifactResult {
+  const fileName = composeFileNameForKind(kind, rawBaseName);
+  const baseName = normalizeFileBaseName(rawBaseName);
+  if (fileName === null || baseName === null) {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  const path = `${artifactDirectory(kind)}/${fileName}`;
+  const existing = new Set([...existingPaths].map((entry) => entry.toLowerCase()));
+  if (existing.has(path.toLowerCase())) {
+    return { ok: false, reason: 'duplicate', fileName, path };
+  }
+
+  if (kind === 'note') {
+    return {
+      ok: true,
+      artifact: {
+        path,
+        kind,
+        content: `# ${baseName}\n\n`
+      }
+    };
+  }
+
+  return {
+    ok: true,
+    artifact: {
+      path,
+      kind,
+      content: serializeJson(
+        kind === 'kanban'
+          ? createEmptyKanban(locale, baseName)
+          : createEmptyBoard(locale, baseName)
+      )
+    }
+  };
 }
 
 /** Gera o nome e o conteúdo mínimo de um novo arquivo sem tocar no disco. */

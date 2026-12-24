@@ -56,7 +56,7 @@ import {
   type KanbanSource,
   type KanbanTargetInfo
 } from './noteOperations';
-import { buildNewArtifact } from './templates';
+import { buildNamedArtifact } from './templates';
 
 export type SessionStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -658,7 +658,7 @@ export class ProjectSession {
     }
   }
 
-  async createFile(kind: ProjectFileKind): Promise<boolean> {
+  async createFile(kind: ProjectFileKind, rawBaseName: string): Promise<FileActionResult> {
     const slug = this.slug;
     if (
       slug === null ||
@@ -667,29 +667,47 @@ export class ProjectSession {
       this.noteActionBusy !== null ||
       this.fileOperationBusy !== null
     ) {
-      return false;
+      return { ok: false, message: 'Já existe uma operação em andamento.' };
     }
 
     this.actionError = null;
-    const flushed = await this.flushPendingSave();
-    if (!flushed) {
-      this.actionError = 'Salve ou corrija o arquivo atual antes de criar outro.';
-      return false;
+    const catalog = i18n.catalog;
+    const artifactResult = buildNamedArtifact(
+      kind,
+      rawBaseName,
+      this.snapshot.files.map((file) => file.path),
+      i18n.locale
+    );
+    if (!artifactResult.ok) {
+      return {
+        ok: false,
+        message:
+          artifactResult.reason === 'invalid'
+            ? catalog.fileTree.nameInvalid
+            : catalog.fileTree.nameDuplicate(artifactResult.fileName)
+      };
     }
 
     this.creatingKind = kind;
     const token = this.activationToken;
 
     try {
-      const artifact = buildNewArtifact(
-        kind,
-        this.snapshot.files.map((file) => file.path),
-        i18n.locale
-      );
+      const flushed = await this.flushPendingSave();
+      if (!flushed) {
+        return {
+          ok: false,
+          message: this.saveError ?? 'Não foi possível salvar o arquivo atual antes de criar outro.'
+        };
+      }
+      if (token !== this.activationToken || this.slug !== slug) {
+        return { ok: false, message: 'O projeto mudou durante a operação.' };
+      }
+
+      const artifact = artifactResult.artifact;
       await this.storage.writeText(projectFilePath(slug, artifact.path), artifact.content);
 
       if (token !== this.activationToken || this.slug !== slug) {
-        return false;
+        return { ok: false, message: 'O projeto mudou durante a operação.' };
       }
 
       const source: IndexSourceFile = {
@@ -706,10 +724,13 @@ export class ProjectSession {
       this.draftContent = kind === 'note' ? artifact.content : '';
       this.saveStatus = 'idle';
       this.saveError = null;
-      return true;
+      return {
+        ok: true,
+        path: source.path,
+        message: `Arquivo “${source.path}” criado.`
+      };
     } catch (error) {
-      this.actionError = describeError(error, 'Não foi possível criar o arquivo.');
-      return false;
+      return { ok: false, message: describeError(error, 'Não foi possível criar o arquivo.') };
     } finally {
       if (this.creatingKind === kind) {
         this.creatingKind = null;

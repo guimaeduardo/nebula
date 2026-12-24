@@ -17,6 +17,11 @@ const SUFFIX_BY_KIND: Record<ProjectFileKind, string> = {
   board: '.board.json'
 };
 
+/** Extensão canônica associada a cada tipo de artefato. */
+export function fileSuffixForKind(kind: ProjectFileKind): string {
+  return SUFFIX_BY_KIND[kind];
+}
+
 /** Separa o nome-base da extensão conhecida do tipo do artefacto, sem alterar a grafia. */
 export function splitFileNameForRename(
   fileName: string,
@@ -86,6 +91,11 @@ export function composeFileNameForRename(
   }
   const fileName = `${normalizedBase}${parts.suffix}`;
   return isValidFileName(fileName) ? fileName : null;
+}
+
+/** Monta o nome canônico de um novo arquivo do tipo informado. */
+export function composeFileNameForKind(kind: ProjectFileKind, baseName: string): string | null {
+  return composeFileNameForRename({ baseName: '', suffix: SUFFIX_BY_KIND[kind] }, baseName);
 }
 
 export interface RenamedFileContent {

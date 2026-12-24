@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  composeFileNameForKind,
   composeFileNameForRename,
+  fileSuffixForKind,
   isValidFileName,
   normalizeFileBaseName,
   splitFileNameForRename,
@@ -46,6 +48,18 @@ test('compõe o novo nome preservando a extensão e rejeita nomes inválidos', (
   assert.equal(composeFileNameForRename(parts, 'nome. '), null);
   assert.equal(composeFileNameForRename(parts, 'nome:inválido'), null);
   assert.equal(composeFileNameForRename(parts, 'a\u0000b'), null);
+});
+
+test('compõe nomes canônicos para novos arquivos por tipo', () => {
+  assert.equal(fileSuffixForKind('note'), '.md');
+  assert.equal(fileSuffixForKind('kanban'), '.kanban.json');
+  assert.equal(fileSuffixForKind('board'), '.board.json');
+  assert.equal(composeFileNameForKind('note', '  Reunião  '), 'Reunião.md');
+  assert.equal(composeFileNameForKind('kanban', 'Backlog'), 'Backlog.kanban.json');
+  assert.equal(composeFileNameForKind('board', 'Mapa'), 'Mapa.board.json');
+  assert.equal(composeFileNameForKind('note', '   '), null);
+  assert.equal(composeFileNameForKind('kanban', 'pasta/novo'), null);
+  assert.equal(composeFileNameForKind('board', 'nome:inválido'), null);
 });
 
 test('valida um nome de arquivo completo e normaliza o nome-base', () => {

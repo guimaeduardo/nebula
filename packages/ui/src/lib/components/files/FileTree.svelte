@@ -1,9 +1,17 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import type { IndexedFileKind } from '@nebula/core-indexer';
+  import {
+    composeFileNameForKind,
+    composeFileNameForRename,
+    fileSuffixForKind,
+    splitFileNameForRename,
+    type ProjectFileKind
+  } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
   import ConfirmDialog from '#lib/components/common/ConfirmDialog.svelte';
   import ContextMenu, { type ContextMenuItem } from '#lib/components/common/ContextMenu.svelte';
-  import RenameFileDialog from '#lib/components/files/RenameFileDialog.svelte';
+  import InlineFileNameEditor from '#lib/components/files/InlineFileNameEditor.svelte';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { buildFileTreeSections } from '#lib/workspace/fileTree.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -30,9 +38,12 @@
     return session.snapshot.files.filter((file) => allowed.has(file.path));
   });
 
-  const sections = $derived(
-    buildFileTreeSections(visibleFiles).filter((section) => section.rows.length > 0)
-  );
+  const CREATE_SECTION: Record<ProjectFileKind, 'notas' | 'boards'> = {
+    note: 'notas',
+    kanban: 'boards',
+    board: 'boards'
+  };
+  const SINGLE_CLICK_OPEN_DELAY_MS = 220;
 
   interface FileMenuState {
     x: number;
@@ -40,11 +51,15 @@
     path: string;
   }
 
-  interface RenameTarget {
-    path: string;
-    kind: IndexedFileKind;
+  interface InlineEditorBase {
+    id: number;
     error: string | null;
+    busy: boolean;
   }
+
+  type InlineEditorState =
+    | (InlineEditorBase & { type: 'create'; kind: ProjectFileKind })
+    | (InlineEditorBase & { type: 'rename'; path: string; kind: IndexedFileKind });
 
   interface DeleteTarget {
     path: string;
@@ -52,8 +67,20 @@
   }
 
   let menu = $state<FileMenuState | null>(null);
-  let renameTarget = $state<RenameTarget | null>(null);
+  let editor = $state<InlineEditorState | null>(null);
   let deleteTarget = $state<DeleteTarget | null>(null);
+  let editorSequence = 0;
+  let pendingOpenTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const allSections = $derived(buildFileTreeSections(visibleFiles));
+  const createSectionKey = $derived(
+    editor?.type === 'create' ? CREATE_SECTION[editor.kind] : null
+  );
+  const sections = $derived(
+    allSections.filter(
+      (section) => section.rows.length > 0 || section.key === createSectionKey
+    )
+  );
 
   const operationsBlocked = $derived(
     session.status !== 'ready' ||
@@ -111,7 +138,31 @@
     return fileName.toLowerCase().endsWith('.md') ? fileName.slice(0, -3) : fileName;
   }
 
+  function clearPendingOpen(): void {
+    if (pendingOpenTimer !== null) {
+      clearTimeout(pendingOpenTimer);
+      pendingOpenTimer = null;
+    }
+  }
+
+  function cancelEditor(): void {
+    if (editor !== null && !editor.busy) {
+      editor = null;
+    }
+  }
+
+  function clearEditorError(): void {
+    if (editor !== null && editor.error !== null) {
+      editor = { ...editor, error: null };
+    }
+  }
+
   function openMenuAt(x: number, y: number, path: string): void {
+    if (editor?.busy) {
+      return;
+    }
+    clearPendingOpen();
+    cancelEditor();
     menu = { x, y, path };
   }
 
@@ -134,42 +185,112 @@
     openMenuAt(rect.left + 8, rect.bottom + 4, path);
   }
 
-  function beginRename(path: string, kind: IndexedFileKind): void {
+  export function beginCreate(kind: ProjectFileKind): void {
+    if (operationsBlocked || editor?.busy) {
+      return;
+    }
+    clearPendingOpen();
     menu = null;
-    renameTarget = { path, kind, error: null };
+    editor = {
+      id: ++editorSequence,
+      type: 'create',
+      kind,
+      error: null,
+      busy: false
+    };
+  }
+
+  function beginRename(path: string, kind: IndexedFileKind): void {
+    if (operationsBlocked || editor?.busy) {
+      return;
+    }
+    clearPendingOpen();
+    menu = null;
+    editor = {
+      id: ++editorSequence,
+      type: 'rename',
+      path,
+      kind,
+      error: null,
+      busy: false
+    };
   }
 
   function beginDelete(path: string): void {
+    if (editor?.busy) {
+      return;
+    }
+    clearPendingOpen();
+    cancelEditor();
     menu = null;
     deleteTarget = { path, error: null };
   }
 
-  function cancelRename(): void {
-    if (session.fileOperationBusy === null) {
-      renameTarget = null;
+  function handleRowClick(event: MouseEvent, path: string): void {
+    if (event.button !== 0 || event.detail > 1 || editor?.busy) {
+      return;
     }
+    if (event.detail === 0) {
+      clearPendingOpen();
+      cancelEditor();
+      void openFile(path);
+      return;
+    }
+    clearPendingOpen();
+    pendingOpenTimer = setTimeout(() => {
+      pendingOpenTimer = null;
+      if (editor?.busy) {
+        return;
+      }
+      cancelEditor();
+      void openFile(path);
+    }, SINGLE_CLICK_OPEN_DELAY_MS);
   }
 
-  function clearRenameError(): void {
-    if (renameTarget !== null && renameTarget.error !== null) {
-      renameTarget = { ...renameTarget, error: null };
+  function handleRowDoubleClick(
+    event: MouseEvent,
+    path: string,
+    kind: IndexedFileKind
+  ): void {
+    if (event.button !== 0) {
+      return;
+    }
+    clearPendingOpen();
+    event.preventDefault();
+    beginRename(path, kind);
+  }
+
+  async function confirmCreate(baseName: string): Promise<void> {
+    const target = editor;
+    if (target === null || target.type !== 'create' || target.busy) {
+      return;
+    }
+    editor = { ...target, error: null, busy: true };
+    const result = await session.createFile(target.kind, baseName);
+    if (editor === null || editor.id !== target.id) {
+      return;
+    }
+    if (result.ok) {
+      editor = null;
+    } else {
+      editor = { ...target, error: result.message, busy: false };
     }
   }
 
   async function confirmRename(baseName: string): Promise<void> {
-    const target = renameTarget;
-    if (target === null) {
+    const target = editor;
+    if (target === null || target.type !== 'rename' || target.busy) {
       return;
     }
-    renameTarget = { ...target, error: null };
+    editor = { ...target, error: null, busy: true };
     const result = await session.renameFile(target.path, baseName);
-    if (renameTarget === null || renameTarget.path !== target.path) {
+    if (editor === null || editor.id !== target.id) {
       return;
     }
     if (result.ok) {
-      renameTarget = null;
+      editor = null;
     } else {
-      renameTarget = { ...target, error: result.message };
+      editor = { ...target, error: result.message, busy: false };
     }
   }
 
@@ -196,9 +317,25 @@
     }
   }
 
+  function renameInitialValue(path: string, kind: IndexedFileKind): string {
+    const fileName = baseFileName(path);
+    return splitFileNameForRename(fileName, kind)?.baseName ?? fileName;
+  }
+
+  function renameSuffix(path: string, kind: IndexedFileKind): string {
+    return splitFileNameForRename(baseFileName(path), kind)?.suffix ?? '';
+  }
+
+  function composeRename(path: string, kind: IndexedFileKind, baseName: string): string | null {
+    const parts = splitFileNameForRename(baseFileName(path), kind);
+    return parts === null ? null : composeFileNameForRename(parts, baseName);
+  }
+
   async function openFile(path: string): Promise<void> {
     await session.selectFile(path);
   }
+
+  onDestroy(clearPendingOpen);
 </script>
 
 <div class="file-tree">
@@ -220,19 +357,7 @@
     </div>
   {/if}
 
-  {#if session.snapshot.files.length === 0}
-    <div class="empty-panel">
-      <span class="empty-panel__icon"><Icon name="folder" size={18} /></span>
-      <p class="empty-panel__title">{t.fileTree.emptyTitle}</p>
-      <p class="empty-panel__text">{t.fileTree.emptyText}</p>
-    </div>
-  {:else if sections.length === 0}
-    <div class="empty-panel">
-      <span class="empty-panel__icon"><Icon name="hash" size={18} /></span>
-      <p class="empty-panel__title">{t.fileTree.tagEmptyTitle}</p>
-      <p class="empty-panel__text">{t.fileTree.tagEmptyText}</p>
-    </div>
-  {:else}
+  {#if sections.length > 0}
     <nav class="roots" aria-label={t.fileTree.rootsAria}>
       {#each sections as section (section.key)}
         <div class="root">
@@ -242,6 +367,35 @@
           </div>
 
           <ul class="rows">
+            {#if editor?.type === 'create' && section.key === CREATE_SECTION[editor.kind]}
+              {@const createEditor = editor}
+              {#key createEditor.id}
+                <li>
+                  <div class="row row--file row--editing" style="--depth:0">
+                    <span
+                      class="row__icon row__icon--{createEditor.kind}"
+                      aria-hidden="true"
+                    >
+                      <Icon name={KIND_ICON[createEditor.kind]} size={14} />
+                    </span>
+                    <InlineFileNameEditor
+                      initialValue=""
+                      suffix={fileSuffixForKind(createEditor.kind)}
+                      label={t.fileTree.createInputLabel(
+                        t.leftSidebar.quickActions[createEditor.kind]
+                      )}
+                      busy={createEditor.busy}
+                      error={createEditor.error}
+                      compose={(value) => composeFileNameForKind(createEditor.kind, value)}
+                      onConfirm={(value) => void confirmCreate(value)}
+                      onCancel={cancelEditor}
+                      onInput={clearEditorError}
+                    />
+                  </div>
+                </li>
+              {/key}
+            {/if}
+
             {#each section.rows as row (row.path)}
               <li>
                 {#if row.type === 'folder'}
@@ -250,6 +404,32 @@
                     <Icon name="folder" size={14} />
                     <span class="row__label">{row.name}</span>
                   </div>
+                {:else if editor?.type === 'rename' && editor.path === row.path}
+                  {@const renameEditor = editor}
+                  {#key renameEditor.id}
+                    <div
+                      class="row row--file row--editing"
+                      class:row--selected={session.selectedPath === row.path}
+                      style={`--depth:${row.depth}`}
+                    >
+                      <span class="row__icon row__icon--{row.kind}" aria-hidden="true">
+                        <Icon name={KIND_ICON[row.kind]} size={14} />
+                      </span>
+                      <InlineFileNameEditor
+                        initialValue={renameInitialValue(row.path, row.kind)}
+                        suffix={renameSuffix(row.path, row.kind)}
+                        label={t.fileTree.renameInputLabel(
+                          fileLabel(row.kind, row.path, row.file.title)
+                        )}
+                        busy={renameEditor.busy}
+                        error={renameEditor.error}
+                        compose={(value) => composeRename(row.path, row.kind, value)}
+                        onConfirm={(value) => void confirmRename(value)}
+                        onCancel={cancelEditor}
+                        onInput={clearEditorError}
+                      />
+                    </div>
+                  {/key}
                 {:else}
                   <button
                     type="button"
@@ -257,8 +437,9 @@
                     class:row--selected={session.selectedPath === row.path}
                     style={`--depth:${row.depth}`}
                     aria-current={session.selectedPath === row.path ? 'true' : undefined}
-                    title={row.file.path}
-                    onclick={() => void openFile(row.path)}
+                    title={menu === null && editor === null ? row.file.path : undefined}
+                    onclick={(event) => handleRowClick(event, row.path)}
+                    ondblclick={(event) => handleRowDoubleClick(event, row.path, row.kind)}
                     oncontextmenu={(event) => handleContextMenu(event, row.path)}
                     onkeydown={(event) => handleRowKeydown(event, row.path)}
                   >
@@ -279,6 +460,18 @@
         </div>
       {/each}
     </nav>
+  {:else if session.snapshot.files.length === 0}
+    <div class="empty-panel">
+      <span class="empty-panel__icon"><Icon name="folder" size={18} /></span>
+      <p class="empty-panel__title">{t.fileTree.emptyTitle}</p>
+      <p class="empty-panel__text">{t.fileTree.emptyText}</p>
+    </div>
+  {:else}
+    <div class="empty-panel">
+      <span class="empty-panel__icon"><Icon name="hash" size={18} /></span>
+      <p class="empty-panel__title">{t.fileTree.tagEmptyTitle}</p>
+      <p class="empty-panel__text">{t.fileTree.tagEmptyText}</p>
+    </div>
   {/if}
 </div>
 
@@ -290,20 +483,6 @@
       items={menuItems}
       ariaLabel={t.fileTree.menuAria}
       onClose={closeMenu}
-    />
-  {/key}
-{/if}
-
-{#if renameTarget}
-  {#key renameTarget.path}
-    <RenameFileDialog
-      path={renameTarget.path}
-      kind={renameTarget.kind}
-      busy={session.fileOperationBusy === 'rename'}
-      error={renameTarget.error}
-      onConfirm={confirmRename}
-      onCancel={cancelRename}
-      onInput={clearRenameError}
     />
   {/key}
 {/if}
@@ -439,6 +618,19 @@
   .row--selected {
     background: var(--bg-accent-soft);
     color: var(--text-primary);
+  }
+
+  .row--editing,
+  .row--editing:hover {
+    align-items: flex-start;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    background: var(--bg-accent-soft);
+    color: var(--text-primary);
+  }
+
+  .row--editing .row__icon {
+    margin-top: 6px;
   }
 
   .row__icon {

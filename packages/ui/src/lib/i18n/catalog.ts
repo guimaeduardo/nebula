@@ -245,7 +245,13 @@ export const ptBR = {
     deleteMessage: (name: string) =>
       `Excluir “${name}” permanentemente? Esta ação não pode ser desfeita.`,
     menuAria: 'Ações do arquivo',
-    deleteDialogTitle: 'Excluir arquivo'
+    deleteDialogTitle: 'Excluir arquivo',
+    createInputLabel: (kindLabel: string) => `Nome do novo arquivo: ${kindLabel}`,
+    renameInputLabel: (name: string) => `Novo nome de ${name}`,
+    nameEmpty: 'O nome não pode ficar vazio.',
+    nameInvalid: 'Use um nome sem separadores ou caracteres inválidos.',
+    nameDuplicate: (fileName: string) =>
+      `Já existe um arquivo chamado “${fileName}” nesta pasta.`
   },
   calendar: {
     projectAria: 'Calendário do projeto',
@@ -893,7 +899,13 @@ const en: Catalog = {
     deleteMessage: (name: string) =>
       `Delete “${name}” permanently? This action cannot be undone.`,
     menuAria: 'File actions',
-    deleteDialogTitle: 'Delete file'
+    deleteDialogTitle: 'Delete file',
+    createInputLabel: (kindLabel: string) => `Name for the new file: ${kindLabel}`,
+    renameInputLabel: (name: string) => `New name for ${name}`,
+    nameEmpty: 'The name cannot be empty.',
+    nameInvalid: 'Use a name without separators or invalid characters.',
+    nameDuplicate: (fileName: string) =>
+      `A file named “${fileName}” already exists in this folder.`
   },
   calendar: {
     projectAria: 'Project calendar',
