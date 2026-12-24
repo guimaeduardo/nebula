@@ -3,53 +3,51 @@
 </p>
 
 <p align="center">
-  <strong>A calm little corner of the universe for your ideas, worlds, and notes.</strong>
-</p>
-
-<p align="center">
-  <a href="[https://github.com/guimaeduardo/nebula/releases/latest](https://github.com/guimaeduardo/nebula/releases/latest)">Download</a> •
+  <a href="https://github.com/guimaeduardo/nebula/releases/latest">Download</a> •
   <a href="#what-is-nebula">What is Nebula?</a> •
+  <a href="#features">Features</a> •
   <a href="#getting-started">Getting Started</a> •
-  <a href="#contributing">Contributing</a>
+  <a href="#open-source">Open Source</a>
 </p>
 
 ---
 
 ## What is Nebula?
 
-Think of Nebula as a cozy desktop home for your imagination. Whether you're mapping out a new world, organizing a project, or just giving your thoughts a quiet place to breathe, Nebula keeps everything tidy and distraction-free.
+Nebula is a security-focused desktop app built for personal and professional organization and planning. It is straightforward and distraction-free, giving you the tools you need to manage your work and ideas without unnecessary clutter.
 
-No clutter. No blinking chaos. Just you, your worlds, and a smooth interface that adapts to your mood — bright and warm in daylight, soft and focused when the night rolls in.
+## Features
 
-## Highlights
-
-- **Built for focus** — Clean, minimalist spaces that stay out of your way so your ideas can take center stage.
-- **Light & dark moods** — Switch between themes effortlessly; your eyes will thank you during late-night sessions.
-- **Worlds of your own** — Group everything neatly under your own projects and keep track of what you're building.
-- **Right at home on Linux** — Lightweight, snappy, and ready to run as a native desktop app.
+- **Linked Notes** — Write notes and connect them to each other to build a structured knowledge base.
+- **Kanban** — Organize tasks into boards and columns to track progress from start to finish.
+- **Freeform Boards** — Lay out ideas, notes, and elements freely on an open canvas.
+- **Calendar** — Schedule tasks, deadlines, and events alongside your projects.
+- **Pomodoro** — Built-in timer to help you stay focused during work sessions.
+- **Node Graph** — Visualize how your notes and ideas connect in an interactive graph view.
+- **Light & Dark Themes** — Switch themes depending on your environment and preference.
 
 ## Getting Started
 
-1. Head over to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page.
-2. Grab the package that fits your Linux setup (`.AppImage`, `.deb`, or `.rpm`).
-3. Open Nebula, pick your favorite theme, and start creating.
+1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page.
+2. Download the package for your Linux system (`.AppImage`, `.deb`, or `.rpm`).
+3. Run the app and start organizing.
 
-*(Tip: if you use `.AppImage`, make sure the file is marked as executable before launching — or let your favorite AppImage manager handle it for you.)*
+*(If you use the `.AppImage`, make sure it is marked as executable before launching it.)*
 
-## For Curious Minds (Running Locally)
+## Open Source
 
-Want to peek under the hood or tinker with your own copy?
+Nebula is free and open source. Anyone is welcome to inspect, modify, and build upon the code.
+
+To run it locally:
 
 ```bash
-git clone https://github.com/guimaeduardo/nebula.git
+git clone [https://github.com/guimaeduardo/nebula.git](https://github.com/guimaeduardo/nebula.git)
 cd nebula
 pnpm install
 pnpm desktop:dev
 ```
 
-## Contributing
-
-Found a tiny quirk, have a wild idea, or want to make Nebula even nicer? Feel free to open an issue or send a pull request. Every star and suggestion helps this little nebula grow a bit brighter. ✨
+If you run into a bug or have a suggestion, feel free to open an issue or submit a pull request.
 
 ## License
 
