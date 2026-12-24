@@ -1,10 +1,5 @@
-import {
-  startCompletion,
-  type Completion,
-  type CompletionContext,
-  type CompletionResult
-} from '@codemirror/autocomplete';
-import { buildLinkResolver, type IndexedFile } from '@nebula/core-indexer';
+import { startCompletion } from '@codemirror/autocomplete';
+import type { IndexedFile } from '@nebula/core-indexer';
 import { parseContent, type ParsedContent, type WikilinkOccurrence } from '@nebula/shared';
 import type { EditorState, Extension, Text } from '@codemirror/state';
 import {
@@ -144,99 +139,6 @@ const wikilinkDecorationPlugin = (options: WikilinkOptions) => {
   );
 };
 
-function foldSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase();
-}
-
-function completionTarget(file: IndexedFile, resolve: ReturnType<typeof buildLinkResolver>): string {
-  const byTitle = /[[\]|#]/.test(file.title) ? null : resolve(file.title);
-  if (byTitle?.status === 'resolved' && byTitle.targetPath === file.path) {
-    return file.title;
-  }
-  return file.path;
-}
-
-function buildCompletionOptions(
-  files: readonly IndexedFile[],
-  currentPath: string | null,
-  fragment: string
-): Completion[] {
-  const resolver = buildLinkResolver(files);
-  const needle = foldSearch(fragment);
-  const catalog = i18n.catalog;
-  const locale = i18n.locale;
-
-  return files
-    .filter((file) => file.kind === 'note' || file.kind === 'board')
-    .filter((file) => file.path !== currentPath)
-    .filter((file) => {
-      if (needle.length === 0) {
-        return true;
-      }
-      return (
-        foldSearch(file.title).includes(needle) || foldSearch(file.path).includes(needle)
-      );
-    })
-    .sort((a, b) => a.title.localeCompare(b.title, locale, { sensitivity: 'base' }))
-    .map((file): Completion => {
-      const target = completionTarget(file, resolver);
-      return {
-        label: target,
-        displayLabel: file.title,
-        detail: catalog.notes.kinds[file.kind],
-        info: file.path,
-        type: file.kind,
-        apply(view, completion, from, to) {
-          const inserted = typeof completion.label === 'string' ? completion.label : '';
-          const hasClosing = view.state.sliceDoc(to, to + 2) === ']]';
-          const insert = hasClosing ? inserted : `${inserted}]]`;
-          const cursor = from + inserted.length + 2;
-          view.dispatch({
-            changes: { from, to, insert },
-            selection: { anchor: cursor },
-            userEvent: 'input.complete',
-            scrollIntoView: true
-          });
-        }
-      };
-    });
-}
-
-function wikilinkCompletionSource(options: WikilinkOptions) {
-  return (context: CompletionContext): CompletionResult | null => {
-    const line = context.state.doc.lineAt(context.pos);
-    const before = context.state.sliceDoc(line.from, context.pos);
-    const open = before.lastIndexOf('[[');
-    if (open === -1) {
-      return null;
-    }
-
-    const fragment = before.slice(open + 2);
-    if (/[[\]|#]/.test(fragment)) {
-      return null;
-    }
-
-    const from = line.from + open + 2;
-    const completions = buildCompletionOptions(
-      options.getFiles(),
-      options.getCurrentPath(),
-      fragment
-    );
-    if (completions.length === 0) {
-      return null;
-    }
-
-    return {
-      from,
-      options: completions,
-      filter: false
-    };
-  };
-}
-
 /** Abre o autocomplete depois que `[[` acabou de ser inserido. */
 export function triggerWikilinkCompletion(view: EditorView): void {
   startCompletion(view);
@@ -300,5 +202,3 @@ export function wikilinkExtension(options: WikilinkOptions): Extension {
 
   return [wikilinkDecorationPlugin(options), mouseHandler];
 }
-
-export { wikilinkCompletionSource };

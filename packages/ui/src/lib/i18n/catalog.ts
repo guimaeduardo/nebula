@@ -339,6 +339,8 @@ export const ptBR = {
     editorAreaAria: 'Área do editor',
     contentAria: (title: string) =>
       title.length > 0 ? `Conteúdo da nota ${title}` : 'Conteúdo da nota',
+    autocompleteAria: 'Sugestões de wikilinks e tags',
+    autocompleteTag: 'Tag',
     menuAria: 'Ações da seleção',
     bold: 'Negrito',
     italic: 'Itálico',
@@ -993,6 +995,8 @@ const en: Catalog = {
     editorAreaAria: 'Editor area',
     contentAria: (title: string) =>
       title.length > 0 ? `Note content: ${title}` : 'Note content',
+    autocompleteAria: 'Wikilink and tag suggestions',
+    autocompleteTag: 'Tag',
     menuAria: 'Selection actions',
     bold: 'Bold',
     italic: 'Italic',

@@ -91,6 +91,7 @@
       .map((file) => ({ path: file.path, title: file.title }))
       .sort((a, b) => a.title.localeCompare(b.title, locale, { sensitivity: 'base' }))
   );
+  const completionTags = $derived(session.snapshot.tags.map((entry) => entry.tag));
 
   let notice = $state<Notice | null>(null);
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -506,6 +507,9 @@
           columns={kanban.columns}
           currentColumnId={editingColumnId}
           notes={noteOptions}
+          completionFiles={session.snapshot.files}
+          completionTags={completionTags}
+          currentPath={session.selectedPath}
           onPatch={(patch) => handleCardPatch(editingCard.id, patch)}
           onToggleChecklist={(itemId) => handleToggleChecklist(editingCard.id, itemId)}
           onAddChecklist={(text) => handleAddChecklist(editingCard.id, text)}

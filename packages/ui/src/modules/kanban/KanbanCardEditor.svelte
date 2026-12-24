@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import type { IndexedFile } from '@nebula/core-indexer';
   import {
     CARD_COLOR_IDS,
     normalizeTag,
@@ -11,6 +12,7 @@
   import { formatNumber } from '#lib/i18n/formatters.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { CARD_COLOR_PALETTES, resolveCardColor } from '#lib/themes/cardColors.ts';
+  import { markdownAutocomplete } from '#lib/editor/autocomplete/markdownAutocomplete.svelte.ts';
   import Modal from '#lib/components/common/Modal.svelte';
   import KanbanRichText from './KanbanRichText.svelte';
 
@@ -24,6 +26,9 @@
     columns: KanbanColumn[];
     currentColumnId: string | null;
     notes: NoteOption[];
+    completionFiles: readonly IndexedFile[];
+    completionTags: readonly string[];
+    currentPath: string | null;
     onPatch: (patch: KanbanCardPatch) => void;
     onToggleChecklist: (itemId: string) => void;
     onAddChecklist: (text: string) => void;
@@ -41,6 +46,9 @@
     columns,
     currentColumnId,
     notes,
+    completionFiles,
+    completionTags,
+    currentPath,
     onPatch,
     onToggleChecklist,
     onAddChecklist,
@@ -88,6 +96,10 @@
 
   function handleDescriptionInput(event: Event): void {
     onPatch({ description: (event.currentTarget as HTMLTextAreaElement).value });
+  }
+
+  function handleDescriptionComplete(value: string): void {
+    onPatch({ description: value });
   }
 
   function addChecklistItem(event: SubmitEvent): void {
@@ -173,6 +185,12 @@
         rows="6"
         value={card.description}
         oninput={handleDescriptionInput}
+        use:markdownAutocomplete={{
+          files: completionFiles,
+          tags: completionTags,
+          currentPath,
+          onApply: handleDescriptionComplete
+        }}
         placeholder={t.kanban.editor.descriptionPlaceholder}
       ></textarea>
     </label>

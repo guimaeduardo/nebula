@@ -300,6 +300,7 @@
       ariaLabel: i18n.catalog.notes.contentAria(file?.title ?? ''),
       getFiles: () => session.snapshot.files,
       getCurrentPath: () => session.selectedPath,
+      getTags: () => session.snapshot.tags.map((entry) => entry.tag),
       onOpenWikilink: (target) => {
         void handleOpenWikilink(target);
       },

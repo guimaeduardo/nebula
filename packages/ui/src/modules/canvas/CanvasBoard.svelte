@@ -111,6 +111,7 @@
       .map((file) => ({ path: file.path, title: file.title }))
       .sort((a, b) => a.title.localeCompare(b.title, locale, { sensitivity: 'base' }))
   );
+  const completionTags = $derived(session.snapshot.tags.map((entry) => entry.tag));
 
   const noteTitleByPath = $derived(new Map(noteOptions.map((note) => [note.path, note.title])));
   const linkResolver = $derived(
@@ -1243,6 +1244,10 @@
                 editing={editingId === block.id}
                 draft={editingId === block.id ? editDraft : ''}
                 noteTitle={block.ref ? (noteTitleByPath.get(block.ref) ?? null) : null}
+                completionFiles={session.snapshot.files}
+                completionTags={completionTags}
+                completionCurrentPath={currentPath}
+                autocompleteScale={view.zoom}
                 {readAttachment}
                 onPointerDown={handleBlockPointerDown}
                 onDraftInput={(value) => (editDraft = value)}

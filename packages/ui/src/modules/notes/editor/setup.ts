@@ -11,16 +11,18 @@ import {
 } from './editing';
 import { livePreview } from './livePreview';
 import {
+  tagCompletionSource,
   wikilinkCompletionSource,
-  wikilinkExtension,
-  type WikilinkOptions
-} from './wikilinks';
+  type NoteCompletionOptions
+} from './completion';
+import { wikilinkExtension, type WikilinkOptions } from './wikilinks';
 
 export interface CreateNoteEditorOptions {
   doc: string;
   ariaLabel: string;
   getFiles: () => readonly IndexedFile[];
   getCurrentPath: () => string | null;
+  getTags: () => readonly string[];
   onOpenWikilink: (target: string) => void;
   onChange: (content: string) => void;
 }
@@ -237,6 +239,11 @@ function editorExtensions(options: CreateNoteEditorOptions): Extension[] {
     getCurrentPath: options.getCurrentPath,
     onOpenWikilink: options.onOpenWikilink
   };
+  const completionOptions: NoteCompletionOptions = {
+    getFiles: options.getFiles,
+    getCurrentPath: options.getCurrentPath,
+    getTags: options.getTags
+  };
 
   return [
     history(),
@@ -264,7 +271,10 @@ function editorExtensions(options: CreateNoteEditorOptions): Extension[] {
     editingRules,
     wikilinkExtension(wikilinkOptions),
     autocompletion({
-      override: [wikilinkCompletionSource(wikilinkOptions)],
+      override: [
+        wikilinkCompletionSource(completionOptions),
+        tagCompletionSource(completionOptions)
+      ],
       activateOnTyping: true,
       activateOnTypingDelay: 60,
       icons: false,

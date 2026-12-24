@@ -1,10 +1,12 @@
 <script lang="ts">
+  import type { IndexedFile } from '@nebula/core-indexer';
   import {
     parseBlockMarkdown,
     type BoardBlock,
     type MarkdownInlineToken
   } from '@nebula/shared';
   import Icon from '#lib/components/Icon.svelte';
+  import { markdownAutocomplete } from '#lib/editor/autocomplete/markdownAutocomplete.svelte.ts';
   import { formatNumber } from '#lib/i18n/formatters.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import CanvasImage from './CanvasImage.svelte';
@@ -18,6 +20,10 @@
     editing: boolean;
     draft: string;
     noteTitle: string | null;
+    completionFiles: readonly IndexedFile[];
+    completionTags: readonly string[];
+    completionCurrentPath: string | null;
+    autocompleteScale: number;
     readAttachment: (path: string) => Promise<Blob>;
     onPointerDown: (event: PointerEvent, block: BoardBlock) => void;
     onDraftInput: (value: string) => void;
@@ -37,6 +43,10 @@
     editing,
     draft,
     noteTitle,
+    completionFiles,
+    completionTags,
+    completionCurrentPath,
+    autocompleteScale,
     readAttachment,
     onPointerDown,
     onDraftInput,
@@ -132,6 +142,13 @@
           aria-label={t.canvas.block.editorAria}
           use:focusEditor
           oninput={(event) => onDraftInput(event.currentTarget.value)}
+          use:markdownAutocomplete={{
+            files: completionFiles,
+            tags: completionTags,
+            currentPath: completionCurrentPath,
+            scale: autocompleteScale,
+            onApply: onDraftInput
+          }}
           onblur={onCommitEdit}
           onkeydown={handleEditorKeydown}
           onpointerdown={(event) => event.stopPropagation()}
