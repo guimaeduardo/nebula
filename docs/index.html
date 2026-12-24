@@ -1,0 +1,3830 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nebula v0.1.2 — Local-first desktop workspace</title>
+  <meta name="description" content="Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. Linux packages are available from GitHub Releases or Gear Lever.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" id="meta-theme-color" content="#0c0b11">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Nebula v0.1.2 — Local-first desktop workspace">
+  <meta property="og:description" content="A Tauri + Svelte desktop workspace for Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and Pomodoro. Plain .md and .json files on disk.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b11'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23e5b66d'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='5' transform='rotate(-28 16 16)' fill='none' stroke='%23f5e8d0' stroke-width='1.5'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('nebula-landing-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.dataset.theme = saved;
+        }
+      } catch (error) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+      --wrap: 1180px;
+      --gutter: 20px;
+      --header-h: 68px;
+      --radius-frame: 18px;
+      --radius-card: 24px;
+    }
+
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0c0b11;
+      --bg-soft: #100f16;
+      --surface: #15141c;
+      --surface-2: #1c1a25;
+      --surface-3: #252230;
+      --text: #f4ecdf;
+      --text-soft: #cfc6b8;
+      --muted: #9d958f;
+      --line: rgba(244, 236, 223, 0.11);
+      --line-strong: rgba(244, 236, 223, 0.21);
+      --gold: #e5b66d;
+      --gold-strong: #f3c982;
+      --gold-soft: rgba(229, 182, 109, 0.13);
+      --cream: #f5e8d0;
+      --on-gold: #1f170b;
+      --violet: #9a8bf5;
+      --header-bg: rgba(12, 11, 17, 0.8);
+      --frame-bg: #191821;
+      --frame-border: rgba(245, 232, 208, 0.14);
+      --shadow-frame: 0 24px 60px -28px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      --shadow-frame-hover: 0 34px 78px -28px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      --focus-ring: #f3c982;
+      --glow-1: rgba(229, 182, 109, 0.15);
+      --glow-2: rgba(126, 106, 242, 0.1);
+      --card-shadow: 0 26px 60px -42px rgba(0, 0, 0, 0.7);
+      --logo-text: #ffffff;
+      --logo-stop-a: #f9f4f0;
+      --logo-stop-b: #cfb57a;
+      --logo-shadow: rgba(0, 0, 0, 0.3);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #f3ede2;
+      --bg-soft: #ece4d6;
+      --surface: #fbf7f0;
+      --surface-2: #f3ecdf;
+      --surface-3: #eae1d2;
+      --text: #211b16;
+      --text-soft: #483e34;
+      --muted: #72665a;
+      --line: rgba(33, 27, 22, 0.12);
+      --line-strong: rgba(33, 27, 22, 0.23);
+      --gold: #975812;
+      --gold-strong: #7d470b;
+      --gold-soft: rgba(151, 88, 18, 0.1);
+      --cream: #3b2b1a;
+      --on-gold: #fffaf2;
+      --violet: #5f4fc4;
+      --header-bg: rgba(243, 237, 226, 0.87);
+      --frame-bg: #e8dfd1;
+      --frame-border: rgba(33, 27, 22, 0.16);
+      --shadow-frame: 0 26px 55px -30px rgba(64, 43, 17, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      --shadow-frame-hover: 0 34px 70px -30px rgba(64, 43, 17, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      --focus-ring: #86500f;
+      --glow-1: rgba(196, 133, 47, 0.18);
+      --glow-2: rgba(126, 106, 242, 0.09);
+      --card-shadow: 0 26px 55px -38px rgba(64, 43, 17, 0.28);
+      --logo-text: #232730;
+      --logo-stop-a: #4a3520;
+      --logo-stop-b: #975812;
+      --logo-shadow: rgba(64, 43, 17, 0.18);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--header-h) + 22px);
+      scrollbar-gutter: stable;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    html.lightbox-open,
+    html.lightbox-open body {
+      overflow: hidden;
+    }
+
+    body {
+      margin: 0;
+      min-width: 300px;
+      overflow-x: clip;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    img,
+    svg {
+      display: block;
+    }
+
+    img {
+      max-width: 100%;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+    }
+
+    ::selection {
+      background: var(--gold);
+      color: var(--on-gold);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    main:focus {
+      outline: none;
+    }
+
+    .wrap {
+      width: min(var(--wrap), calc(100% - (var(--gutter) * 2)));
+      margin-inline: auto;
+    }
+
+    .sr-only {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+
+    .icon {
+      width: 1.1em;
+      height: 1.1em;
+      flex: none;
+    }
+
+    .svg-sprite {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 200;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: var(--on-gold);
+      font-weight: 650;
+      text-decoration: none;
+      transform: translateY(-220%);
+      transition: transform 0.2s ease;
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      border-bottom: 1px solid var(--line);
+      background: var(--header-bg);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      backdrop-filter: blur(18px) saturate(140%);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      height: var(--header-h);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      flex: none;
+      border-radius: 8px;
+      color: var(--logo-text);
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      display: block;
+      flex: none;
+      width: auto;
+      height: 33px;
+      overflow: visible;
+      color: var(--logo-text);
+    }
+
+    .brand-logo .logo-word {
+      fill: currentColor;
+    }
+
+    .brand-logo .logo-stop-a {
+      stop-color: var(--logo-stop-a);
+    }
+
+    .brand-logo .logo-stop-b {
+      stop-color: var(--logo-stop-b);
+    }
+
+    .main-nav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .main-nav a {
+      padding: 8px 12px;
+      border-radius: 999px;
+      color: var(--text-soft);
+      font-size: 0.9rem;
+      font-weight: 500;
+      text-decoration: none;
+      transition: color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .main-nav a:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .icon-button {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-soft);
+      text-decoration: none;
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .icon-button:hover {
+      border-color: var(--line-strong);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .icon-button .icon {
+      width: 17px;
+      height: 17px;
+    }
+
+    .appearance-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 38px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-soft);
+      font-size: 0.84rem;
+      font-weight: 550;
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .appearance-toggle:hover {
+      border-color: var(--line-strong);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .appearance-toggle .icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .appearance-toggle .icon-moon {
+      display: none;
+    }
+
+    .appearance-toggle[aria-pressed="true"] .icon-sun {
+      display: none;
+    }
+
+    .appearance-toggle[aria-pressed="true"] .icon-moon {
+      display: block;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 46px;
+      padding: 0 20px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 0.94rem;
+      font-weight: 650;
+      letter-spacing: -0.005em;
+      line-height: 1.2;
+      text-align: center;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.22s ease, background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, color 0.22s ease;
+    }
+
+    .btn .icon {
+      width: 17px;
+      height: 17px;
+    }
+
+    .btn--primary {
+      background: var(--gold);
+      color: var(--on-gold);
+      box-shadow: 0 12px 28px -14px rgba(229, 182, 109, 0.6);
+    }
+
+    .btn--ghost {
+      border-color: var(--line-strong);
+      background: transparent;
+      color: var(--text);
+    }
+
+    .btn--ghost:hover {
+      border-color: var(--gold);
+      background: var(--surface-2);
+    }
+
+    .btn--sm {
+      min-height: 38px;
+      padding: 0 15px;
+      font-size: 0.85rem;
+    }
+
+    @media (hover: hover) {
+      .btn--primary:hover {
+        background: var(--gold-strong);
+        box-shadow: 0 16px 34px -14px rgba(229, 182, 109, 0.65);
+        transform: translateY(-1px);
+      }
+
+      .btn--ghost:hover {
+        transform: translateY(-1px);
+      }
+    }
+
+    /* Shared section types */
+    .section {
+      position: relative;
+      padding: clamp(72px, 9vw, 116px) 0;
+    }
+
+    .section-head {
+      max-width: 760px;
+      margin-bottom: clamp(32px, 4vw, 48px);
+    }
+
+    .kicker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+      color: var(--gold);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      line-height: 1.4;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 24px;
+      height: 1px;
+      background: currentColor;
+      opacity: 0.7;
+    }
+
+    h1,
+    h2,
+    h3 {
+      margin-top: 0;
+      color: var(--text);
+    }
+
+    h2 {
+      margin-bottom: 0;
+      font-size: clamp(2.05rem, 3.9vw, 3.15rem);
+      font-weight: 650;
+      letter-spacing: -0.038em;
+      line-height: 1.07;
+      text-wrap: balance;
+    }
+
+    .section-head > p:not(.kicker) {
+      max-width: 66ch;
+      margin: 18px 0 0;
+      color: var(--text-soft);
+      font-size: 1.04rem;
+      line-height: 1.7;
+      text-wrap: pretty;
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      isolation: isolate;
+      overflow: clip;
+      padding: clamp(54px, 7.5vw, 96px) 0 clamp(64px, 7.5vw, 94px);
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(58% 55% at 50% 0%, var(--glow-1), transparent 72%),
+        radial-gradient(42% 46% at 88% 28%, var(--glow-2), transparent 76%),
+        linear-gradient(180deg, var(--bg-soft), var(--bg) 72%);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+      background-size: 28px 28px;
+      opacity: 0.45;
+      -webkit-mask-image: radial-gradient(ellipse 70% 68% at 50% 18%, #000 20%, transparent 76%);
+      mask-image: radial-gradient(ellipse 70% 68% at 50% 18%, #000 20%, transparent 76%);
+      pointer-events: none;
+    }
+
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 920px;
+      margin-inline: auto;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0;
+      padding: 7px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text-soft);
+      font-size: 0.79rem;
+      font-weight: 550;
+      letter-spacing: 0.015em;
+      line-height: 1.4;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 4px var(--gold-soft);
+    }
+
+    .eyebrow-sep {
+      opacity: 0.45;
+    }
+
+    /* Interactive hero concept graph */
+    .hero-graph {
+      position: relative;
+      width: min(100%, 760px);
+      height: 132px;
+      margin: 10px auto 0;
+    }
+
+    .hero-graph.is-compact {
+      height: 100px;
+      margin-top: 8px;
+    }
+
+    .graph-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .graph-edge {
+      stroke: var(--line-strong);
+      stroke-width: 1.15;
+      stroke-linecap: round;
+      opacity: 0.78;
+      transition: opacity 0.22s ease, stroke 0.22s ease, stroke-width 0.22s ease;
+    }
+
+    .graph-edge.is-active {
+      stroke: var(--gold);
+      stroke-width: 1.6;
+      opacity: 0.95;
+    }
+
+    .graph-edge.is-dim {
+      opacity: 0.16;
+    }
+
+    .graph-node {
+      cursor: grab;
+      outline: none;
+      touch-action: none;
+      transition: opacity 0.22s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .hero-graph.is-dragging .graph-node.is-active {
+      cursor: grabbing;
+    }
+
+    .graph-hit {
+      fill: transparent;
+      pointer-events: all;
+      touch-action: none;
+    }
+
+    .graph-dot {
+      fill: var(--node-color, var(--gold));
+      stroke: var(--bg);
+      stroke-width: 1.5;
+      pointer-events: all;
+      touch-action: none;
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), stroke 0.2s ease;
+    }
+
+    .graph-halo {
+      fill: var(--node-color, var(--gold));
+      opacity: 0;
+      pointer-events: none;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0.55);
+      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .graph-focus {
+      fill: none;
+      stroke: var(--focus-ring);
+      stroke-width: 1.5;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .graph-label {
+      fill: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 550;
+      letter-spacing: -0.005em;
+      text-anchor: middle;
+      pointer-events: all;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      paint-order: stroke;
+      stroke: var(--bg);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+      transition: fill 0.2s ease, opacity 0.2s ease;
+    }
+
+    .hero-graph.is-compact .graph-label {
+      font-size: 9.3px;
+      stroke-width: 2.5px;
+    }
+
+    .graph-node--gold {
+      --node-color: var(--gold);
+    }
+
+    .graph-node--cream {
+      --node-color: var(--cream);
+    }
+
+    .graph-node--violet {
+      --node-color: var(--violet);
+    }
+
+    .graph-node.is-active .graph-dot {
+      transform: scale(1.35);
+    }
+
+    .graph-node.is-active .graph-halo {
+      opacity: 0.2;
+      transform: scale(1);
+    }
+
+    .graph-node.is-active .graph-label {
+      fill: var(--text);
+      font-weight: 650;
+      opacity: 1;
+    }
+
+    .graph-node.is-neighbor .graph-label {
+      fill: var(--text-soft);
+      opacity: 0.92;
+    }
+
+    .graph-node.is-dim {
+      opacity: 0.24;
+    }
+
+    .graph-node:focus-visible .graph-focus {
+      opacity: 1;
+    }
+
+    .graph-node:focus-visible .graph-label {
+      fill: var(--text);
+    }
+
+    .hero h1 {
+      max-width: 23ch;
+      margin: 24px 0 0;
+      font-size: clamp(2.15rem, 4.5vw, 3.85rem);
+      font-weight: 650;
+      letter-spacing: -0.036em;
+      line-height: 1.09;
+      text-wrap: balance;
+    }
+
+    .hero-graph + h1 {
+      margin-top: 4px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .graph-node,
+      .graph-hit,
+      .graph-dot,
+      .graph-label {
+        cursor: default;
+        touch-action: auto;
+      }
+    }
+
+    .lede {
+      max-width: 66ch;
+      margin: 22px auto 0;
+      color: var(--text-soft);
+      font-size: clamp(1.02rem, 1.35vw, 1.15rem);
+      line-height: 1.68;
+      text-wrap: pretty;
+    }
+
+    .lede strong {
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    .lede code {
+      font-size: 0.92em;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 30px;
+    }
+
+    .hero-facts {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 28px;
+      margin: 30px 0 0;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    .hero-facts li {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .hero-facts li span {
+      color: var(--gold);
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .hero-shot {
+      max-width: 1080px;
+      margin: clamp(40px, 6vw, 64px) auto 0;
+    }
+
+    .hero-shot figcaption {
+      max-width: 78ch;
+      margin: 17px auto 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.65;
+      text-align: center;
+      text-wrap: pretty;
+    }
+
+    .fig-label {
+      margin-right: 5px;
+      color: var(--gold);
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    /* Standardised screenshot frames */
+    .frame {
+      position: relative;
+      display: block;
+      width: 100%;
+      padding: 8px;
+      overflow: hidden;
+      isolation: isolate;
+      border: 1px solid var(--frame-border);
+      border-radius: var(--radius-frame);
+      background: var(--frame-bg);
+      box-shadow: var(--shadow-frame);
+      transition: transform 0.32s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.25s ease, box-shadow 0.32s ease;
+    }
+
+    .frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: inherit;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      pointer-events: none;
+    }
+
+    .frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: calc(var(--radius-frame) - 8px);
+    }
+
+    .frame--cover img {
+      object-fit: cover;
+      object-position: center;
+    }
+
+    .frame--graph img {
+      object-position: center top;
+    }
+
+    .frame--contain img {
+      object-fit: contain;
+      object-position: center;
+    }
+
+    .frame--hero {
+      aspect-ratio: 2 / 1;
+    }
+
+    .frame--16x10 {
+      aspect-ratio: 16 / 10;
+    }
+
+    .frame--16x9 {
+      aspect-ratio: 16 / 9;
+    }
+
+    .frame--panorama {
+      aspect-ratio: 12 / 5;
+    }
+
+    .frame--4x3 {
+      aspect-ratio: 4 / 3;
+    }
+
+    .frame--theme {
+      aspect-ratio: 9 / 16;
+      background: var(--theme-surface, var(--frame-bg));
+      box-shadow: 0 26px 55px -30px var(--theme-glow, rgba(0, 0, 0, 0.6));
+    }
+
+    .frame--pomodoro {
+      border-color: rgba(245, 232, 208, 0.13);
+      background: #1c1c24;
+      box-shadow: 0 28px 65px -28px rgba(255, 128, 110, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .shot-link {
+      position: relative;
+      display: block;
+      border-radius: calc(var(--radius-frame) + 3px);
+      color: inherit;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .shot-link:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 4px;
+    }
+
+    .shot-open {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border: 1px solid rgba(245, 232, 208, 0.22);
+      border-radius: 999px;
+      background: rgba(10, 9, 14, 0.82);
+      color: #f5e8d0;
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: none;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .shot-open .icon {
+      width: 13px;
+      height: 13px;
+    }
+
+    .shot-link:focus-visible .shot-open {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (hover: hover) {
+      .shot-link:hover .frame {
+        border-color: var(--line-strong);
+        box-shadow: var(--shadow-frame-hover);
+        transform: translateY(-3px);
+      }
+
+      .shot-link:hover .shot-open {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .focus-media .shot-link:hover .frame {
+        border-color: rgba(245, 232, 208, 0.22);
+        box-shadow: 0 34px 72px -28px rgba(255, 128, 110, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      }
+    }
+
+    @media (hover: none) {
+      .shot-open {
+        opacity: 0.92;
+        transform: none;
+      }
+    }
+
+    /* Workspace showcase */
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: clamp(32px, 4.4vw, 56px);
+      align-items: start;
+    }
+
+    .shot-card {
+      display: flex;
+      flex-direction: column;
+      gap: 17px;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .shot-card--kanban {
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+      gap: clamp(24px, 4vw, 56px);
+      align-items: center;
+    }
+
+    .shot-card--kanban .shot-link {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .shot-card--kanban .shot-copy {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .shot-copy h3 {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0;
+      font-size: 1.16rem;
+      font-weight: 650;
+      letter-spacing: -0.018em;
+      line-height: 1.3;
+    }
+
+    .shot-index {
+      color: var(--gold);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+    }
+
+    .shot-copy p {
+      max-width: 64ch;
+      margin: 8px 0 0;
+      color: var(--text-soft);
+      font-size: 0.96rem;
+      line-height: 1.68;
+      text-wrap: pretty;
+    }
+
+    .shot-card--wide .shot-copy {
+      display: grid;
+      grid-template-columns: minmax(190px, 0.5fr) minmax(0, 1.5fr);
+      gap: 12px 28px;
+      align-items: start;
+    }
+
+    .shot-card--wide .shot-copy p {
+      max-width: 78ch;
+      margin-top: 1px;
+    }
+
+    /* Graph fallback */
+    .frame-fallback {
+      display: none;
+    }
+
+    .shot-card.is-missing .frame-fallback {
+      position: absolute;
+      inset: 8px;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 13px;
+      padding: 22px;
+      border-radius: calc(var(--radius-frame) - 8px);
+      background:
+        radial-gradient(65% 80% at 50% 35%, rgba(154, 139, 245, 0.16), transparent 72%),
+        var(--surface-2);
+      color: var(--text-soft);
+      text-align: center;
+    }
+
+    .fallback-graphic {
+      width: 92px;
+      height: 46px;
+      flex: none;
+    }
+
+    .frame-fallback strong {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--text);
+      font-size: 0.98rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .frame-fallback small {
+      display: block;
+      max-width: 34ch;
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.55;
+    }
+
+    .shot-card.is-missing .shot-link {
+      cursor: default;
+      outline: none;
+    }
+
+    .shot-card.is-missing .shot-link .frame {
+      border-color: var(--frame-border);
+      box-shadow: var(--shadow-frame);
+      transform: none;
+    }
+
+    .shot-card.is-missing .shot-open {
+      display: none;
+    }
+
+    /* Focus & Pomodoro */
+    .focus-panel {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.82fr);
+      gap: clamp(30px, 5vw, 72px);
+      align-items: center;
+      overflow: hidden;
+      padding: clamp(26px, 5vw, 64px);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background:
+        radial-gradient(64% 90% at 8% 0%, var(--gold-soft), transparent 62%),
+        var(--surface);
+      box-shadow: var(--card-shadow);
+    }
+
+    .focus-panel::before {
+      content: "";
+      position: absolute;
+      top: -80px;
+      right: -70px;
+      width: 280px;
+      height: 280px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      box-shadow: 0 0 0 38px rgba(229, 182, 109, 0.035), 0 0 0 76px rgba(229, 182, 109, 0.025);
+      pointer-events: none;
+    }
+
+    .focus-copy {
+      position: relative;
+    }
+
+    .focus-copy > p:not(.kicker) {
+      max-width: 54ch;
+      margin: 17px 0 0;
+      color: var(--text-soft);
+      font-size: 1.02rem;
+      line-height: 1.72;
+      text-wrap: pretty;
+    }
+
+    .focus-points {
+      display: grid;
+      gap: 16px;
+      margin: 28px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .focus-points li {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+    }
+
+    .focus-bullet {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 31px;
+      height: 31px;
+      margin-top: 1px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--gold-soft);
+      color: var(--gold);
+    }
+
+    .focus-bullet .icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .focus-points strong {
+      display: block;
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 650;
+      line-height: 1.45;
+    }
+
+    .focus-points p {
+      margin: 2px 0 0;
+      color: var(--text-soft);
+      font-size: 0.9rem;
+      line-height: 1.62;
+    }
+
+    .focus-media {
+      position: relative;
+      justify-self: end;
+      width: 100%;
+      max-width: 410px;
+      margin: 0;
+    }
+
+    .focus-media figcaption {
+      margin-top: 15px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      line-height: 1.62;
+      text-wrap: pretty;
+    }
+
+    /* Themes gallery */
+    .section--themes {
+      border-block: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--bg-soft), var(--bg));
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: clamp(12px, 1.6vw, 20px);
+      margin-top: 6px;
+    }
+
+    .theme-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      border-radius: var(--radius-frame);
+      color: inherit;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .theme-card:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 6px;
+    }
+
+    .theme-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 24px;
+      padding: 0 4px;
+    }
+
+    .theme-dot {
+      width: 8px;
+      height: 8px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--theme-dot, var(--gold));
+      box-shadow: 0 0 0 3px var(--theme-dot-soft, transparent);
+    }
+
+    .theme-name {
+      font-size: 0.92rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .theme-hint {
+      display: inline-flex;
+      align-items: center;
+      margin-left: auto;
+      color: var(--gold);
+      opacity: 0;
+      transform: translateX(-3px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .theme-hint .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .theme-card:focus-visible .theme-hint {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    @media (hover: hover) {
+      .theme-card:hover .frame {
+        border-color: var(--gold);
+        box-shadow: 0 32px 58px -28px var(--theme-glow, rgba(0, 0, 0, 0.65));
+        transform: translateY(-5px);
+      }
+
+      .theme-card:hover .theme-hint {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @media (hover: none) {
+      .theme-hint {
+        opacity: 0.8;
+        transform: none;
+      }
+    }
+
+    .themes-foot {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 28px 0 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.6;
+    }
+
+    .themes-foot .icon {
+      width: 15px;
+      height: 15px;
+      color: var(--gold);
+    }
+
+    /* Install */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(18px, 2.4vw, 26px);
+      align-items: stretch;
+    }
+
+    .install-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: clamp(22px, 3vw, 34px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      box-shadow: var(--card-shadow);
+    }
+
+    .install-card--release {
+      background:
+        radial-gradient(85% 70% at 100% 0%, var(--gold-soft), transparent 62%),
+        var(--surface);
+    }
+
+    .install-head {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      margin-bottom: 18px;
+    }
+
+    .install-icon {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--gold-soft);
+      color: var(--gold);
+    }
+
+    .install-icon .icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    .install-overline {
+      margin: 0 0 1px;
+      color: var(--muted);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      line-height: 1.4;
+      text-transform: uppercase;
+    }
+
+    .install-head h3 {
+      margin: 0;
+      font-size: 1.28rem;
+      font-weight: 650;
+      letter-spacing: -0.022em;
+      line-height: 1.25;
+    }
+
+    .pill {
+      margin-left: auto;
+      flex: none;
+      padding: 5px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-soft);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .pill--gold {
+      border-color: transparent;
+      background: var(--gold);
+      color: var(--on-gold);
+      font-weight: 650;
+    }
+
+    .install-card > p {
+      margin: 0 0 18px;
+      color: var(--text-soft);
+      font-size: 0.95rem;
+      line-height: 1.68;
+      text-wrap: pretty;
+    }
+
+    code {
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      overflow-wrap: anywhere;
+    }
+
+    .asset-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 0 0 22px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .asset-list li {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      min-width: 0;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface-2);
+      line-height: 1.4;
+    }
+
+    .asset-list code {
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 0.79rem;
+      font-weight: 550;
+    }
+
+    .asset-list span {
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .field-label {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 0.71rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      line-height: 1.5;
+      text-transform: uppercase;
+    }
+
+    .code-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 9px 9px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--bg);
+    }
+
+    .code-row code {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      overflow-wrap: normal;
+      white-space: nowrap;
+      scrollbar-width: thin;
+    }
+
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex: none;
+      min-width: 90px;
+      min-height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface-2);
+      color: var(--text-soft);
+      font-size: 0.77rem;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .copy-btn .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .copy-btn .icon-check {
+      display: none;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--gold);
+      color: var(--text);
+    }
+
+    .copy-btn.is-copied {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+      color: var(--gold);
+    }
+
+    .copy-btn.is-copied .icon-copy {
+      display: none;
+    }
+
+    .copy-btn.is-copied .icon-check {
+      display: block;
+    }
+
+    .install-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 24px;
+    }
+
+    .install-actions .btn {
+      min-height: 42px;
+      padding: 0 17px;
+      font-size: 0.87rem;
+    }
+
+    .install-steps {
+      display: grid;
+      gap: 16px;
+      margin: 0 0 20px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .install-steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .step-num {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 26px;
+      height: 26px;
+      margin-top: 2px;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      background: var(--bg);
+      color: var(--gold);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1;
+    }
+
+    .install-steps strong {
+      display: block;
+      margin-bottom: 2px;
+      color: var(--text);
+      font-size: 0.93rem;
+      font-weight: 650;
+      line-height: 1.45;
+    }
+
+    .install-steps p {
+      margin: 0;
+      color: var(--text-soft);
+      font-size: 0.89rem;
+      line-height: 1.62;
+    }
+
+    .install-steps a {
+      color: var(--gold);
+      font-weight: 550;
+      text-underline-offset: 3px;
+    }
+
+    .install-steps a:hover {
+      color: var(--gold-strong);
+    }
+
+    .config-list {
+      display: grid;
+      gap: 8px;
+      margin: 0 0 16px;
+      padding: 0;
+    }
+
+    .config-row {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+      padding: 8px 8px 8px 13px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--bg);
+    }
+
+    .config-row dt {
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      line-height: 1.4;
+      text-transform: uppercase;
+    }
+
+    .config-row dd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .config-row dd > code {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 0.81rem;
+      line-height: 1.5;
+      white-space: normal;
+    }
+
+    .config-row--tags dd {
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      row-gap: 3px;
+      padding-block: 3px;
+    }
+
+    .config-row--tags dd > code {
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface-2);
+    }
+
+    .config-row--tags dd > span {
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+
+    .config-row--tags dd > span code {
+      padding: 1px 4px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--surface-2);
+      font-size: 0.92em;
+    }
+
+    .install-note {
+      margin: 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.62;
+      text-wrap: pretty;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding: 0 0 30px;
+      border-top: 1px solid var(--line);
+      background: var(--bg-soft);
+    }
+
+    .closing-brand {
+      display: flex;
+      justify-content: center;
+      padding: clamp(34px, 4.5vw, 52px) var(--gutter) clamp(24px, 3.2vw, 34px);
+      background: radial-gradient(36% 88% at 50% 46%, var(--glow-1), transparent 72%);
+    }
+
+    .closing-brand__link {
+      display: inline-flex;
+      border-radius: 12px;
+      color: var(--logo-text);
+      text-decoration: none;
+    }
+
+    .closing-logo {
+      display: block;
+      width: auto;
+      height: clamp(126px, 11vw, 152px);
+      overflow: visible;
+      color: var(--logo-text);
+      filter: drop-shadow(0 16px 22px var(--logo-shadow));
+      transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.3s ease;
+    }
+
+    .closing-logo .logo-word {
+      fill: currentColor;
+    }
+
+    .closing-logo .logo-stop-a {
+      stop-color: var(--logo-stop-a);
+    }
+
+    .closing-logo .logo-stop-b {
+      stop-color: var(--logo-stop-b);
+    }
+
+    @media (hover: hover) {
+      .closing-brand__link:hover .closing-logo {
+        transform: translateY(-4px);
+      }
+    }
+
+    .footer-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 28px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+
+    .footer-tagline {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      line-height: 1.5;
+      text-transform: uppercase;
+    }
+
+    .footer-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 22px;
+      font-size: 0.86rem;
+    }
+
+    .footer-nav a {
+      color: var(--text-soft);
+      text-decoration: none;
+      text-underline-offset: 4px;
+    }
+
+    .footer-nav a:hover {
+      color: var(--gold);
+      text-decoration: underline;
+    }
+
+    .footer-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 24px;
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.6;
+    }
+
+    .footer-bottom p {
+      margin: 0;
+    }
+
+    .footer-bottom a {
+      color: var(--text-soft);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .footer-bottom a:hover {
+      color: var(--gold);
+    }
+
+    /* Lightbox dialog */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      width: min(1180px, calc(100vw - 24px));
+      max-width: none;
+      height: fit-content;
+      max-height: calc(100dvh - 24px);
+      margin: auto;
+      padding: 0;
+      overflow: visible;
+      border: 0;
+      border-radius: var(--radius-card);
+      background: transparent;
+      color: var(--text);
+    }
+
+    .lightbox[open] {
+      animation: lightbox-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .lightbox::backdrop {
+      background: rgba(5, 4, 9, 0.84);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+
+    @keyframes lightbox-in {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .lightbox__shell {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 24px);
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.78);
+    }
+
+    .lightbox__bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: none;
+      gap: 16px;
+      padding: 15px clamp(16px, 2.4vw, 26px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .lightbox__heading {
+      min-width: 0;
+    }
+
+    .lightbox__eyebrow {
+      margin: 0 0 2px;
+      color: var(--gold);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      line-height: 1.4;
+      text-transform: uppercase;
+    }
+
+    .lightbox__title {
+      max-width: min(58vw, 540px);
+      margin: 0;
+      overflow: hidden;
+      font-size: clamp(1.04rem, 2vw, 1.28rem);
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lightbox__tools {
+      display: flex;
+      align-items: center;
+      flex: none;
+      gap: 12px;
+    }
+
+    .lightbox__count {
+      min-width: 46px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .lightbox__stage-wrap {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      flex: 1 1 auto;
+      gap: clamp(8px, 1.5vw, 16px);
+      min-height: 0;
+      padding: clamp(14px, 2vw, 22px) clamp(12px, 2vw, 22px) 6px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .lightbox__figure {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .lightbox__stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--stage-surface, #0b0a11);
+      box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.8);
+    }
+
+    .lightbox__stage img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 8px;
+    }
+
+    .lightbox[data-kind="workspace"] .lightbox__stage {
+      height: min(60dvh, 640px);
+      padding: 0;
+      background: #0b0a11;
+      border-color: rgba(245, 232, 208, 0.12);
+    }
+
+    .lightbox[data-kind="workspace"] .lightbox__stage img {
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    .lightbox[data-kind="workspace"][data-fit="contain"] .lightbox__stage {
+      width: min(100%, 550px);
+      height: auto;
+      aspect-ratio: 4 / 3;
+      margin-inline: auto;
+      padding: 8px;
+      background: var(--stage-surface, #1c1c24);
+      border-color: rgba(245, 232, 208, 0.14);
+      box-shadow: 0 30px 70px -28px var(--stage-glow, rgba(255, 128, 110, 0.3));
+    }
+
+    .lightbox[data-kind="workspace"][data-fit="contain"] .lightbox__stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .lightbox[data-kind="themes"] .lightbox__stage {
+      width: min(100%, 310px, 34dvh);
+      height: auto;
+      aspect-ratio: 9 / 16;
+      margin-inline: auto;
+      padding: 8px;
+      background: var(--stage-surface, #1c1c24);
+      border-color: var(--line-strong);
+      box-shadow: 0 32px 70px -26px var(--stage-glow, rgba(0, 0, 0, 0.7));
+    }
+
+    .lightbox[data-kind="themes"] .lightbox__stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .lightbox__caption {
+      max-width: 72ch;
+      margin: 0;
+      padding-inline: 8px;
+      color: var(--text-soft);
+      font-size: 0.89rem;
+      line-height: 1.62;
+      text-align: center;
+      text-wrap: pretty;
+    }
+
+    .lightbox__nav {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .lightbox__nav:hover {
+      border-color: var(--gold);
+      background: var(--surface-3);
+      color: var(--gold);
+    }
+
+    .lightbox__nav .icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    .lightbox__hint {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      flex: none;
+      gap: 6px;
+      margin: 0;
+      padding: 8px 16px 14px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .lightbox__hint kbd {
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--surface-2);
+      color: var(--text-soft);
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      line-height: 1.4;
+    }
+
+    /* Reveal on scroll (enabled by JS only) */
+    .reveal-ready .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .reveal-ready .reveal.is-visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .theme-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px 16px;
+      }
+    }
+
+    @media (max-width: 920px) {
+      .main-nav {
+        display: none;
+      }
+
+      .focus-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .focus-media {
+        justify-self: center;
+        max-width: 420px;
+      }
+
+      .install-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .showcase-grid {
+        gap: 32px;
+      }
+
+      .shot-card--kanban {
+        display: flex;
+        flex-direction: column;
+        gap: 17px;
+        align-items: stretch;
+      }
+
+      .shot-card--kanban .shot-link,
+      .shot-card--kanban .shot-copy {
+        grid-column: auto;
+        grid-row: auto;
+      }
+
+      .shot-card--wide .shot-copy {
+        display: block;
+      }
+
+      .shot-card--wide .shot-copy p {
+        margin-top: 8px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .header-github {
+        display: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      :root {
+        --gutter: 16px;
+      }
+
+      .theme-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px 12px;
+      }
+
+      .hero-facts {
+        gap: 8px 18px;
+      }
+
+      .focus-panel {
+        border-radius: 22px;
+      }
+
+      .config-row {
+        grid-template-columns: 1fr;
+        gap: 5px;
+        padding: 10px 9px 9px 12px;
+      }
+
+      .config-row dd {
+        gap: 8px;
+      }
+
+      .lightbox__bar {
+        padding: 12px 14px;
+      }
+
+      .lightbox__stage-wrap {
+        gap: 6px;
+        padding: 12px 8px 4px;
+      }
+
+      .lightbox__nav {
+        width: 36px;
+        height: 36px;
+      }
+
+      .lightbox__nav .icon {
+        width: 18px;
+        height: 18px;
+      }
+
+      .lightbox__caption {
+        font-size: 0.85rem;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .toggle-text {
+        display: none;
+      }
+
+      .appearance-toggle {
+        width: 38px;
+        height: 38px;
+        padding: 0;
+      }
+
+      .header-inner {
+        gap: 10px;
+      }
+
+      .header-actions {
+        gap: 8px;
+      }
+
+      .btn--sm {
+        padding: 0 13px;
+      }
+
+      .hero h1 {
+        letter-spacing: -0.03em;
+      }
+
+      .shot-card--wide .shot-copy {
+        gap: 0;
+      }
+
+      .shot-open {
+        right: 14px;
+        bottom: 14px;
+        padding: 6px 9px;
+        font-size: 0.7rem;
+      }
+
+      .lightbox__eyebrow {
+        display: none;
+      }
+
+      .lightbox__title {
+        max-width: 52vw;
+      }
+
+      .lightbox__count {
+        min-width: 36px;
+        font-size: 0.71rem;
+      }
+
+      .lightbox__hint {
+        padding-bottom: 10px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .brand-logo {
+        height: 28px;
+      }
+
+      .eyebrow-sep {
+        display: none;
+      }
+
+      .header-inner {
+        gap: 8px;
+      }
+
+      .header-actions {
+        gap: 6px;
+      }
+
+      .btn--sm {
+        padding: 0 11px;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .asset-list {
+        grid-template-columns: 1fr;
+      }
+
+      .code-row {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+      }
+
+      .code-row .copy-btn {
+        align-self: flex-end;
+      }
+
+      .install-actions .btn {
+        flex: 1 1 100%;
+      }
+
+      .frame-fallback {
+        padding: 14px;
+        gap: 9px;
+      }
+
+      .fallback-graphic {
+        width: 72px;
+        height: 36px;
+      }
+    }
+
+    @media (max-height: 620px) {
+      .lightbox__hint {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      .reveal-ready .reveal {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+    @media print {
+      .site-header,
+      .skip-link,
+      .lightbox {
+        display: none !important;
+      }
+
+      .reveal-ready .reveal {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+
+      body {
+        background: #fff;
+        color: #000;
+      }
+    }
+  </style>
+  <noscript>
+    <style>.hero-graph { display: none; }</style>
+  </noscript>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/>
+    </symbol>
+    <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="11" height="11" rx="2.2"/>
+      <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m5 12.5 4.4 4.4L19 7.6"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M6 6l12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14.5 6 8.5 12l6 6"/>
+    </symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9.5 6l6 6-6 6"/>
+    </symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>
+    </symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="13" r="8"/>
+      <path d="M12 9v4l2.6 2.4M9 2h6"/>
+    </symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2.2"/>
+      <path d="M9 4v16"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 13a5 5 0 0 0 7.07 0l2-2A5 5 0 0 0 12 4l-1.15 1.15"/>
+      <path d="M14 11a5 5 0 0 0-7.07 0l-2 2A5 5 0 0 0 12 20l1.15-1.15"/>
+    </symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 19V5M6 11l6-6 6 6"/>
+    </symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Nebula — back to top">
+        <svg class="brand-logo" viewBox="0 0 1920 600" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="nebula-logo-h-g1" x1="87.114" y1="481.972" x2="10.239" y2="84.601" gradientUnits="userSpaceOnUse">
+              <stop offset="0.1011" class="logo-stop-a"/>
+              <stop offset="0.7326" class="logo-stop-b"/>
+            </linearGradient>
+            <linearGradient id="nebula-logo-h-g2" x1="158.578" y1="71.14" x2="433.677" y2="71.14" gradientUnits="userSpaceOnUse">
+              <stop offset="0" class="logo-stop-a"/>
+              <stop offset="0.718" class="logo-stop-b"/>
+            </linearGradient>
+            <linearGradient id="nebula-logo-h-g3" x1="214.64" y1="201.468" x2="388.971" y2="383.268" gradientUnits="userSpaceOnUse">
+              <stop offset="0" class="logo-stop-a"/>
+              <stop offset="0.8436" class="logo-stop-b"/>
+            </linearGradient>
+          </defs>
+          <g aria-hidden="true">
+            <polygon class="logo-word" points="566.949,444.413 566.949,155.587 619.762,155.587 760.874,401.089 760.874,155.587 798.009,155.587 798.009,444.413 745.195,444.413 604.083,198.911 604.083,444.413" fill="currentColor"/>
+      
+            <path class="logo-word" d="M845.459 407.278 L845.459 250.487 L882.593 213.352 L1043.51 213.352 L1043.51 341.261 L882.593 341.261 L882.593 411.404 L1035.258 411.404 L1035.258 444.413 L882.593 444.413 Z M882.593 312.378 L1008.026 308.252 L1008.026 246.361 L882.593 246.361 Z" fill="currentColor"/>
+      
+            <path class="logo-word" d="M1090.96 444.413 L1090.96 155.587 L1128.095 155.587 L1128.095 213.352 L1262.192 213.352 L1299.327 250.487 L1299.327 407.278 L1262.192 444.413 Z M1128.095 411.404 L1262.192 411.404 L1262.192 246.361 L1128.095 246.361 Z" fill="currentColor"/>
+      
+            <polygon class="logo-word" points="1553.08,213.352 1553.08,444.413 1383.911,444.413 1346.777,407.278 1346.777,213.352 1383.911,213.352 1383.911,411.404 1515.946,411.404 1515.946,213.352" fill="currentColor"/>
+      
+            <rect class="logo-word" x="1602.593" y="155.587" width="37.135" height="288.826" fill="currentColor"/>
+      
+            <path class="logo-word" d="M1685.115 407.278 L1685.115 312.378 L1850.158 308.252 L1850.158 246.361 L1693.367 246.361 L1693.367 213.352 L1850.158 213.352 L1887.293 250.487 L1887.293 444.413 L1722.25 444.413 Z M1722.25 345.387 L1722.25 411.404 L1850.158 411.404 L1850.158 337.135 Z" fill="currentColor"/>
+    
+          </g>
+          <g aria-hidden="true">
+            <path d="M445.425 233.839 C445.055 256.28 436.066 274.915 419.254 289.588 C411.306 296.524 402.584 302.561 394.363 309.203 C384.721 316.994 375.096 324.828 368.955 335.989 C364.098 344.809 362.645 354.173 364.055 364.033 C366.815 383.316 361.855 400.558 350.02 415.797 C339.469 429.375 325.493 438.499 309.955 445.424 C308.05 446.273 306.101 447.03 303.422 448.141 C306.455 443.192 309.188 438.946 311.719 434.574 C318.323 423.157 321.704 411 319.706 397.722 C318.519 389.849 314.567 383.273 309.601 377.24 C309.28 376.854 308.567 376.788 308.376 376.707 C304.8 384.176 301.702 391.668 297.744 398.669 C290.106 412.192 279.13 422.907 267.583 433.12 C259.988 439.838 252.301 446.573 245.561 454.108 C237.612 462.987 232.908 473.702 230.856 485.625 C228.874 497.123 230.594 508.028 233.714 518.758 C206.71 477.371 207.135 453.095 213.608 438.2 C222.923 416.755 243.813 417 262.062 388.113 C264.365 384.465 285.75 349.485 276.762 308.626 C265.057 255.409 206.781 214.691 167.332 223.696 C141.63 229.559 139.55 252.959 109.079 257.995 C85.559 261.882 55.382 253.133 44.836 233.496 C37.285 219.433 41.39 202.741 46.66 188.826 C49.938 195.74 53.803 202.18 58.436 208.207 C64.588 216.216 71.546 223.462 80.257 228.563 C96.274 237.938 114.316 235.619 128.607 223.005 C139.621 213.276 146.96 201.097 151.538 187.41 C154.037 179.94 156.335 172.4 158.578 164.838 C169.287 155.033 185.995 144.052 208.164 142.577 C211.273 142.37 242.136 140.785 265.873 162.176 C290.748 184.595 280.17 207.341 311.061 245.473 C326.479 264.506 338.565 270.5 342.093 272.15 C347.123 274.496 374.649 287.361 400.891 273.783 C427.35 260.091 436.349 227.877 433.012 204.641 C431.988 197.531 429.811 191.21 427.012 185.602 C427.197 185.194 427.377 184.775 427.557 184.361 C428.041 183.24 428.509 182.113 429.348 180.131 C432.342 186.027 435.288 191.27 437.727 196.736 C442.98 208.517 445.637 220.947 445.425 233.839 Z" fill="url(#nebula-logo-h-g1)"/>
+      
+            <path d="M400.891 273.783 C374.649 287.361 347.123 274.496 342.093 272.15 C338.565 270.5 326.479 264.506 311.061 245.473 C280.17 207.341 290.748 184.595 265.873 162.176 C242.136 140.785 211.273 142.37 208.164 142.577 C185.995 144.052 169.287 155.033 158.578 164.838 C161.196 156.013 163.733 147.166 166.418 138.363 C171.034 123.222 176.511 108.446 186.681 95.974 C199.829 79.837 216.88 72.084 237.694 72.645 C263.45 73.336 281.553 86.141 293.786 108.174 C300.711 120.653 304.751 134.203 308.545 147.857 C313.603 166.079 318.035 184.546 327.061 201.38 C332.887 212.241 340.095 222.057 351.043 228.356 C366.701 237.361 381.841 236.033 396.301 225.471 C410.44 215.154 420.044 201.375 427.012 185.602 C429.811 191.21 431.988 197.531 433.012 204.641 C436.349 227.877 427.35 260.091 400.891 273.783 Z" fill="url(#nebula-logo-h-g2)"/>
+      
+            <path d="M262.062 388.113 C243.813 417 222.923 416.755 213.608 438.2 C207.135 453.095 206.71 477.371 233.714 518.758 C234.591 521.764 235.57 524.758 236.616 527.747 C236.779 528.22 237.046 528.661 237.193 529.146 C237.302 529.522 237.302 529.935 237.421 530.921 C234.101 529.135 231.03 527.649 228.128 525.874 C225.232 524.105 222.477 522.101 219.722 520.108 C206.999 510.929 196.649 499.54 189.12 485.815 C180.344 469.814 176.239 452.66 178.379 434.334 C179.108 428.073 180.333 421.867 181.297 415.628 C183.322 402.551 182.881 389.528 179.696 376.712 C177.654 368.519 174.508 360.684 169.967 353.476 C169.042 352.006 168.421 351.473 166.706 352.834 C156.629 360.826 148.49 370.244 144.368 382.646 C140.574 394.09 141.194 405.561 144.722 416.934 C145.991 421.039 147.624 425.035 149.372 429.854 C135.843 422.33 125.003 413.254 117.926 400.308 C112.345 390.1 110.44 379.222 111.953 367.566 C112.824 360.853 113.271 353.944 112.726 347.215 C111.79 335.728 105.355 326.914 96.355 320.277 C85.848 312.53 74.916 305.371 64.093 298.059 C51.898 289.811 41.624 279.853 34.944 266.515 C28.329 253.318 26.103 239.408 27.458 224.752 C28.885 209.356 33.839 195.261 42.114 182.271 C42.381 181.862 42.67 181.47 43.165 180.752 C44.254 183.512 45.413 186.201 46.66 188.82 C46.66 188.826 46.66 188.826 46.66 188.826 C41.39 202.741 37.285 219.433 44.836 233.496 C55.382 253.133 85.559 261.882 109.079 257.995 C139.55 252.959 141.63 229.559 167.332 223.696 C206.781 214.691 265.057 255.409 276.762 308.626 C285.75 349.485 264.365 384.465 262.062 388.113 Z" fill="url(#nebula-logo-h-g3)"/>
+    
+          </g>
+        </svg>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary">
+        <a href="#workspace">Workspace</a>
+        <a href="#focus">Pomodoro</a>
+        <a href="#themes">Themes</a>
+        <a href="#install">Install</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="icon-button header-github" href="https://github.com/guimaeduardo/nebula" target="_blank" rel="noopener noreferrer" aria-label="Nebula on GitHub (opens in a new tab)">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+        </a>
+        <button class="appearance-toggle" id="appearance-toggle" type="button" aria-pressed="false" aria-label="Light mode">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+          <span class="toggle-text" aria-hidden="true">Light mode</span>
+        </button>
+        <a class="btn btn--primary btn--sm" href="https://github.com/guimaeduardo/nebula/releases/latest" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+          Download
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Hero -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap">
+        <div class="hero-copy reveal">
+          <p class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Nebula v0.1.2
+            <span class="eyebrow-sep" aria-hidden="true">·</span>
+            Desktop workspace
+          </p>
+
+          <figure class="hero-graph" id="hero-graph" aria-labelledby="hero-graph-caption">
+            <svg class="graph-canvas" id="graph-canvas" role="group" aria-labelledby="hero-graph-caption" focusable="false"></svg>
+            <figcaption class="sr-only" id="hero-graph-caption">Nebula concept graph linking Notes, Daily Note, Wikilinks, Tags, Kanban, Board, Calendar, Graph, Pomodoro, and Local Files. Hover or focus a node to highlight its direct connections, or drag a node to move it and its neighbors.</figcaption>
+          </figure>
+
+          <h1 id="hero-title">A local-first desktop workspace for notes, plans, and projects.</h1>
+          <p class="lede">
+            Markdown notes, Kanban, visual canvases, calendar, graph, and Pomodoro — saved as plain <code>.md</code> and <code>.json</code> files you own and can always access.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn--primary" href="https://github.com/guimaeduardo/nebula/releases/latest" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Download Nebula v0.1.2
+            </a>
+            <a class="btn btn--ghost" href="#install">
+              Install with Gear Lever
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </div>
+          <ul class="hero-facts" aria-label="Nebula at a glance">
+            <li><span>Stack</span> Tauri + Svelte</li>
+            <li><span>Storage</span> Markdown + JSON on disk</li>
+            <li><span>Themes</span> Six built-in themes</li>
+          </ul>
+        </div>
+
+        <figure class="hero-shot reveal">
+          <a class="shot-link" href="./assets/hero-notes.png" data-gallery="workspace" data-title="Notes &amp; Markdown editor" data-fit="cover" aria-label="Open larger preview of the Notes and Markdown editor screenshot" data-caption="Each note is a plain Markdown file with live preview: write headings, lists, checklists, and formatting inline, type [[ to open wikilink autocomplete, and add #tags for organization. The Probe panel lists outgoing links, backlinks, and file tags, and the editor autosaves after a short pause." data-alt="Nebula Markdown editor showing a daily note with [[wikilinks]] and #tags, a file sidebar on the left, and a Probe panel with outgoing links, backlinks, and file tags on the right.">
+            <span class="frame frame--cover frame--hero">
+              <img src="./assets/hero-notes.png" width="1877" height="894" alt="Nebula Markdown editor showing a daily note with [[wikilinks]] and #tags, a file sidebar on the left, and a Probe panel with outgoing links, backlinks, and file tags on the right." fetchpriority="high" decoding="async">
+            </span>
+            <span class="shot-open" aria-hidden="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+              Inspect
+            </span>
+          </a>
+          <figcaption>
+            <span class="fig-label">Notes &amp; Markdown editor</span>
+            Markdown live preview with [[wikilinks]], #tags, outgoing links and backlinks in the Probe panel, and the Pomodoro timer in the sidebar.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Workspace showcase -->
+    <section class="section" id="workspace" aria-labelledby="workspace-title">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="kicker">Workspace modules</p>
+          <h2 id="workspace-title">Graph, Kanban, visual boards, and calendar.</h2>
+          <p>
+            Each image below is a screenshot of Nebula’s interface with example content. Notes are stored as Markdown files; projects, Kanban boards, visual canvases, and graph views are saved as JSON in the same workspace.
+          </p>
+        </header>
+
+        <div class="showcase-grid">
+          <article class="shot-card shot-card--wide shot-card--graph reveal" data-optional aria-labelledby="shot-graph-title">
+            <a class="shot-link" href="./assets/graph.png" data-gallery="workspace" data-title="Graph — interactive node map" data-fit="cover" aria-label="Open larger preview of the Graph screenshot" data-caption="An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board." data-alt="Node graph with violet note nodes, amber Kanban card nodes, green board diamonds, and connecting edges, with Notes, Kanbans, Boards, and Tag filters above.">
+              <span class="frame frame--cover frame--graph frame--16x9">
+                <img src="./assets/graph.png" width="1360" height="791" alt="Node graph with violet note nodes, amber Kanban card nodes, green board diamonds, and connecting edges, with Notes, Kanbans, Boards, and Tag filters above." loading="lazy" decoding="async">
+                <span class="frame-fallback" role="status">
+                  <svg class="fallback-graphic" viewBox="0 0 92 46" aria-hidden="true" focusable="false">
+                    <path d="M12 30 30 14l22 18 28-20" fill="none" stroke="var(--line-strong)" stroke-width="1.5"/>
+                    <path d="M30 14 52 32l28-20" fill="none" stroke="var(--line-strong)" stroke-width="1.5"/>
+                    <circle cx="12" cy="30" r="4.5" fill="var(--violet)"/>
+                    <circle cx="30" cy="14" r="4" fill="var(--gold)"/>
+                    <circle cx="52" cy="32" r="4.5" fill="var(--violet)"/>
+                    <rect x="75.5" y="7.5" width="9" height="9" rx="1.5" transform="rotate(45 80 12)" fill="#54cf9a"/>
+                  </svg>
+                  <span>
+                    <strong>Graph preview unavailable.</strong>
+                    <small>The node graph still ships inside Nebula — this screenshot just isn’t in the preview folder.</small>
+                  </span>
+                </span>
+              </span>
+              <span class="shot-open" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+                Inspect
+              </span>
+            </a>
+            <div class="shot-copy">
+              <h3 id="shot-graph-title"><span class="shot-index" aria-hidden="true">01</span>Graph</h3>
+              <p>An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board.</p>
+            </div>
+          </article>
+
+          <article class="shot-card shot-card--kanban reveal" aria-labelledby="shot-kanban-title">
+            <a class="shot-link" href="./assets/kanban.png" data-gallery="workspace" data-title="Kanban board" data-fit="cover" aria-label="Open larger preview of the Kanban screenshot" data-caption="Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, #tags, optional colors, and links to Markdown notes." data-alt="Kanban board with Backlog, In Progress, In Review, and Done columns containing colored task cards with checklists, due dates, tags, and linked notes.">
+              <span class="frame frame--cover frame--16x10">
+                <img src="./assets/kanban.png" width="1197" height="736" alt="Kanban board with Backlog, In Progress, In Review, and Done columns containing colored task cards with checklists, due dates, tags, and linked notes." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-open" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+                Inspect
+              </span>
+            </a>
+            <div class="shot-copy">
+              <h3 id="shot-kanban-title"><span class="shot-index" aria-hidden="true">02</span>Kanban</h3>
+              <p>Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, <code>#tags</code>, optional colors, and links to Markdown notes.</p>
+            </div>
+          </article>
+
+          <article class="shot-card shot-card--wide shot-card--board reveal" aria-labelledby="shot-board-title">
+            <a class="shot-link" href="./assets/board.png" data-gallery="workspace" data-title="Visual Boards — canvas map" data-fit="cover" aria-label="Open larger preview of the Visual Boards screenshot" data-caption="Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry #tags." data-alt="Visual board canvas with note cards connected by labeled arrows and a reference image block embedded on the grid.">
+              <span class="frame frame--cover frame--panorama">
+                <img src="./assets/board.png" width="1243" height="514" alt="Visual board canvas with note cards connected by labeled arrows and a reference image block embedded on the grid." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-open" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+                Inspect
+              </span>
+            </a>
+            <div class="shot-copy">
+              <h3 id="shot-board-title"><span class="shot-index" aria-hidden="true">03</span>Visual Boards</h3>
+              <p>Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry <code>#tags</code>.</p>
+            </div>
+          </article>
+
+          <article class="shot-card shot-card--wide shot-card--calendar reveal" aria-labelledby="shot-calendar-title">
+            <a class="shot-link" href="./assets/calendar.png" data-gallery="workspace" data-title="Calendar — month and week view" data-fit="cover" aria-label="Open larger preview of the Calendar screenshot" data-caption="Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date." data-alt="Calendar month view with dated notes, Kanban cards, and milestones across the grid and a selected-day panel offering actions to create a note, card, or event.">
+              <span class="frame frame--cover frame--panorama">
+                <img src="./assets/calendar.png" width="1863" height="752" alt="Calendar month view with dated notes, Kanban cards, and milestones across the grid and a selected-day panel offering actions to create a note, card, or event." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-open" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+                Inspect
+              </span>
+            </a>
+            <div class="shot-copy">
+              <h3 id="shot-calendar-title"><span class="shot-index" aria-hidden="true">04</span>Calendar</h3>
+              <p>Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Focus & Pomodoro -->
+    <section class="section" id="focus" aria-labelledby="focus-title">
+      <div class="wrap">
+        <div class="focus-panel reveal">
+          <div class="focus-copy">
+            <p class="kicker">Pomodoro timer</p>
+            <h2 id="focus-title">A Pomodoro timer built into the sidebar.</h2>
+            <p>Nebula includes a Pomodoro timer for focus sessions and breaks. It stays in the sidebar while you write notes or edit boards, and it can run on its own or be linked to a note or Kanban card.</p>
+            <ul class="focus-points">
+              <li>
+                <span class="focus-bullet" aria-hidden="true"><svg class="icon"><use href="#i-timer"/></svg></span>
+                <div>
+                  <strong>Configurable focus and break sessions</strong>
+                  <p>Run Focus, Short, and Long sessions. The panel shows the remaining time, start/pause and reset controls, and the active session type.</p>
+                </div>
+              </li>
+              <li>
+                <span class="focus-bullet" aria-hidden="true"><svg class="icon"><use href="#i-panel"/></svg></span>
+                <div>
+                  <strong>Persistent sidebar access</strong>
+                  <p>The timer stays visible while notes, boards, and other workspace views are open, so starting or pausing a session does not interrupt editing.</p>
+                </div>
+              </li>
+              <li>
+                <span class="focus-bullet" aria-hidden="true"><svg class="icon"><use href="#i-link"/></svg></span>
+                <div>
+                  <strong>Optional note and card linking</strong>
+                  <p>Run the timer standalone or link it to a note or Kanban card. Completed sessions are recorded in the linked item’s history and appear on the Calendar.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <figure class="focus-media">
+            <a class="shot-link" href="./assets/pomodoro.png" data-gallery="workspace" data-title="Pomodoro timer" data-fit="contain" data-surface="#1c1c24" data-glow="rgba(255, 128, 110, 0.34)" aria-label="Open larger preview of the Pomodoro screenshot" data-caption="Pomodoro panel in its idle state: a 30:00 focus session, start and reset controls, Focus/Short/Long tabs, and a slot for linking a task." data-alt="Nebula Pomodoro widget showing 30:00 on the Focus tab, with start and reset buttons, Short and Long tabs, and a No linked task row.">
+              <span class="frame frame--contain frame--4x3 frame--pomodoro">
+                <img src="./assets/pomodoro.png" width="256" height="186" alt="Nebula Pomodoro widget showing 30:00 on the Focus tab, with start and reset buttons, Short and Long tabs, and a No linked task row." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-open" aria-hidden="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+                Inspect
+              </span>
+            </a>
+            <figcaption>Pomodoro panel in its idle state: 30:00 Focus, start and reset controls, Short and Long tabs, and a task-link slot.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Themes gallery -->
+    <section class="section section--themes" id="themes" aria-labelledby="themes-title">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="kicker">Themes</p>
+          <h2 id="themes-title">Six built-in color themes.</h2>
+          <p>Each theme changes Nebula’s color palette through CSS custom properties while keeping the same layout and behavior. The screenshots below show the same Probe panel in all six themes; select any card to inspect it at full size.</p>
+        </header>
+
+        <div class="theme-grid">
+          <a class="theme-card reveal" href="./assets/theme1.png" data-gallery="themes" data-title="Void" data-surface="#1c1c24" data-glow="rgba(124, 108, 255, 0.32)" aria-label="Open larger preview of the Void theme" data-caption="Void — the default dark theme: charcoal surfaces with a soft violet accent on links, backlinks, and tags." data-alt="Void theme showing a Probe panel with outgoing links and backlinks on dark charcoal surfaces with violet accents.">
+            <span class="frame frame--contain frame--theme" style="--theme-surface: #1c1c24; --theme-glow: rgba(124, 108, 255, 0.32);">
+              <img src="./assets/theme1.png" width="287" height="553" alt="Void theme showing a Probe panel with outgoing links and backlinks on dark charcoal surfaces with violet accents." loading="lazy" decoding="async">
+            </span>
+            <span class="theme-meta">
+              <span class="theme-dot" style="--theme-dot: #8c7bff; --theme-dot-soft: rgba(140, 123, 255, 0.18);" aria-hidden="true"></span>
+              <span class="theme-name">Void</span>
+              <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
+            </span>
+          </a>
+
+          <a class="theme-card reveal" href="./assets/theme2.png" data-gallery="themes" data-title="Zenith" data-surface="#fbfbfd" data-glow="rgba(100, 89, 216, 0.24)" aria-label="Open larger preview of the Zenith theme" data-caption="Zenith — a light theme with off-white surfaces, dark text, and indigo accents on links and backlinks." data-alt="Zenith theme showing a Probe panel with outgoing links and backlinks on bright off-white surfaces with indigo accents.">
+            <span class="frame frame--contain frame--theme" style="--theme-surface: #fbfbfd; --theme-glow: rgba(100, 89, 216, 0.24);">
+              <img src="./assets/theme2.png" width="291" height="550" alt="Zenith theme showing a Probe panel with outgoing links and backlinks on bright off-white surfaces with indigo accents." loading="lazy" decoding="async">
+            </span>
+            <span class="theme-meta">
+              <span class="theme-dot" style="--theme-dot: #6459d8; --theme-dot-soft: rgba(100, 89, 216, 0.16);" aria-hidden="true"></span>
+              <span class="theme-name">Zenith</span>
+              <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
+            </span>
+          </a>
+
+          <a class="theme-card reveal" href="./assets/theme3.png" data-gallery="themes" data-title="Abyss" data-surface="#14202f" data-glow="rgba(73, 147, 255, 0.32)" aria-label="Open larger preview of the Abyss theme" data-caption="Abyss — a deep navy theme with blue accents on links, backlinks, and tags." data-alt="Abyss theme showing a Probe panel with outgoing links and backlinks on deep navy surfaces with blue accents.">
+            <span class="frame frame--contain frame--theme" style="--theme-surface: #14202f; --theme-glow: rgba(73, 147, 255, 0.32);">
+              <img src="./assets/theme3.png" width="288" height="546" alt="Abyss theme showing a Probe panel with outgoing links and backlinks on deep navy surfaces with blue accents." loading="lazy" decoding="async">
+            </span>
+            <span class="theme-meta">
+              <span class="theme-dot" style="--theme-dot: #57a8ff; --theme-dot-soft: rgba(87, 168, 255, 0.18);" aria-hidden="true"></span>
+              <span class="theme-name">Abyss</span>
+              <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
+            </span>
+          </a>
+
+          <a class="theme-card reveal" href="./assets/theme4.png" data-gallery="themes" data-title="Emerald" data-surface="#16231c" data-glow="rgba(59, 204, 132, 0.3)" aria-label="Open larger preview of the Emerald theme" data-caption="Emerald — a dark forest-green theme with mint-green accents on links, backlinks, and tags." data-alt="Emerald theme showing a Probe panel with outgoing links and backlinks on dark forest-green surfaces with mint accents.">
+            <span class="frame frame--contain frame--theme" style="--theme-surface: #16231c; --theme-glow: rgba(59, 204, 132, 0.3);">
+              <img src="./assets/theme4.png" width="287" height="549" alt="Emerald theme showing a Probe panel with outgoing links and backlinks on dark forest-green surfaces with mint accents." loading="lazy" decoding="async">
+            </span>
+            <span class="theme-meta">
+              <span class="theme-dot" style="--theme-dot: #4fd39a; --theme-dot-soft: rgba(79, 211, 154, 0.18);" aria-hidden="true"></span>
+              <span class="theme-name">Emerald</span>
+              <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
+            </span>
+          </a>
+
+          <a class="theme-card reveal" href="./assets/theme5.png" data-gallery="themes" data-title="Mars" data-surface="#25191c" data-glow="rgba(255, 107, 107, 0.28)" aria-label="Open larger preview of the Mars theme" data-caption="Mars — a dark oxblood theme with coral-red accents on links, backlinks, and tags." data-alt="Mars theme showing a Probe panel with outgoing links and backlinks on dark oxblood surfaces with coral-red accents.">
+            <span class="frame frame--contain frame--theme" style="--theme-surface: #25191c; --theme-glow: rgba(255, 107, 107, 0.28);">
+              <img src="./assets/theme5.png" width="290" height="549" alt="Mars theme showing a Probe panel with outgoing links and backlinks on dark oxblood surfaces with coral-red accents." loading="lazy" decoding="async">
+            </span>
+            <span class="theme-meta">
+              <span class="theme-dot" style="--theme-dot: #ff7d7d; --theme-dot-soft: rgba(255, 125, 125, 0.18);" aria-hidden="true"></span>
+              <span class="theme-name">Mars</span>
+              <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
+            </span>
+          </a>
+
+          <a class="theme-card reveal" href="./assets/theme6.png" data-gallery="themes" data-title="Supernova" data-surface="#fffaef" data-glow="rgba(204, 140, 42, 0.3)" aria-label="Open larger preview of the Supernova theme" data-caption="Supernova — a warm parchment theme with amber accents on links, backlinks, and tags." data-alt="Supernova theme showing a Probe panel with outgoing links and backlinks on warm cream surfaces with amber accents.">
+            <span class="frame frame--contain frame--theme" style="--theme-surface: #fffaef; --theme-glow: rgba(204, 140, 42, 0.3);">
+              <img src="./assets/theme6.png" width="289" height="558" alt="Supernova theme showing a Probe panel with outgoing links and backlinks on warm cream surfaces with amber accents." loading="lazy" decoding="async">
+            </span>
+            <span class="theme-meta">
+              <span class="theme-dot" style="--theme-dot: #e7a23c; --theme-dot-soft: rgba(231, 162, 60, 0.18);" aria-hidden="true"></span>
+              <span class="theme-name">Supernova</span>
+              <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
+            </span>
+          </a>
+        </div>
+
+        <p class="themes-foot reveal">
+          <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+          Select any theme to open a larger preview. Use the arrow keys to move between themes, or Escape to close.
+        </p>
+      </div>
+    </section>
+
+    <!-- Distribution & updates -->
+    <section class="section" id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="kicker">Install &amp; updates</p>
+          <h2 id="install-title">Install Nebula or update it with Gear Lever.</h2>
+          <p>Nebula v0.1.2 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags.</p>
+        </header>
+
+        <div class="install-grid">
+          <article class="install-card install-card--release reveal" aria-labelledby="release-title">
+            <div class="install-head">
+              <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"/></svg></span>
+              <div>
+                <p class="install-overline">Direct download</p>
+                <h3 id="release-title">GitHub Releases</h3>
+              </div>
+              <span class="pill pill--gold">v0.1.2</span>
+            </div>
+            <p>Each release is cut from a <code>v*</code> tag and ships the Linux builds plus checksums. Pick the format that fits your system:</p>
+            <ul class="asset-list" aria-label="Release assets">
+              <li><code>.AppImage</code><span>portable build</span></li>
+              <li><code>.deb</code><span>Debian / Ubuntu</span></li>
+              <li><code>.rpm</code><span>Fedora / openSUSE</span></li>
+              <li><code>SHA256SUMS.txt</code><span>checksums</span></li>
+            </ul>
+            <p class="field-label" id="chmod-label">Make the AppImage executable, then launch it</p>
+            <div class="code-row">
+              <code id="chmod-command">chmod +x Nebula_0.1.2_amd64.AppImage</code>
+              <button class="copy-btn" type="button" data-copy-target="chmod-command" data-copy-name="chmod command" aria-label="Copy chmod command">
+                <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
+                <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
+                <span class="copy-label">Copy</span>
+              </button>
+            </div>
+            <div class="install-actions">
+              <a class="btn btn--primary" href="https://github.com/guimaeduardo/nebula/releases/latest" target="_blank" rel="noopener noreferrer">
+                Open GitHub Releases
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+              </a>
+              <a class="btn btn--ghost" href="https://github.com/guimaeduardo/nebula/releases/tag/v0.1.2" target="_blank" rel="noopener noreferrer">View v0.1.2 release</a>
+            </div>
+          </article>
+
+          <article class="install-card reveal" aria-labelledby="gearlever-title">
+            <div class="install-head">
+              <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-panel"/></svg></span>
+              <div>
+                <p class="install-overline">Automatic AppImage updates</p>
+                <h3 id="gearlever-title">Gear Lever</h3>
+              </div>
+              <span class="pill">AppImage</span>
+            </div>
+            <p>Gear Lever manages AppImages and can check GitHub Releases for newer Nebula versions. Once the AppImage is added, configure its update source with these values:</p>
+            <ol class="install-steps">
+              <li>
+                <span class="step-num" aria-hidden="true">1</span>
+                <div>
+                  <strong>Install Gear Lever</strong>
+                  <p>Get it from your software center or <a href="https://gearlever.mijorus.it/" target="_blank" rel="noopener noreferrer">gearlever.mijorus.it</a>.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num" aria-hidden="true">2</span>
+                <div>
+                  <strong>Add the Nebula AppImage</strong>
+                  <p>Download <code>Nebula_0.1.2_amd64.AppImage</code> from Releases and open it with Gear Lever.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num" aria-hidden="true">3</span>
+                <div>
+                  <strong>Configure GitHub updates</strong>
+                  <p>Open the app’s update management, choose GitHub Releases as the source, and enter these values:</p>
+                </div>
+              </li>
+            </ol>
+
+            <dl class="config-list">
+              <div class="config-row">
+                <dt>Repository</dt>
+                <dd>
+                  <code id="gear-repo">guimaeduardo/nebula</code>
+                  <button class="copy-btn" type="button" data-copy-target="gear-repo" data-copy-name="repository" aria-label="Copy repository">
+                    <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
+                    <span class="copy-label">Copy</span>
+                  </button>
+                </dd>
+              </div>
+              <div class="config-row">
+                <dt>Release file</dt>
+                <dd>
+                  <code id="gear-file">Nebula_*_amd64.AppImage</code>
+                  <button class="copy-btn" type="button" data-copy-target="gear-file" data-copy-name="release file name" aria-label="Copy release file name">
+                    <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
+                    <span class="copy-label">Copy</span>
+                  </button>
+                </dd>
+              </div>
+              <div class="config-row config-row--tags">
+                <dt>Release tags</dt>
+                <dd>
+                  <code>v*</code>
+                  <span>stable tags such as <code>v0.1.2</code>; pre-releases use <code>v*-*</code></span>
+                </dd>
+              </div>
+            </dl>
+            <p class="install-note">Releases are published from <code>v*</code> tags. Turn on “Allow pre-releases” in Gear Lever only if you also want builds from tags such as <code>v*-*</code>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="closing-brand">
+      <a class="closing-brand__link" href="#top" aria-label="Nebula — back to top">
+          <svg class="closing-logo" viewBox="0 0 396.85 595.276" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="nebula-logo-v-g1" x1="68.127" y1="409.236" x2="0.965" y2="62.075" gradientUnits="userSpaceOnUse">
+                <stop offset="0.1011" class="logo-stop-a"/>
+                <stop offset="0.7326" class="logo-stop-b"/>
+              </linearGradient>
+              <linearGradient id="nebula-logo-v-g2" x1="130.561" y1="50.315" x2="370.899" y2="50.315" gradientUnits="userSpaceOnUse">
+                <stop offset="0" class="logo-stop-a"/>
+                <stop offset="0.718" class="logo-stop-b"/>
+              </linearGradient>
+              <linearGradient id="nebula-logo-v-g3" x1="179.539" y1="164.175" x2="331.842" y2="323.003" gradientUnits="userSpaceOnUse">
+                <stop offset="0" class="logo-stop-a"/>
+                <stop offset="0.8436" class="logo-stop-b"/>
+              </linearGradient>
+            </defs>
+            <g aria-hidden="true">
+              <polygon points="10.494,565.525 10.494,484.439 25.321,484.439 64.938,553.362 64.938,484.439 75.363,484.439 75.363,565.525 60.536,565.525 20.92,496.601 20.92,565.525" class="logo-word" fill="currentColor"/>
+      
+              <path d="M88.684 555.099 L88.684 511.081 L99.11 500.656 L144.286 500.656 L144.286 536.565 L99.11 536.565 L99.11 556.258 L141.969 556.258 L141.969 565.525 L99.11 565.525 Z M99.11 528.457 L134.324 527.298 L134.324 509.923 L99.11 509.923 Z" class="logo-word" fill="currentColor"/>
+      
+              <path d="M157.607 565.525 L157.607 484.439 L168.033 484.439 L168.033 500.656 L205.68 500.656 L216.105 511.081 L216.105 555.099 L205.68 565.525 Z M168.033 556.258 L205.68 556.258 L205.68 509.923 L168.033 509.923 Z" class="logo-word" fill="currentColor"/>
+      
+              <polygon points="287.345,500.656 287.345,565.525 239.852,565.525 229.427,555.099 229.427,500.656 239.852,500.656 239.852,556.258 276.92,556.258 276.92,500.656" class="logo-word" fill="currentColor"/>
+      
+              <rect x="301.246" y="484.439" width="10.425" height="81.086" class="logo-word" fill="currentColor"/>
+      
+              <path d="M324.413 555.099 L324.413 528.457 L370.748 527.298 L370.748 509.923 L326.73 509.923 L326.73 500.656 L370.748 500.656 L381.173 511.081 L381.173 565.525 L334.838 565.525 Z M334.838 537.724 L334.838 556.258 L370.748 556.258 L370.748 535.407 Z" class="logo-word" fill="currentColor"/>
+    
+            </g>
+            <g aria-hidden="true">
+              <path d="M381.163 192.455 C380.839 212.061 372.987 228.342 358.299 241.16 C351.355 247.22 343.735 252.495 336.553 258.297 C328.13 265.104 319.72 271.948 314.355 281.699 C310.113 289.404 308.843 297.585 310.075 306.198 C312.486 323.045 308.153 338.109 297.813 351.422 C288.595 363.284 276.385 371.256 262.811 377.306 C261.146 378.048 259.443 378.709 257.103 379.679 C259.752 375.356 262.14 371.646 264.352 367.826 C270.121 357.852 273.075 347.231 271.329 335.631 C270.292 328.753 266.839 323.007 262.502 317.737 C262.221 317.4 261.598 317.343 261.431 317.271 C258.306 323.797 255.6 330.342 252.142 336.458 C245.469 348.273 235.88 357.634 225.792 366.556 C219.157 372.426 212.441 378.309 206.553 384.892 C199.608 392.65 195.499 402.01 193.706 412.427 C191.974 422.472 193.477 431.999 196.203 441.374 C172.611 405.216 172.982 384.007 178.638 370.994 C186.776 352.259 205.026 352.473 220.969 327.236 C222.981 324.049 241.664 293.489 233.811 257.793 C223.585 211.3 172.673 175.727 138.209 183.594 C115.754 188.717 113.937 209.159 87.316 213.559 C66.768 216.955 40.404 209.312 31.191 192.156 C24.594 179.87 28.18 165.287 32.784 153.13 C35.648 159.17 39.025 164.797 43.072 170.062 C48.447 177.059 54.526 183.39 62.136 187.846 C76.129 196.037 91.891 194.011 104.377 182.99 C113.999 174.49 120.411 163.851 124.411 151.893 C126.594 145.367 128.601 138.78 130.561 132.173 C139.916 123.607 154.514 114.014 173.881 112.725 C176.597 112.544 203.561 111.16 224.299 129.847 C246.03 149.434 236.789 169.306 263.776 202.62 C277.246 219.248 287.805 224.484 290.887 225.926 C295.282 227.976 319.33 239.215 342.256 227.353 C365.372 215.39 373.234 187.247 370.318 166.947 C369.424 160.735 367.522 155.213 365.077 150.314 C365.239 149.957 365.396 149.591 365.553 149.23 C365.976 148.25 366.385 147.265 367.117 145.534 C369.733 150.685 372.307 155.265 374.437 160.041 C379.027 170.333 381.348 181.192 381.163 192.455 Z" fill="url(#nebula-logo-v-g1)"/>
+      
+              <path d="M342.256 227.353 C319.33 239.215 295.282 227.976 290.887 225.926 C287.805 224.484 277.246 219.248 263.776 202.62 C236.789 169.306 246.03 149.434 224.299 129.847 C203.561 111.16 176.597 112.544 173.881 112.725 C154.514 114.014 139.916 123.607 130.561 132.173 C132.848 124.463 135.065 116.734 137.41 109.043 C141.443 95.816 146.228 82.907 155.113 72.01 C166.599 57.912 181.496 51.139 199.68 51.629 C222.182 52.233 237.997 63.42 248.684 82.669 C254.734 93.571 258.264 105.409 261.579 117.338 C265.998 133.258 269.869 149.391 277.755 164.098 C282.844 173.587 289.142 182.162 298.707 187.666 C312.386 195.533 325.614 194.372 338.246 185.145 C350.599 176.131 358.989 164.093 365.077 150.314 C367.522 155.213 369.424 160.735 370.318 166.947 C373.234 187.247 365.372 215.39 342.256 227.353 Z" fill="url(#nebula-logo-v-g2)"/>
+      
+              <path d="M220.969 327.236 C205.026 352.473 186.776 352.259 178.638 370.994 C172.982 384.007 172.611 405.216 196.203 441.374 C196.969 443.999 197.825 446.615 198.738 449.227 C198.881 449.64 199.114 450.026 199.242 450.449 C199.337 450.777 199.337 451.139 199.442 451.999 C196.541 450.439 193.858 449.141 191.323 447.59 C188.792 446.045 186.386 444.294 183.979 442.553 C172.863 434.534 163.822 424.584 157.244 412.593 C149.576 398.614 145.99 383.627 147.859 367.617 C148.497 362.147 149.567 356.725 150.409 351.274 C152.178 339.85 151.793 328.472 149.01 317.276 C147.227 310.118 144.478 303.273 140.511 296.976 C139.702 295.692 139.16 295.226 137.662 296.415 C128.858 303.397 121.747 311.625 118.146 322.46 C114.831 332.458 115.374 342.48 118.456 352.416 C119.564 356.002 120.991 359.493 122.518 363.703 C110.698 357.129 101.228 349.201 95.045 337.89 C90.17 328.972 88.505 319.469 89.827 309.285 C90.588 303.421 90.978 297.385 90.503 291.506 C89.685 281.47 84.063 273.77 76.2 267.972 C67.021 261.203 57.47 254.949 48.014 248.561 C37.36 241.355 28.385 232.656 22.549 221.003 C16.77 209.473 14.824 197.321 16.009 184.517 C17.255 171.066 21.583 158.752 28.813 147.403 C29.046 147.046 29.298 146.704 29.731 146.076 C30.682 148.488 31.695 150.837 32.784 153.125 C32.784 153.13 32.784 153.13 32.784 153.13 C28.18 165.287 24.594 179.87 31.191 192.156 C40.404 209.312 66.768 216.955 87.316 213.559 C113.937 209.159 115.754 188.717 138.209 183.594 C172.673 175.727 223.585 211.3 233.811 257.793 C241.664 293.489 222.981 324.049 220.969 327.236 Z" fill="url(#nebula-logo-v-g3)"/>
+    
+            </g>
+          </svg>
+      </a>
+    </div>
+
+    <div class="wrap">
+      <div class="footer-top">
+        <p class="footer-tagline">Nebula v0.1.2 · Desktop workspace</p>
+        <nav class="footer-nav" aria-label="Project links">
+          <a href="https://github.com/guimaeduardo/nebula" target="_blank" rel="noopener noreferrer">GitHub repository</a>
+          <a href="https://github.com/guimaeduardo/nebula/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/guimaeduardo/nebula/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>Notes and workspace data stay in .md and .json files on disk.</p>
+        <a href="#top">Back to top <svg class="icon" aria-hidden="true" style="display:inline-block;vertical-align:-2px;width:13px;height:13px;"><use href="#i-arrow-up"/></svg></a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title" aria-describedby="lightbox-caption">
+    <div class="lightbox__shell">
+      <div class="lightbox__bar">
+        <div class="lightbox__heading">
+          <p class="lightbox__eyebrow" id="lightbox-eyebrow">Workspace screenshot</p>
+          <h2 class="lightbox__title" id="lightbox-title">Preview</h2>
+        </div>
+        <div class="lightbox__tools">
+          <span class="lightbox__count" id="lightbox-count" aria-live="polite" aria-atomic="true"></span>
+          <button class="icon-button" id="lightbox-close" type="button" aria-label="Close preview">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="lightbox__stage-wrap">
+        <button class="lightbox__nav" id="lightbox-prev" type="button" aria-label="Previous image">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+        </button>
+        <figure class="lightbox__figure">
+          <div class="lightbox__stage" id="lightbox-stage">
+            <img id="lightbox-image" alt="">
+          </div>
+          <figcaption class="lightbox__caption" id="lightbox-caption"></figcaption>
+        </figure>
+        <button class="lightbox__nav" id="lightbox-next" type="button" aria-label="Next image">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </button>
+      </div>
+
+      <p class="lightbox__hint"><kbd>←</kbd> <kbd>→</kbd> browse <span aria-hidden="true">·</span> <kbd>Esc</kbd> close</p>
+    </div>
+  </dialog>
+
+  <div class="sr-only" id="copy-status" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var root = document.documentElement;
+      var THEME_KEY = 'nebula-landing-theme';
+      var metaTheme = document.getElementById('meta-theme-color');
+      var themeToggle = document.getElementById('appearance-toggle');
+
+      /* Appearance toggle */
+      function applyTheme(theme, persist) {
+        root.dataset.theme = theme;
+        if (themeToggle) {
+          themeToggle.setAttribute('aria-pressed', String(theme === 'light'));
+        }
+        if (metaTheme) {
+          metaTheme.setAttribute('content', theme === 'light' ? '#f3ede2' : '#0c0b11');
+        }
+        if (persist) {
+          try {
+            localStorage.setItem(THEME_KEY, theme);
+          } catch (error) {}
+        }
+      }
+
+      applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark', false);
+
+      if (themeToggle) {
+        themeToggle.addEventListener('click', function () {
+          var next = root.dataset.theme === 'light' ? 'dark' : 'light';
+          applyTheme(next, true);
+        });
+      }
+
+      /* Reveal on scroll */
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var revealItems = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+      if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
+        root.classList.add('reveal-ready');
+        var revealObserver = new IntersectionObserver(function (entries, observer) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+
+        revealItems.forEach(function (item) {
+          revealObserver.observe(item);
+        });
+      }
+
+      /* Interactive hero concept graph */
+      (function initHeroGraph() {
+        var figure = document.getElementById('hero-graph');
+        var svg = document.getElementById('graph-canvas');
+        if (!figure || !svg) {
+          return;
+        }
+
+        var SVG_NS = 'http://www.w3.org/2000/svg';
+        var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+        function prefersReducedMotion() {
+          return !!(motionQuery && motionQuery.matches);
+        }
+
+        function svgEl(tag, className, attrs) {
+          var el = document.createElementNS(SVG_NS, tag);
+          if (className) {
+            el.setAttribute('class', className);
+          }
+          if (attrs) {
+            Object.keys(attrs).forEach(function (key) {
+              el.setAttribute(key, attrs[key]);
+            });
+          }
+          return el;
+        }
+
+        var NODE_DEFS = [
+          { id: 'notes', label: 'Notes', kind: 'gold', r: 5.6, wide: [190, 64, 17], compact: [180, 30, -11] },
+          { id: 'daily', label: 'Daily Note', kind: 'cream', r: 4.4, wide: [88, 30, -11], compact: [40, 30, -11] },
+          { id: 'wikilinks', label: 'Wikilinks', kind: 'violet', r: 4.6, wide: [302, 28, -11], compact: [112, 30, -11] },
+          { id: 'tags', label: 'Tags', kind: 'violet', r: 4.4, wide: [346, 102, 16], compact: [110, 69, 16] },
+          { id: 'localfiles', label: 'Local Files', kind: 'cream', r: 4.6, wide: [80, 102, 16], compact: [42, 69, 16] },
+          { id: 'board', label: 'Board', kind: 'violet', r: 4.8, wide: [528, 30, -11], compact: [252, 30, -11] },
+          { id: 'graph', label: 'Graph', kind: 'violet', r: 5.6, wide: [432, 65, 17], compact: [180, 69, 16] },
+          { id: 'kanban', label: 'Kanban', kind: 'gold', r: 5.4, wide: [616, 64, 17], compact: [250, 69, 16] },
+          { id: 'calendar', label: 'Calendar', kind: 'cream', r: 4.5, wide: [696, 30, -11], compact: [318, 30, -11] },
+          { id: 'pomodoro', label: 'Pomodoro', kind: 'gold', r: 4.5, wide: [520, 102, 16], compact: [316, 69, 16] }
+        ];
+
+        var EDGE_DEFS = [
+          ['localfiles', 'notes'],
+          ['localfiles', 'daily'],
+          ['notes', 'daily'],
+          ['notes', 'wikilinks'],
+          ['notes', 'tags'],
+          ['wikilinks', 'tags'],
+          ['wikilinks', 'graph'],
+          ['tags', 'graph'],
+          ['board', 'graph'],
+          ['board', 'kanban'],
+          ['graph', 'kanban'],
+          ['kanban', 'calendar'],
+          ['kanban', 'pomodoro']
+        ];
+
+        var adjacency = {};
+        NODE_DEFS.forEach(function (def) {
+          adjacency[def.id] = [];
+        });
+        EDGE_DEFS.forEach(function (pair) {
+          adjacency[pair[0]].push(pair[1]);
+          adjacency[pair[1]].push(pair[0]);
+        });
+
+        var labelById = {};
+        NODE_DEFS.forEach(function (def) {
+          labelById[def.id] = def.label;
+        });
+
+        function joinLabels(ids) {
+          var labels = ids.map(function (id) {
+            return labelById[id];
+          });
+          if (labels.length < 2) {
+            return labels.join('');
+          }
+          return labels.slice(0, -1).join(', ') + ', and ' + labels[labels.length - 1];
+        }
+
+        var edgesLayer = svgEl('g', 'graph-edges', { 'aria-hidden': 'true' });
+        var nodesLayer = svgEl('g', 'graph-nodes');
+        svg.appendChild(edgesLayer);
+        svg.appendChild(nodesLayer);
+
+        var nodes = NODE_DEFS.map(function (def) {
+          var group = svgEl('g', 'graph-node graph-node--' + def.kind, {
+            'data-node': def.id,
+            tabindex: '0',
+            role: 'img',
+            'aria-label': def.label + ' — connected to ' + joinLabels(adjacency[def.id])
+          });
+          var hit = svgEl('circle', 'graph-hit', { r: '14' });
+          var halo = svgEl('circle', 'graph-halo', { r: '12' });
+          var focus = svgEl('circle', 'graph-focus', { r: '9.5' });
+          var dot = svgEl('circle', 'graph-dot', { r: String(def.r) });
+          var label = svgEl('text', 'graph-label', { 'aria-hidden': 'true' });
+          label.textContent = def.label;
+          group.appendChild(hit);
+          group.appendChild(halo);
+          group.appendChild(focus);
+          group.appendChild(dot);
+          group.appendChild(label);
+          nodesLayer.appendChild(group);
+          return {
+            id: def.id,
+            label: def.label,
+            def: def,
+            group: group,
+            labelEl: label,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            ax: 0,
+            ay: 0,
+            dy: 0
+          };
+        });
+
+        var nodeById = {};
+        nodes.forEach(function (node) {
+          nodeById[node.id] = node;
+        });
+
+        var edges = EDGE_DEFS.map(function (pair) {
+          var line = svgEl('line', 'graph-edge');
+          edgesLayer.appendChild(line);
+          return { a: nodeById[pair[0]], b: nodeById[pair[1]], el: line, rest: 0 };
+        });
+
+        var width = 760;
+        var height = 132;
+        var compact = false;
+        var activeId = null;
+        var drag = null;
+        var rafId = 0;
+        var lastTime = 0;
+        var resizeFrame = 0;
+
+        function nodeBounds(node) {
+          var perChar = compact ? 2.7 : 3.05;
+          var labelHalf = node.label.length * perChar + 6;
+          var minX = Math.max(14, labelHalf);
+          var maxX = Math.min(width - 14, width - labelHalf);
+          if (maxX < minX) {
+            minX = 14;
+            maxX = width - 14;
+          }
+          return {
+            minX: minX,
+            maxX: maxX,
+            minY: compact ? 21 : 22,
+            maxY: height - (compact ? 24 : 23)
+          };
+        }
+
+        function render() {
+          nodes.forEach(function (node) {
+            node.group.setAttribute('transform', 'translate(' + node.x.toFixed(2) + ' ' + node.y.toFixed(2) + ')');
+          });
+          edges.forEach(function (edge) {
+            edge.el.setAttribute('x1', edge.a.x.toFixed(2));
+            edge.el.setAttribute('y1', edge.a.y.toFixed(2));
+            edge.el.setAttribute('x2', edge.b.x.toFixed(2));
+            edge.el.setAttribute('y2', edge.b.y.toFixed(2));
+          });
+        }
+
+        function layout() {
+          drag = null;
+          figure.classList.remove('is-dragging');
+          if (rafId) {
+            window.cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          lastTime = 0;
+
+          width = Math.round(figure.getBoundingClientRect().width) || 760;
+          compact = width < 560;
+          figure.classList.toggle('is-compact', compact);
+          height = Math.round(figure.getBoundingClientRect().height) || (compact ? 100 : 132);
+          svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+
+          var baseWidth = compact ? 358 : 760;
+          var baseHeight = compact ? 100 : 132;
+          nodes.forEach(function (node) {
+            var base = compact ? node.def.compact : node.def.wide;
+            node.ax = base[0] * width / baseWidth;
+            node.ay = base[1] * height / baseHeight;
+            node.dy = base[2];
+            node.labelEl.setAttribute('y', String(node.dy));
+            node.x = node.ax;
+            node.y = node.ay;
+            node.vx = 0;
+            node.vy = 0;
+          });
+          edges.forEach(function (edge) {
+            var dx = edge.b.ax - edge.a.ax;
+            var dy = edge.b.ay - edge.a.ay;
+            edge.rest = Math.sqrt(dx * dx + dy * dy);
+          });
+          render();
+        }
+
+        function requestTick() {
+          if (!rafId) {
+            rafId = window.requestAnimationFrame(tick);
+          }
+        }
+
+        function tick(now) {
+          rafId = 0;
+          if (prefersReducedMotion()) {
+            drag = null;
+            figure.classList.remove('is-dragging');
+            lastTime = 0;
+            layout();
+            return;
+          }
+
+          var dt = lastTime ? Math.min(32, now - lastTime) : 16;
+          lastTime = now;
+          var step = dt / 16.667;
+          var damping = Math.pow(0.86, step);
+          var anchorK = 0.075 * step;
+          var linkK = 0.018 * step;
+          var moving = false;
+
+          nodes.forEach(function (node) {
+            if (drag && drag.id === node.id) {
+              node.x = drag.x;
+              node.y = drag.y;
+              node.vx = 0;
+              node.vy = 0;
+              moving = true;
+              return;
+            }
+            node.vx += (node.ax - node.x) * anchorK;
+            node.vy += (node.ay - node.y) * anchorK;
+          });
+
+          edges.forEach(function (edge) {
+            var dx = edge.b.x - edge.a.x;
+            var dy = edge.b.y - edge.a.y;
+            var dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
+            var diff = dist - edge.rest;
+            if (!diff) {
+              return;
+            }
+            var force = diff * linkK;
+            var nx = dx / dist;
+            var ny = dy / dist;
+            if (!(drag && drag.id === edge.a.id)) {
+              edge.a.vx += nx * force;
+              edge.a.vy += ny * force;
+            }
+            if (!(drag && drag.id === edge.b.id)) {
+              edge.b.vx -= nx * force;
+              edge.b.vy -= ny * force;
+            }
+          });
+
+          nodes.forEach(function (node) {
+            if (drag && drag.id === node.id) {
+              return;
+            }
+            node.vx *= damping;
+            node.vy *= damping;
+            node.x += node.vx * step;
+            node.y += node.vy * step;
+            var b = nodeBounds(node);
+            if (node.x < b.minX) {
+              node.x = b.minX;
+              node.vx = 0;
+            } else if (node.x > b.maxX) {
+              node.x = b.maxX;
+              node.vx = 0;
+            }
+            if (node.y < b.minY) {
+              node.y = b.minY;
+              node.vy = 0;
+            } else if (node.y > b.maxY) {
+              node.y = b.maxY;
+              node.vy = 0;
+            }
+            if (Math.abs(node.vx) + Math.abs(node.vy) + Math.abs(node.ax - node.x) + Math.abs(node.ay - node.y) > 0.035) {
+              moving = true;
+            }
+          });
+
+          render();
+
+          if (drag || moving) {
+            requestTick();
+          } else {
+            lastTime = 0;
+            nodes.forEach(function (node) {
+              node.x = node.ax;
+              node.y = node.ay;
+              node.vx = 0;
+              node.vy = 0;
+            });
+            render();
+          }
+        }
+
+        function setActive(id) {
+          if (activeId === id) {
+            return;
+          }
+          activeId = id;
+          figure.classList.toggle('has-active', !!id);
+          var neighbors = id ? adjacency[id] : [];
+          nodes.forEach(function (node) {
+            var isActive = node.id === id;
+            var isNeighbor = !!id && neighbors.indexOf(node.id) !== -1;
+            node.group.classList.toggle('is-active', isActive);
+            node.group.classList.toggle('is-neighbor', isNeighbor);
+            node.group.classList.toggle('is-dim', !!id && !isActive && !isNeighbor);
+          });
+          edges.forEach(function (edge) {
+            var activeEdge = !!id && (edge.a.id === id || edge.b.id === id);
+            edge.el.classList.toggle('is-active', activeEdge);
+            edge.el.classList.toggle('is-dim', !!id && !activeEdge);
+          });
+        }
+
+        function maybeDeactivate(node) {
+          window.setTimeout(function () {
+            if (drag && drag.id === node.id) {
+              return;
+            }
+            if (activeId === node.id && !node.group.matches(':hover') && document.activeElement !== node.group) {
+              setActive(null);
+            }
+          }, 40);
+        }
+
+        function eventPoint(event) {
+          var rect = svg.getBoundingClientRect();
+          return {
+            x: (event.clientX - rect.left) * (width / (rect.width || width)),
+            y: (event.clientY - rect.top) * (height / (rect.height || height))
+          };
+        }
+
+        function startDrag(node, event) {
+          if (prefersReducedMotion() || (event.pointerType === 'mouse' && event.button !== 0)) {
+            return;
+          }
+          event.preventDefault();
+          var point = eventPoint(event);
+          var b = nodeBounds(node);
+          drag = {
+            id: node.id,
+            pointerId: event.pointerId,
+            offsetX: node.x - point.x,
+            offsetY: node.y - point.y,
+            x: Math.min(b.maxX, Math.max(b.minX, node.x)),
+            y: Math.min(b.maxY, Math.max(b.minY, node.y))
+          };
+          node.vx = 0;
+          node.vy = 0;
+          setActive(node.id);
+          figure.classList.add('is-dragging');
+          try {
+            node.group.setPointerCapture(event.pointerId);
+          } catch (error) {}
+          lastTime = 0;
+          requestTick();
+        }
+
+        function moveDrag(event) {
+          if (!drag || event.pointerId !== drag.pointerId) {
+            return;
+          }
+          event.preventDefault();
+          var node = nodeById[drag.id];
+          var point = eventPoint(event);
+          var b = nodeBounds(node);
+          drag.x = Math.min(b.maxX, Math.max(b.minX, point.x + drag.offsetX));
+          drag.y = Math.min(b.maxY, Math.max(b.minY, point.y + drag.offsetY));
+          node.x = drag.x;
+          node.y = drag.y;
+          node.vx = 0;
+          node.vy = 0;
+          render();
+        }
+
+        function endDrag(event) {
+          if (!drag || event.pointerId !== drag.pointerId) {
+            return;
+          }
+          var node = nodeById[drag.id];
+          var pointerType = event.pointerType;
+          try {
+            if (node.group.hasPointerCapture && node.group.hasPointerCapture(event.pointerId)) {
+              node.group.releasePointerCapture(event.pointerId);
+            }
+          } catch (error) {}
+          drag = null;
+          figure.classList.remove('is-dragging');
+          lastTime = 0;
+          requestTick();
+          maybeDeactivate(node);
+          if (pointerType === 'touch') {
+            window.setTimeout(function () {
+              if (!drag && activeId === node.id && document.activeElement !== node.group) {
+                setActive(null);
+              }
+            }, 1400);
+          }
+        }
+
+        nodes.forEach(function (node) {
+          node.group.addEventListener('pointerenter', function (event) {
+            if (event.pointerType === 'touch' || drag) {
+              return;
+            }
+            setActive(node.id);
+          });
+          node.group.addEventListener('pointerleave', function (event) {
+            if (event.pointerType === 'touch' || drag) {
+              return;
+            }
+            maybeDeactivate(node);
+          });
+          node.group.addEventListener('focus', function () {
+            setActive(node.id);
+          });
+          node.group.addEventListener('blur', function () {
+            maybeDeactivate(node);
+          });
+          node.group.addEventListener('pointerdown', function (event) {
+            startDrag(node, event);
+          });
+          node.group.addEventListener('touchstart', function (event) {
+            if (!prefersReducedMotion()) {
+              event.preventDefault();
+            }
+          }, { passive: false });
+        });
+
+        window.addEventListener('pointermove', moveDrag, { passive: false });
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+        document.addEventListener('pointerdown', function (event) {
+          if (!drag && event.target && event.target.closest && !event.target.closest('.graph-node')) {
+            setActive(null);
+          }
+        });
+
+        if (motionQuery) {
+          var handleMotionChange = function () {
+            if (!prefersReducedMotion()) {
+              return;
+            }
+            drag = null;
+            figure.classList.remove('is-dragging');
+            if (rafId) {
+              window.cancelAnimationFrame(rafId);
+              rafId = 0;
+            }
+            lastTime = 0;
+            layout();
+          };
+          if (typeof motionQuery.addEventListener === 'function') {
+            motionQuery.addEventListener('change', handleMotionChange);
+          } else if (typeof motionQuery.addListener === 'function') {
+            motionQuery.addListener(handleMotionChange);
+          }
+        }
+
+        function scheduleLayout() {
+          if (resizeFrame) {
+            return;
+          }
+          resizeFrame = window.requestAnimationFrame(function () {
+            resizeFrame = 0;
+            layout();
+          });
+        }
+
+        layout();
+        if ('ResizeObserver' in window) {
+          new ResizeObserver(scheduleLayout).observe(figure);
+        } else {
+          window.addEventListener('resize', scheduleLayout);
+        }
+      })();
+
+      /* Optional graph image fallback */
+      function markMissing(img) {
+        var card = img.closest('[data-optional]');
+        if (!card || card.classList.contains('is-missing')) {
+          return;
+        }
+        card.classList.add('is-missing');
+        img.hidden = true;
+
+        var link = card.querySelector('.shot-link');
+        if (link) {
+          link.removeAttribute('href');
+          link.removeAttribute('data-gallery');
+          link.removeAttribute('aria-label');
+          link.removeAttribute('tabindex');
+        }
+      }
+
+      document.addEventListener('error', function (event) {
+        var target = event.target;
+        if (target instanceof HTMLImageElement && target.closest('[data-optional]')) {
+          markMissing(target);
+        }
+      }, true);
+
+      function checkOptionalImages() {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-optional] img'), function (img) {
+          if (img.complete && img.naturalWidth === 0) {
+            markMissing(img);
+          }
+        });
+      }
+
+      checkOptionalImages();
+      window.addEventListener('load', checkOptionalImages);
+
+      /* Copy buttons */
+      var copyStatus = document.getElementById('copy-status');
+      var copyTimers = new WeakMap();
+
+      function legacyCopy(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.top = '0';
+        area.style.left = '0';
+        area.style.width = '1px';
+        area.style.height = '1px';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        var ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (error) {
+          ok = false;
+        }
+        area.remove();
+        return ok;
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text).then(function () {
+            return true;
+          }).catch(function () {
+            return legacyCopy(text);
+          });
+        }
+        return Promise.resolve(legacyCopy(text));
+      }
+
+      function announceCopy(message) {
+        if (!copyStatus) {
+          return;
+        }
+        copyStatus.textContent = '';
+        window.setTimeout(function () {
+          copyStatus.textContent = message;
+        }, 40);
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll('.copy-btn[data-copy-target]'), function (button) {
+        var label = button.querySelector('.copy-label');
+        var name = button.dataset.copyName || 'value';
+        var initialLabel = label ? label.textContent : 'Copy';
+        var initialAria = button.getAttribute('aria-label') || ('Copy ' + name);
+
+        button.addEventListener('click', function () {
+          var target = document.getElementById(button.dataset.copyTarget);
+          if (!target) {
+            return;
+          }
+          var text = target.textContent.trim();
+          var pending = copyText(text);
+
+          pending.then(function (ok) {
+            if (!ok) {
+              announceCopy('Could not copy the ' + name + '. Select the text and copy it manually.');
+              return;
+            }
+
+            button.classList.add('is-copied');
+            button.setAttribute('aria-label', 'Copied ' + name);
+            if (label) {
+              label.textContent = 'Copied';
+            }
+            announceCopy('Copied ' + name + ' to clipboard');
+
+            var existing = copyTimers.get(button);
+            if (existing) {
+              window.clearTimeout(existing);
+            }
+            copyTimers.set(button, window.setTimeout(function () {
+              button.classList.remove('is-copied');
+              button.setAttribute('aria-label', initialAria);
+              if (label) {
+                label.textContent = initialLabel;
+              }
+              if (copyStatus) {
+                copyStatus.textContent = '';
+              }
+            }, 2200));
+          });
+        });
+      });
+
+      /* Lightbox */
+      var dialog = document.getElementById('lightbox');
+      var supportsDialog = dialog && typeof dialog.showModal === 'function';
+
+      if (supportsDialog) {
+        var image = document.getElementById('lightbox-image');
+        var stage = document.getElementById('lightbox-stage');
+        var titleEl = document.getElementById('lightbox-title');
+        var eyebrowEl = document.getElementById('lightbox-eyebrow');
+        var captionEl = document.getElementById('lightbox-caption');
+        var countEl = document.getElementById('lightbox-count');
+        var prevBtn = document.getElementById('lightbox-prev');
+        var nextBtn = document.getElementById('lightbox-next');
+        var closeBtn = document.getElementById('lightbox-close');
+
+        var activeGallery = null;
+        var activeItems = [];
+        var activeIndex = 0;
+        var lastTrigger = null;
+        var preloaded = {};
+
+        function getItems(gallery) {
+          var seenSources = {};
+          return Array.prototype.slice.call(document.querySelectorAll('a[data-gallery="' + gallery + '"]')).filter(function (link) {
+            return !link.closest('.is-missing') && link.getAttribute('href');
+          }).reduce(function (items, link) {
+            var src = link.getAttribute('href');
+            if (seenSources[src]) {
+              return items;
+            }
+            seenSources[src] = true;
+
+            var img = link.querySelector('img');
+            items.push({
+              trigger: link,
+              gallery: gallery,
+              src: src,
+              title: link.dataset.title || '',
+              caption: link.dataset.caption || '',
+              alt: link.dataset.alt || (img ? img.alt : ''),
+              fit: link.dataset.fit || 'cover',
+              surface: link.dataset.surface || '#1c1c24',
+              glow: link.dataset.glow || 'rgba(0, 0, 0, 0.6)'
+            });
+            return items;
+          }, []);
+        }
+
+        function preload(item) {
+          if (!item || preloaded[item.src]) {
+            return;
+          }
+          preloaded[item.src] = true;
+          var loader = new Image();
+          loader.src = item.src;
+        }
+
+        function renderSlide() {
+          var item = activeItems[activeIndex];
+          if (!item) {
+            return;
+          }
+
+          dialog.dataset.kind = activeGallery;
+          dialog.dataset.fit = item.fit;
+          stage.style.setProperty('--stage-surface', item.surface);
+          stage.style.setProperty('--stage-glow', item.glow);
+
+          eyebrowEl.textContent = activeGallery === 'themes' ? 'Theme preview' : 'Workspace screenshot';
+          titleEl.textContent = item.title;
+          captionEl.textContent = item.caption;
+          image.src = item.src;
+          image.alt = item.alt;
+          countEl.textContent = activeItems.length > 1 ? (activeIndex + 1) + ' / ' + activeItems.length : '';
+
+          var multiple = activeItems.length > 1;
+          prevBtn.hidden = !multiple;
+          nextBtn.hidden = !multiple;
+
+          if (multiple) {
+            preload(activeItems[(activeIndex + 1) % activeItems.length]);
+            preload(activeItems[(activeIndex - 1 + activeItems.length) % activeItems.length]);
+          }
+        }
+
+        function step(direction) {
+          if (activeItems.length < 2) {
+            return;
+          }
+          activeIndex = (activeIndex + direction + activeItems.length) % activeItems.length;
+          renderSlide();
+        }
+
+        function openLightbox(link) {
+          var gallery = link.dataset.gallery;
+          var items = getItems(gallery);
+          var index = items.findIndex(function (item) {
+            return item.trigger === link;
+          });
+          if (index < 0) {
+            var href = link.getAttribute('href');
+            index = items.findIndex(function (item) {
+              return item.src === href;
+            });
+          }
+
+          if (index < 0) {
+            return;
+          }
+
+          if (!dialog.open) {
+            lastTrigger = link;
+          }
+          activeGallery = gallery;
+          activeItems = items;
+          activeIndex = index;
+          renderSlide();
+
+          if (!dialog.open) {
+            dialog.showModal();
+            root.classList.add('lightbox-open');
+          }
+        }
+
+        function closeLightbox() {
+          if (dialog.open) {
+            dialog.close();
+          }
+        }
+
+        document.addEventListener('click', function (event) {
+          var link = event.target.closest ? event.target.closest('a[data-gallery]') : null;
+          if (!link || link.closest('.is-missing')) {
+            return;
+          }
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+          }
+          event.preventDefault();
+          openLightbox(link);
+        });
+
+        document.addEventListener('keydown', function (event) {
+          if (event.key !== ' ' && event.key !== 'Spacebar') {
+            return;
+          }
+          if (event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+          }
+          var link = event.target.closest ? event.target.closest('a[data-gallery]') : null;
+          if (!link || link.closest('.is-missing')) {
+            return;
+          }
+          event.preventDefault();
+          openLightbox(link);
+        });
+
+        prevBtn.addEventListener('click', function () {
+          step(-1);
+        });
+
+        nextBtn.addEventListener('click', function () {
+          step(1);
+        });
+
+        closeBtn.addEventListener('click', closeLightbox);
+
+        dialog.addEventListener('click', function (event) {
+          if (event.target === dialog) {
+            closeLightbox();
+          }
+        });
+
+        dialog.addEventListener('keydown', function (event) {
+          if (event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+          }
+          if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            step(-1);
+          } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            step(1);
+          }
+        });
+
+        dialog.addEventListener('close', function () {
+          root.classList.remove('lightbox-open');
+          activeGallery = null;
+          activeItems = [];
+          activeIndex = 0;
+          if (lastTrigger && document.contains(lastTrigger)) {
+            lastTrigger.focus({ preventScroll: true });
+          }
+          lastTrigger = null;
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
