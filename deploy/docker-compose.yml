@@ -1,0 +1,40 @@
+services:
+  nebula:
+    image: ghcr.io/guimaeduardo/nebula:${NEBULA_VERSION:-0.1.2}
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      NEBULA_WORKSPACE: /workspace
+      NEBULA_UI_DIR: /app/ui
+      NEBULA_WORKSPACE_LABEL: ${NEBULA_WORKSPACE_LABEL:-Nebula}
+      NEBULA_AUTH_TOKEN: ${NEBULA_AUTH_TOKEN:-}
+      HOST: "0.0.0.0"
+      PORT: "8787"
+    volumes:
+      - ${NEBULA_WORKSPACE:-./workspace}:/workspace
+    expose:
+      - "8787"
+    networks:
+      - proxy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8787/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  proxy:
+    external: true
+    name: ${NEBULA_PROXY_NETWORK:-nebula-proxy}

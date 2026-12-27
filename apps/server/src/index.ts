@@ -1,11 +1,12 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { FileStore } from './file-store';
+import { SyncJournal } from './sync-journal';
 
 const DEFAULT_PORT = 8787;
-const HOST = '127.0.0.1';
+const DEFAULT_HOST = '127.0.0.1';
 export const DESKTOP_READY_PREFIX = '@nebula-sidecar-ready ';
 
 interface DesktopAccess {
@@ -27,14 +28,72 @@ function resolveDesktopAccess(): DesktopAccess | null {
   return { accessToken, allowedOrigins };
 }
 
+function findRepositoryRoot(startDirectory: string): string | null {
+  let current = path.resolve(startDirectory);
+  for (;;) {
+    if (existsSync(path.join(current, 'pnpm-workspace.yaml'))) {
+      return current;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return null;
+    }
+    current = parent;
+  }
+}
+
 function resolveWorkspaceDirectory(): string {
   const configured = process.env.NEBULA_WORKSPACE?.trim();
   if (configured) {
     return path.resolve(process.cwd(), configured);
   }
 
-  const sourceDirectory = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(sourceDirectory, '../../..', 'workspace');
+  const repositoryRoot = findRepositoryRoot(process.cwd());
+  return repositoryRoot === null
+    ? path.resolve(process.cwd(), 'workspace')
+    : path.join(repositoryRoot, 'workspace');
+}
+
+function resolveUiDirectory(): string | undefined {
+  const configured = process.env.NEBULA_UI_DIR?.trim();
+  if (configured) {
+    const directory = path.resolve(process.cwd(), configured);
+    if (!existsSync(path.join(directory, 'index.html'))) {
+      throw new Error('NEBULA_UI_DIR não contém um build da interface (index.html ausente).');
+    }
+    return directory;
+  }
+
+  const repositoryRoot = findRepositoryRoot(process.cwd());
+  if (repositoryRoot === null) {
+    return undefined;
+  }
+  const candidate = path.join(repositoryRoot, 'packages/ui/build');
+  return existsSync(path.join(candidate, 'index.html')) ? candidate : undefined;
+}
+
+function resolveWorkspaceLabel(workspaceDirectory: string): string {
+  const configured = process.env.NEBULA_WORKSPACE_LABEL?.trim();
+  if (
+    configured &&
+    configured.length <= 80 &&
+    !configured.includes('/') &&
+    !configured.includes('\\') &&
+    !configured.includes('\u0000')
+  ) {
+    return configured;
+  }
+
+  const baseName = path.basename(workspaceDirectory);
+  return baseName === '' || baseName === path.sep ? 'Workspace' : baseName;
+}
+
+function resolveHost(desktopMode: boolean): string {
+  if (desktopMode) {
+    // O sidecar desktop fala apenas com a WebView local; nunca herda HOST externo.
+    return DEFAULT_HOST;
+  }
+  return process.env.HOST?.trim() || DEFAULT_HOST;
 }
 
 function resolvePort(allowEphemeral: boolean): number {
@@ -52,13 +111,30 @@ function resolvePort(allowEphemeral: boolean): number {
   return parsed;
 }
 
+function isLoopbackHost(host: string): boolean {
+  return host === '127.0.0.1' || host === '::1' || host === 'localhost';
+}
+
 async function main(): Promise<void> {
   const desktopAccess = resolveDesktopAccess();
+  const webMode = desktopAccess === null;
+  const host = resolveHost(desktopAccess !== null);
   const port = resolvePort(desktopAccess !== null);
   const workspaceDirectory = resolveWorkspaceDirectory();
   const store = await FileStore.create(workspaceDirectory);
+  const journal = await SyncJournal.open(store);
+  await journal.reconcile();
+  const workspaceLabel = resolveWorkspaceLabel(store.workspaceRoot);
+  const uiDirectory = webMode ? resolveUiDirectory() : undefined;
+  const authToken = webMode ? process.env.NEBULA_AUTH_TOKEN?.trim() || undefined : undefined;
+
   const app = createApp({
     store,
+    journal,
+    mode: webMode ? 'web' : 'desktop',
+    workspaceLabel,
+    ...(uiDirectory === undefined ? {} : { uiDirectory }),
+    ...(authToken === undefined ? {} : { authToken }),
     ...(desktopAccess === null
       ? {}
       : {
@@ -67,12 +143,21 @@ async function main(): Promise<void> {
         })
   });
 
-  serve({ fetch: app.fetch, hostname: HOST, port }, (info) => {
+  if (webMode && !isLoopbackHost(host) && authToken === undefined) {
+    console.warn('[server] Aviso: servidor web exposto sem NEBULA_AUTH_TOKEN.');
+  }
+
+  serve({ fetch: app.fetch, hostname: host, port }, (info) => {
     if (desktopAccess !== null) {
       console.log(`${DESKTOP_READY_PREFIX}${JSON.stringify({ port: info.port })}`);
     }
-    console.log(`[server] API local em http://${HOST}:${info.port}`);
-    console.log(`[server] Workspace: ${store.workspaceRoot}`);
+    console.log(`[server] API em http://${host}:${info.port}`);
+    console.log(`[server] Workspace: ${workspaceLabel}`);
+    if (uiDirectory !== undefined) {
+      console.log('[server] Interface web habilitada.');
+    } else if (webMode) {
+      console.log('[server] Interface web ausente; servindo somente a API.');
+    }
   });
 }
 

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import type { Hono } from 'hono';
 import {
   MAX_ATTACHMENT_BYTES,
+  MAX_TEXT_FILE_BYTES,
   type ApiErrorBody,
   type HealthResponse,
   type ListFilesResponse,
@@ -13,16 +14,26 @@ import {
 } from '@nebula/shared';
 import { createApp } from './app';
 import { FileStore } from './file-store';
+import { SyncJournal, type SyncJournalOptions } from './sync-journal';
 
 interface Fixture {
   app: Hono;
   workspace: string;
   outside: string;
+  journal: SyncJournal;
+}
+
+interface FixtureOptions extends SyncJournalOptions {
+  accessToken?: string;
+  allowedOrigins?: string[];
+  authToken?: string;
+  workspaceLabel?: string;
+  uiDirectory?: string;
 }
 
 async function createFixture(
   t: TestContext,
-  options: { accessToken?: string; allowedOrigins?: string[] } = {}
+  options: FixtureOptions = {}
 ): Promise<Fixture> {
   const base = await mkdtemp(path.join(tmpdir(), 'nebula-server-'));
   const workspace = path.join(base, 'workspace');
@@ -30,11 +41,27 @@ async function createFixture(
   await mkdir(outside, { recursive: true });
 
   const store = await FileStore.create(workspace);
+  const journal = await SyncJournal.open(store, {
+    ...(options.maxTombstones === undefined ? {} : { maxTombstones: options.maxTombstones }),
+    ...(options.tombstoneTtlMs === undefined ? {} : { tombstoneTtlMs: options.tombstoneTtlMs }),
+    ...(options.now === undefined ? {} : { now: options.now })
+  });
+  await journal.reconcile();
   t.after(async () => {
     await rm(base, { recursive: true, force: true });
   });
 
-  return { app: createApp({ store, ...options }), workspace, outside };
+  const app = createApp({
+    store,
+    journal,
+    workspaceLabel: options.workspaceLabel ?? 'workspace',
+    ...(options.accessToken === undefined ? {} : { accessToken: options.accessToken }),
+    ...(options.allowedOrigins === undefined ? {} : { allowedOrigins: options.allowedOrigins }),
+    ...(options.authToken === undefined ? {} : { authToken: options.authToken }),
+    ...(options.uiDirectory === undefined ? {} : { uiDirectory: options.uiDirectory })
+  });
+
+  return { app, workspace, outside, journal };
 }
 
 function fileUrl(relativePath: string): string {
@@ -132,12 +159,12 @@ async function readJson<T>(response: Response): Promise<T> {
 }
 
 test('expõe health e lista a raiz vazia', async (t) => {
-  const { app, workspace } = await createFixture(t);
+  const { app } = await createFixture(t);
 
   const healthResponse = await app.request('/api/health');
   assert.equal(healthResponse.status, 200);
   const health = await readJson<HealthResponse>(healthResponse);
-  assert.deepEqual(health, { status: 'ok', workspace: await realpath(workspace) });
+  assert.deepEqual(health, { status: 'ok', mode: 'web', workspaceLabel: 'workspace' });
 
   const listResponse = await app.request(listUrl());
   assert.equal(listResponse.status, 200);
@@ -310,7 +337,7 @@ test('aceita extensões suportadas sem diferenciar maiúsculas e rejeita as dema
     assert.equal((await readJson<ApiErrorBody>(deleteResponse)).error.code, 'unsupported_file');
   }
 
-  const entries = await readdir(workspace);
+  const entries = (await readdir(workspace)).filter((name) => name !== '.nebula');
   assert.deepEqual(entries, ['NOTAS.MD']);
 });
 
@@ -357,8 +384,8 @@ test('grava e lê anexos binários apenas em projetos/<slug>/anexos', async (t) 
     'projetos/alfa/anexos/grande.png',
     new Uint8Array(MAX_ATTACHMENT_BYTES + 1)
   );
-  assert.equal(tooLarge.status, 400);
-  assert.equal((await readJson<ApiErrorBody>(tooLarge)).error.code, 'invalid_request');
+  assert.equal(tooLarge.status, 413);
+  assert.equal((await readJson<ApiErrorBody>(tooLarge)).error.code, 'payload_too_large');
 });
 
 test('rejeita path traversal, caminhos absolutos e formatos inválidos', async (t) => {
@@ -394,7 +421,7 @@ test('rejeita path traversal, caminhos absolutos e formatos inválidos', async (
   assert.equal(missingPath.status, 400);
   assert.equal((await readJson<ApiErrorBody>(missingPath)).error.code, 'invalid_path');
 
-  assert.deepEqual(await readdir(workspace), []);
+  assert.deepEqual((await readdir(workspace)).filter((name) => name !== '.nebula'), []);
   assert.deepEqual(await readdir(outside), []);
 });
 
@@ -525,7 +552,7 @@ test('não trata diretórios como arquivos .md', async (t) => {
   assert.equal(writeResponse.status, 400);
   assert.equal((await readJson<ApiErrorBody>(writeResponse)).error.code, 'invalid_path');
 
-  assert.deepEqual(await readdir(workspace), ['pasta.md']);
+  assert.deepEqual((await readdir(workspace)).filter((name) => name !== '.nebula'), ['pasta.md']);
 });
 
 test('renomeia notas e artefatos JSON na mesma pasta preservando o conteúdo', async (t) => {
@@ -648,7 +675,8 @@ test('modo desktop exige token válido em todas as rotas da API', async (t) => {
   assert.equal(health.headers.get('access-control-allow-origin'), 'tauri://localhost');
   assert.deepEqual(await readJson<HealthResponse>(health), {
     status: 'ok',
-    workspace: await realpath(workspace)
+    mode: 'desktop',
+    workspaceLabel: 'workspace'
   });
 
   const write = await putFileWithHeaders(app, 'notas/desktop.md', '# Desktop\n', {
@@ -720,5 +748,148 @@ test('modo desktop mantém a validação de caminhos e não cria fallback sem to
   assert.equal(traversal.headers.get('access-control-allow-origin'), 'tauri://localhost');
   assert.equal((await readJson<ApiErrorBody>(traversal)).error.code, 'invalid_path');
   assert.deepEqual(await readdir(outside), []);
-  assert.deepEqual(await readdir(workspace), []);
+  assert.deepEqual((await readdir(workspace)).filter((name) => name !== '.nebula'), []);
+});
+
+
+test('modo web aceita Bearer e Basic, mantém health público e não expõe caminhos', async (t) => {
+  const token = 'token-web-de-teste-1234567890';
+  const { app, workspace } = await createFixture(t, { authToken: token });
+
+  const health = await app.request('/api/health');
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get('cache-control'), 'no-store');
+  const healthBody = await readJson<HealthResponse>(health);
+  assert.deepEqual(healthBody, { status: 'ok', mode: 'web', workspaceLabel: 'workspace' });
+  assert.equal(JSON.stringify(healthBody).includes(workspace), false);
+
+  const missing = await app.request(listUrl());
+  assert.equal(missing.status, 401);
+  assert.match(missing.headers.get('www-authenticate') ?? '', /^Basic /);
+  assert.equal((await readJson<ApiErrorBody>(missing)).error.code, 'unauthorized');
+
+  const bearer = await app.request(listUrl(), {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  assert.equal(bearer.status, 200);
+
+  const basic = await app.request(listUrl(), {
+    headers: { Authorization: `Basic ${Buffer.from(`qualquer-usuario:${token}`).toString('base64')}` }
+  });
+  assert.equal(basic.status, 200);
+
+  const emptyUser = await app.request(listUrl(), {
+    headers: { Authorization: `Basic ${Buffer.from(`:${token}`).toString('base64')}` }
+  });
+  assert.equal(emptyUser.status, 200);
+
+  for (const authorization of [
+    'Bearer token-errado',
+    `Basic ${Buffer.from(`usuario:senha-errada`).toString('base64')}`,
+    'Basic sem-dois-pontos',
+    'Basic !!!',
+    'Digest abc'
+  ]) {
+    const response = await app.request(listUrl(), { headers: { Authorization: authorization } });
+    assert.equal(response.status, 401, `esperava 401 para "${authorization}"`);
+  }
+
+  const unknown = await app.request('/api/rota-inexistente');
+  assert.equal(unknown.status, 401);
+  const unknownAuthorized = await app.request('/api/rota-inexistente', {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  assert.equal(unknownAuthorized.status, 404);
+  assert.equal(unknownAuthorized.headers.get('www-authenticate'), null);
+});
+
+test('modo web publica a SPA sem capturar /api nem arquivos ausentes', async (t) => {
+  const uiDirectory = await mkdtemp(path.join(tmpdir(), 'nebula-ui-'));
+  t.after(async () => {
+    await rm(uiDirectory, { recursive: true, force: true });
+  });
+  await mkdir(path.join(uiDirectory, '_app/immutable'), { recursive: true });
+  const indexHtml = '<!doctype html><div id="app">Nebula</div><script src="/_app/immutable/app.js"></script>';
+  await writeFile(path.join(uiDirectory, 'index.html'), indexHtml);
+  await writeFile(path.join(uiDirectory, '_app/immutable/app.js'), 'console.log("nebula");');
+
+  const { app, outside } = await createFixture(t, { uiDirectory });
+  await writeFile(path.join(outside, 'segredo.txt'), 'segredo');
+
+  const root = await app.request('/');
+  assert.equal(root.status, 200);
+  assert.match(root.headers.get('content-type') ?? '', /^text\/html/);
+  assert.equal(root.headers.get('cache-control'), 'no-cache');
+  assert.equal(root.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(await root.text(), indexHtml);
+
+  const navigation = await app.request('/projetos/alfa/notas', {
+    headers: { Accept: 'text/html,application/xhtml+xml' }
+  });
+  assert.equal(navigation.status, 200);
+  assert.equal(await navigation.text(), indexHtml);
+
+  const head = await app.request('/projetos/alfa', {
+    method: 'HEAD',
+    headers: { Accept: 'text/html' }
+  });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(indexHtml)));
+  assert.equal((await head.arrayBuffer()).byteLength, 0);
+
+  const asset = await app.request('/_app/immutable/app.js');
+  assert.equal(asset.status, 200);
+  assert.match(asset.headers.get('content-type') ?? '', /javascript/);
+  assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.equal(await asset.text(), 'console.log("nebula");');
+
+  const missingAsset = await app.request('/_app/immutable/ausente.js');
+  assert.equal(missingAsset.status, 404);
+  assert.equal((await readJson<ApiErrorBody>(missingAsset)).error.code, 'not_found');
+
+  const nonNavigation = await app.request('/rota-sem-extensao', {
+    headers: { Accept: 'application/json' }
+  });
+  assert.equal(nonNavigation.status, 404);
+
+  const unknownApi = await app.request('/api/rota-inexistente');
+  assert.equal(unknownApi.status, 404);
+  assert.equal((await readJson<ApiErrorBody>(unknownApi)).error.code, 'not_found');
+
+  const postNavigation = await app.request('/projetos', { method: 'POST' });
+  assert.equal(postNavigation.status, 404);
+  assert.equal((await readJson<ApiErrorBody>(postNavigation)).error.code, 'not_found');
+
+  for (const traversal of ['/%2e%2e/segredo.txt', '/..%2fsegredo.txt', '/%2e%2e%2fsegredo.txt']) {
+    const response = await app.request(traversal);
+    assert.equal(response.status, 404, `esperava 404 para "${traversal}"`);
+    assert.equal((await response.text()).includes('segredo'), false);
+  }
+});
+
+test('limita o tamanho de escritas de texto e reserva .nebula', async (t) => {
+  const { app, workspace } = await createFixture(t);
+
+  const oversized = await putFile(app, 'notas/grande.md', 'x'.repeat(MAX_TEXT_FILE_BYTES + 1));
+  assert.equal(oversized.status, 413);
+  assert.equal((await readJson<ApiErrorBody>(oversized)).error.code, 'payload_too_large');
+  await assert.rejects(() => readFile(path.join(workspace, 'notas/grande.md'), 'utf8'), /ENOENT/);
+
+  for (const reserved of [
+    '.nebula/sync.json',
+    '.nebula',
+    'projetos/alfa/.nebula/nota.md',
+    '.nebula/../settings.json'
+  ]) {
+    const putResponse = await putFile(app, reserved, '{}');
+    assert.equal(putResponse.status, 400, `PUT deveria rejeitar "${reserved}"`);
+    assert.equal((await readJson<ApiErrorBody>(putResponse)).error.code, 'invalid_path');
+  }
+
+  const listReserved = await app.request(listUrl('.nebula'));
+  assert.equal(listReserved.status, 400);
+  assert.equal((await readJson<ApiErrorBody>(listReserved)).error.code, 'invalid_path');
+
+  const rootList = await readJson<ListFilesResponse>(await app.request(listUrl()));
+  assert.equal(rootList.entries.some((entry) => entry.name === '.nebula'), false);
 });

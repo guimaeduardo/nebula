@@ -40,8 +40,8 @@
     <span class="server-card__dot" aria-hidden="true"></span>
     <div class="server-card__text">
       <strong>{t.onboarding.serverConnected}</strong>
-      {#if workspace.workspaceRoot}
-        <code>{workspace.workspaceRoot}</code>
+      {#if workspace.workspaceLabel}
+        <code>{workspace.workspaceLabel}</code>
       {:else}
         <span>{t.onboarding.serverRootFallback}</span>
       {/if}

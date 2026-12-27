@@ -1,5 +1,9 @@
 import path from 'node:path';
-import { attachmentContentType, isSupportedExtension } from '@nebula/shared';
+import {
+  SERVER_METADATA_DIRECTORY,
+  attachmentContentType,
+  isSupportedExtension
+} from '@nebula/shared';
 import { WorkspaceError } from './errors';
 
 const WINDOWS_DRIVE_PREFIX = /^[a-zA-Z]:/;
@@ -41,6 +45,12 @@ export function normalizeRelativePath(
   const segments = input.split('/');
   if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
     throw new WorkspaceError('invalid_path', 'O caminho contém segmentos inválidos.');
+  }
+  if (segments.includes(SERVER_METADATA_DIRECTORY)) {
+    throw new WorkspaceError(
+      'invalid_path',
+      `O diretório "${SERVER_METADATA_DIRECTORY}" é reservado para metadados do servidor.`
+    );
   }
 
   return segments.join('/');
@@ -84,4 +94,25 @@ export function normalizeAttachmentPath(input: string): AttachmentPathInfo {
     );
   }
   return { normalized, contentType };
+}
+
+/** Indica se o arquivo pode ser lido por algum endpoint de conteúdo do workspace. */
+export function isSyncableWorkspacePath(input: string): boolean {
+  let normalized: string;
+  try {
+    normalized = normalizeRelativePath(input);
+  } catch {
+    return false;
+  }
+
+  if (isSupportedExtension(path.posix.basename(normalized))) {
+    return true;
+  }
+
+  try {
+    normalizeAttachmentPath(normalized);
+    return true;
+  } catch {
+    return false;
+  }
 }

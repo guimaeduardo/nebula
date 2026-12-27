@@ -1,6 +1,9 @@
 export const SUPPORTED_FILE_EXTENSIONS = ['.md', '.json'] as const;
 export const SUPPORTED_ATTACHMENT_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'] as const;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_TEXT_FILE_BYTES = 5 * 1024 * 1024;
+/** Diretório de metadados do servidor; nunca é exposto pela API de arquivos. */
+export const SERVER_METADATA_DIRECTORY = '.nebula';
 
 const ATTACHMENT_CONTENT_TYPES: Record<string, string> = {
   '.png': 'image/png',
@@ -30,6 +33,8 @@ export const STORAGE_ERROR_CODES = [
   'invalid_request',
   'not_found',
   'conflict',
+  'unauthorized',
+  'payload_too_large',
   'internal',
   'unavailable',
   'invalid_json'
@@ -57,9 +62,39 @@ export interface ApiErrorBody {
   };
 }
 
+export type ServerMode = 'desktop' | 'web';
+
 export interface HealthResponse {
   status: 'ok';
-  workspace: string;
+  mode: ServerMode;
+  /** Nome exibível do workspace; nunca um caminho absoluto do host. */
+  workspaceLabel: string;
+}
+
+export const SYNC_MANIFEST_SCHEMA_VERSION = 1;
+
+export interface SyncManifestFile {
+  /** Caminho relativo à raiz do workspace, sempre em formato POSIX. */
+  path: string;
+  sha256: string;
+  size: number;
+  /** Data de modificação do arquivo em ISO 8601. */
+  mtime: string;
+}
+
+export interface SyncTombstone {
+  path: string;
+  deletedAt: string;
+  revision: number;
+}
+
+export interface SyncManifestResponse {
+  schemaVersion: typeof SYNC_MANIFEST_SCHEMA_VERSION;
+  revision: number;
+  /** true quando o cursor `since` é antigo demais e a resposta é um snapshot completo. */
+  resetRequired: boolean;
+  files: SyncManifestFile[];
+  tombstones: SyncTombstone[];
 }
 
 export interface ListFilesResponse {

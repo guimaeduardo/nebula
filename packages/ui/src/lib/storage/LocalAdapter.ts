@@ -209,13 +209,17 @@ export class LocalAdapter implements StorageAdapter {
 
 async function toStorageError(response: Response): Promise<StorageError> {
   const fallbackCode: StorageErrorCode =
-    response.status === 404
-      ? 'not_found'
-      : response.status === 409
-        ? 'conflict'
-        : response.status === 400
-          ? 'invalid_request'
-          : 'internal';
+    response.status === 401
+      ? 'unauthorized'
+      : response.status === 404
+        ? 'not_found'
+        : response.status === 409
+          ? 'conflict'
+          : response.status === 413
+            ? 'payload_too_large'
+            : response.status === 400
+              ? 'invalid_request'
+              : 'internal';
   const fallback = new StorageError(
     fallbackCode,
     `O servidor local respondeu com erro ${response.status}.`

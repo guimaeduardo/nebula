@@ -78,7 +78,7 @@ export class WorkspaceController {
   });
   projects = $state<Project[]>([]);
   activeProject = $state<Project | null>(null);
-  workspaceRoot = $state<string | null>(null);
+  workspaceLabel = $state<string | null>(null);
   warnings = $state<string[]>([]);
   operationError = $state<string | null>(null);
   settingsError = $state<string | null>(null);
@@ -127,7 +127,7 @@ export class WorkspaceController {
       setLocale(loaded.settings.locale);
       this.pomodoro.syncPreferences(loaded.settings.pomodoro);
       this.projects = listed.projects;
-      this.workspaceRoot = info.workspace;
+      this.workspaceLabel = info.workspaceLabel;
       this.warnings = [...loaded.issues, ...listed.warnings];
 
       if (this.projects.length === 0) {

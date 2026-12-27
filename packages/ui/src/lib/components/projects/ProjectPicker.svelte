@@ -104,8 +104,8 @@
   </button>
 
   <p class="picker__footnote">
-    {#if workspace.workspaceRoot}
-      {t.sector.rootLabel} <code>{workspace.workspaceRoot}</code>
+    {#if workspace.workspaceLabel}
+      {t.sector.rootLabel} <code>{workspace.workspaceLabel}</code>
     {:else}
       {t.projectPicker.rootFallback}
     {/if}

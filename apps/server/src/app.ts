@@ -1,35 +1,74 @@
 import { timingSafeEqual } from 'node:crypto';
+import path from 'node:path';
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import {
   MAX_ATTACHMENT_BYTES,
+  MAX_TEXT_FILE_BYTES,
   type ApiErrorBody,
   type HealthResponse,
   type ListFilesResponse,
   type ReadFileResponse,
   type RenameFileRequest,
+  type ServerMode,
   type WriteFileRequest
 } from '@nebula/shared';
 import { WorkspaceError } from './errors';
 import type { FileStore } from './file-store';
+import { createStaticUiHandler } from './static-ui';
+import type { SyncJournal } from './sync-journal';
+
+const MAX_TEXT_REQUEST_BYTES = 16 * 1024 * 1024;
+const MAX_RENAME_REQUEST_BYTES = 16 * 1024;
+const CORS_ALLOW_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
+const CORS_ALLOW_HEADERS = 'Authorization, Content-Type, Accept';
 
 export interface AppOptions {
   store: FileStore;
+  journal: SyncJournal;
+  mode?: ServerMode;
+  /** Nome exibível do workspace nas respostas públicas. */
+  workspaceLabel?: string;
+  /** Diretório do build estático da SPA; ausente em modo somente API/desktop. */
+  uiDirectory?: string;
   /** Modo desktop: exige `Authorization: Bearer <token>` em todas as rotas /api. */
   accessToken?: string;
   /** Origens de navegador permitidas no modo desktop (ex.: tauri://localhost). */
   allowedOrigins?: readonly string[];
+  /** Modo web: token opcional aceito como Bearer ou senha HTTP Basic. */
+  authToken?: string;
 }
 
-const CORS_ALLOW_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-const CORS_ALLOW_HEADERS = 'Authorization, Content-Type, Accept';
+function constantTimeEqual(supplied: string, expected: string): boolean {
+  const suppliedBytes = Buffer.from(supplied, 'utf8');
+  const expectedBytes = Buffer.from(expected, 'utf8');
+  return (
+    suppliedBytes.length === expectedBytes.length &&
+    timingSafeEqual(suppliedBytes, expectedBytes)
+  );
+}
 
 function hasValidBearerToken(header: string | undefined, expectedToken: string): boolean {
-  if (header === undefined || !header.startsWith('Bearer ')) {
+  const match = header === undefined ? null : /^Bearer[ \t]+(.+)$/i.exec(header);
+  return match !== null && constantTimeEqual(match[1] ?? '', expectedToken);
+}
+
+function hasValidBasicToken(header: string | undefined, expectedToken: string): boolean {
+  const match = header === undefined ? null : /^Basic[ \t]+([A-Za-z0-9+/]+={0,2})$/i.exec(header);
+  if (match === null) {
     return false;
   }
-  const supplied = Buffer.from(header.slice('Bearer '.length), 'utf8');
-  const expected = Buffer.from(expectedToken, 'utf8');
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  const decoded = Buffer.from(match[1] ?? '', 'base64').toString('utf8');
+  const separator = decoded.indexOf(':');
+  if (separator === -1) {
+    return false;
+  }
+  // Qualquer usuário é aceito; o token é a senha.
+  return constantTimeEqual(decoded.slice(separator + 1), expectedToken);
+}
+
+function hasValidWebAuthorization(header: string | undefined, expectedToken: string): boolean {
+  return hasValidBearerToken(header, expectedToken) || hasValidBasicToken(header, expectedToken);
 }
 
 function setAllowedOriginHeaders(context: Context, origin: string | undefined): void {
@@ -40,11 +79,55 @@ function setAllowedOriginHeaders(context: Context, origin: string | undefined): 
   context.header('Vary', 'Origin');
 }
 
-export function createApp({ store, accessToken, allowedOrigins = [] }: AppOptions): Hono {
+function limitBody(maxSize: number, message: string) {
+  return bodyLimit({
+    maxSize,
+    onError: () => {
+      throw new WorkspaceError('payload_too_large', message);
+    }
+  });
+}
+
+function resolvePublicWorkspaceLabel(configured: string | undefined, root: string): string {
+  const candidate = configured?.trim();
+  if (
+    candidate !== undefined &&
+    candidate.length > 0 &&
+    candidate.length <= 80 &&
+    !candidate.includes('/') &&
+    !candidate.includes('\\') &&
+    !candidate.includes('\u0000')
+  ) {
+    return candidate;
+  }
+  const baseName = path.basename(root);
+  return baseName === '' || baseName === path.sep ? 'Workspace' : baseName;
+}
+
+export function createApp({
+  store,
+  journal,
+  mode,
+  workspaceLabel,
+  uiDirectory,
+  accessToken,
+  allowedOrigins = [],
+  authToken
+}: AppOptions): Hono {
   const app = new Hono();
   const desktopToken = accessToken?.trim() ?? '';
   const desktopMode = desktopToken.length > 0;
+  const serverMode: ServerMode = mode ?? (desktopMode ? 'desktop' : 'web');
+  const webToken = desktopMode ? '' : authToken?.trim() ?? '';
+  const publicWorkspaceLabel = resolvePublicWorkspaceLabel(workspaceLabel, store.workspaceRoot);
   const allowedOriginSet = new Set(allowedOrigins.map((origin) => origin.trim()).filter(Boolean));
+
+  app.use('/api/*', async (context, next) => {
+    await next();
+    if (!context.res.headers.has('Cache-Control')) {
+      context.header('Cache-Control', 'no-store');
+    }
+  });
 
   app.onError((error, context) => {
     const workspaceError =
@@ -110,12 +193,31 @@ export function createApp({ store, accessToken, allowedOrigins = [] }: AppOption
 
       await next();
     });
+  } else if (webToken.length > 0) {
+    app.use('/api/*', async (context, next) => {
+      if (context.req.path === '/api/health') {
+        await next();
+        return;
+      }
+      if (!hasValidWebAuthorization(context.req.header('Authorization'), webToken)) {
+        context.header('WWW-Authenticate', 'Basic realm="Nebula", charset="UTF-8"');
+        const body: ApiErrorBody = {
+          error: {
+            code: 'unauthorized',
+            message: 'Autenticação necessária para acessar o workspace do Nebula.'
+          }
+        };
+        return context.json(body, 401);
+      }
+      await next();
+    });
   }
 
   app.get('/api/health', (context) => {
     const body: HealthResponse = {
       status: 'ok',
-      workspace: store.workspaceRoot
+      mode: serverMode,
+      workspaceLabel: publicWorkspaceLabel
     };
     return context.json(body);
   });
@@ -134,49 +236,63 @@ export function createApp({ store, accessToken, allowedOrigins = [] }: AppOption
     return context.json(body);
   });
 
-  app.put('/api/file', async (context) => {
-    const relativePath = requireFilePath(context.req.query('path'));
+  app.put(
+    '/api/file',
+    limitBody(MAX_TEXT_REQUEST_BYTES, 'O conteúdo excede o limite permitido para arquivos de texto.'),
+    async (context) => {
+      const relativePath = requireFilePath(context.req.query('path'));
 
-    let payload: unknown;
-    try {
-      payload = await context.req.json();
-    } catch (error) {
-      throw new WorkspaceError('invalid_request', 'O corpo da requisição deve ser um JSON válido.', {
-        cause: error
-      });
+      let payload: unknown;
+      try {
+        payload = await context.req.json();
+      } catch (error) {
+        throw new WorkspaceError('invalid_request', 'O corpo da requisição deve ser um JSON válido.', {
+          cause: error
+        });
+      }
+
+      if (!isWriteFileRequest(payload)) {
+        throw new WorkspaceError('invalid_request', 'O campo "content" (string) é obrigatório.');
+      }
+      if (Buffer.byteLength(payload.content, 'utf8') > MAX_TEXT_FILE_BYTES) {
+        throw new WorkspaceError(
+          'payload_too_large',
+          'O conteúdo excede o limite de 5 MiB permitido por arquivo de texto.'
+        );
+      }
+
+      await journal.writeText(relativePath, payload.content);
+      return context.body(null, 204);
     }
+  );
 
-    if (!isWriteFileRequest(payload)) {
-      throw new WorkspaceError('invalid_request', 'O campo "content" (string) é obrigatório.');
+  app.patch(
+    '/api/file',
+    limitBody(MAX_RENAME_REQUEST_BYTES, 'O corpo da renomeação excede o limite permitido.'),
+    async (context) => {
+      const relativePath = requireFilePath(context.req.query('path'));
+
+      let payload: unknown;
+      try {
+        payload = await context.req.json();
+      } catch (error) {
+        throw new WorkspaceError('invalid_request', 'O corpo da requisição deve ser um JSON válido.', {
+          cause: error
+        });
+      }
+
+      if (!isRenameFileRequest(payload)) {
+        throw new WorkspaceError('invalid_request', 'O campo "name" (string) é obrigatório.');
+      }
+
+      await journal.renameFile(relativePath, payload.name);
+      return context.body(null, 204);
     }
-
-    await store.writeText(relativePath, payload.content);
-    return context.body(null, 204);
-  });
-
-  app.patch('/api/file', async (context) => {
-    const relativePath = requireFilePath(context.req.query('path'));
-
-    let payload: unknown;
-    try {
-      payload = await context.req.json();
-    } catch (error) {
-      throw new WorkspaceError('invalid_request', 'O corpo da requisição deve ser um JSON válido.', {
-        cause: error
-      });
-    }
-
-    if (!isRenameFileRequest(payload)) {
-      throw new WorkspaceError('invalid_request', 'O campo "name" (string) é obrigatório.');
-    }
-
-    await store.renameFile(relativePath, payload.name);
-    return context.body(null, 204);
-  });
+  );
 
   app.delete('/api/file', async (context) => {
     const relativePath = requireFilePath(context.req.query('path'));
-    await store.deleteFile(relativePath);
+    await journal.deleteFile(relativePath);
     return context.body(null, 204);
   });
 
@@ -188,7 +304,7 @@ export function createApp({ store, accessToken, allowedOrigins = [] }: AppOption
         'Informe o parâmetro "slug" do setor que será excluído.'
       );
     }
-    await store.deleteProject(slug);
+    await journal.deleteProject(slug);
     return context.body(null, 204);
   });
 
@@ -202,18 +318,25 @@ export function createApp({ store, accessToken, allowedOrigins = [] }: AppOption
     });
   });
 
-  app.put('/api/attachment', async (context) => {
-    const relativePath = requireFilePath(context.req.query('path'));
-    const buffer = await context.req.arrayBuffer();
-    if (buffer.byteLength > MAX_ATTACHMENT_BYTES) {
-      throw new WorkspaceError(
-        'invalid_request',
-        'O anexo excede o limite de 10 MiB permitido por arquivo.'
-      );
+  app.put(
+    '/api/attachment',
+    limitBody(MAX_ATTACHMENT_BYTES, 'O anexo excede o limite de 10 MiB permitido por arquivo.'),
+    async (context) => {
+      const relativePath = requireFilePath(context.req.query('path'));
+      const buffer = await context.req.arrayBuffer();
+      if (buffer.byteLength === 0) {
+        throw new WorkspaceError('invalid_request', 'O anexo enviado está vazio.');
+      }
+      if (buffer.byteLength > MAX_ATTACHMENT_BYTES) {
+        throw new WorkspaceError(
+          'payload_too_large',
+          'O anexo excede o limite de 10 MiB permitido por arquivo.'
+        );
+      }
+      await journal.writeAttachment(relativePath, new Uint8Array(buffer));
+      return context.body(null, 204);
     }
-    await store.writeAttachment(relativePath, new Uint8Array(buffer));
-    return context.body(null, 204);
-  });
+  );
 
   app.put('/api/directory', async (context) => {
     const relativeDirectory = context.req.query('path');
@@ -226,6 +349,37 @@ export function createApp({ store, accessToken, allowedOrigins = [] }: AppOption
     await store.ensureDirectory(relativeDirectory);
     return context.body(null, 204);
   });
+
+  app.get('/api/sync/manifest', async (context) => {
+    const rawSince = context.req.query('since');
+    let since: number | undefined;
+    if (rawSince !== undefined) {
+      if (!/^(0|[1-9][0-9]*)$/.test(rawSince)) {
+        throw new WorkspaceError(
+          'invalid_request',
+          'O parâmetro "since" deve ser uma revisão inteira não negativa.'
+        );
+      }
+      const parsed = Number(rawSince);
+      if (!Number.isSafeInteger(parsed)) {
+        throw new WorkspaceError(
+          'invalid_request',
+          'O parâmetro "since" deve ser uma revisão inteira não negativa.'
+        );
+      }
+      since = parsed;
+    }
+    const manifest = await journal.getManifest(since);
+    return context.json(manifest);
+  });
+
+  if (uiDirectory !== undefined) {
+    const staticUi = createStaticUiHandler(uiDirectory);
+    if (staticUi !== null) {
+      app.on(['GET', 'HEAD'], '/', staticUi);
+      app.on(['GET', 'HEAD'], '*', staticUi);
+    }
+  }
 
   app.notFound((context) => {
     const body: ApiErrorBody = {

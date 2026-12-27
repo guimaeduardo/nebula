@@ -15,6 +15,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   PROJECTS_DIRECTORY,
   PROJECT_MANIFEST_FILE,
+  SERVER_METADATA_DIRECTORY,
   isSupportedAttachmentExtension,
   isSupportedExtension,
   isValidFileName,
@@ -77,6 +78,9 @@ export class FileStore {
       const dirents = await readdir(absoluteDirectory, { withFileTypes: true });
       const entries = await Promise.all(
         dirents.map(async (dirent): Promise<StorageEntry | null> => {
+          if (dirent.name === SERVER_METADATA_DIRECTORY) {
+            return null;
+          }
           const childRelative = joinRelative(relativeDirectory, dirent.name);
           const absoluteChild = path.join(absoluteDirectory, dirent.name);
 

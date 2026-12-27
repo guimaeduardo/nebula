@@ -34,6 +34,12 @@ Nebula is a security-focused desktop app built for personal and professional org
 
 *(If you use the `.AppImage`, make sure it is marked as executable before launching it.)*
 
+## Self-hosting
+
+Nebula can also run as a Docker web server on a home server behind Nginx Proxy Manager or Tailscale. The image is published to GHCR and mounts an ordinary workspace directory as a persistent volume.
+
+See [docs/self-hosting.md](docs/self-hosting.md) for the Compose example, workspace migration, UID/GID ownership, reverse-proxy settings and GHCR update instructions.
+
 ## Open Source
 
 Nebula is free and open source. Anyone is welcome to inspect, modify, and build upon the code.

@@ -12,7 +12,10 @@ export {
 } from './theme';
 export {
   MAX_ATTACHMENT_BYTES,
+  MAX_TEXT_FILE_BYTES,
+  SERVER_METADATA_DIRECTORY,
   STORAGE_ERROR_CODES,
+  SYNC_MANIFEST_SCHEMA_VERSION,
   SUPPORTED_ATTACHMENT_EXTENSIONS,
   SUPPORTED_FILE_EXTENSIONS,
   attachmentContentType,
@@ -24,9 +27,13 @@ export {
   type ListFilesResponse,
   type ReadFileResponse,
   type RenameFileRequest,
+  type ServerMode,
   type StorageEntry,
   type StorageEntryKind,
   type StorageErrorCode,
+  type SyncManifestFile,
+  type SyncManifestResponse,
+  type SyncTombstone,
   type WriteFileRequest
 } from './storage';
 export {
