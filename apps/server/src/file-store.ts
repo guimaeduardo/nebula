@@ -31,6 +31,14 @@ import {
   normalizeRelativePath
 } from './paths';
 
+export interface BackupTextFile {
+  /** Caminho relativo ao workspace, com barras "/". */
+  path: string;
+  content: string;
+}
+
+const BACKUP_SKIPPED_DIRECTORIES = new Set(['node_modules']);
+
 function joinRelative(directory: string, name: string): string {
   return directory === '' ? name : `${directory}/${name}`;
 }
@@ -130,6 +138,76 @@ export class FileStore {
         .sort(compareEntries);
     } catch (error) {
       throw mapFsError(error, relativeDirectory);
+    }
+  }
+
+  /**
+   * Lê todos os `.md`/`.json` do workspace que fazem parte de um backup.
+   * Ignora `.nebula`, arquivos/pastas ocultos, temporários e links simbólicos.
+   */
+  async readBackupFiles(): Promise<BackupTextFile[]> {
+    const files: BackupTextFile[] = [];
+    await this.walkBackupFiles('', files);
+    return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+
+  private async walkBackupFiles(
+    relativeDirectory: string,
+    result: BackupTextFile[]
+  ): Promise<void> {
+    const absoluteDirectory =
+      relativeDirectory === ''
+        ? this.root
+        : await this.resolveWithoutSymlinks(relativeDirectory);
+
+    let entries;
+    try {
+      entries = await readdir(absoluteDirectory, { withFileTypes: true });
+    } catch (error) {
+      if (isErrnoException(error) && error.code === 'ENOENT') {
+        return;
+      }
+      throw mapFsError(error, relativeDirectory);
+    }
+
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') || BACKUP_SKIPPED_DIRECTORIES.has(entry.name)) {
+        continue;
+      }
+      const relativePath = joinRelative(relativeDirectory, entry.name);
+      const absolutePath = path.join(absoluteDirectory, entry.name);
+
+      let info;
+      try {
+        info = await lstat(absolutePath);
+      } catch (error) {
+        if (isErrnoException(error) && error.code === 'ENOENT') {
+          continue;
+        }
+        throw mapFsError(error, relativePath);
+      }
+      if (info.isSymbolicLink()) {
+        continue;
+      }
+      if (info.isDirectory()) {
+        await this.walkBackupFiles(relativePath, result);
+        continue;
+      }
+      if (!info.isFile() || !isSupportedExtension(entry.name)) {
+        continue;
+      }
+      if (normalizeRelativePath(relativePath) !== relativePath) {
+        continue;
+      }
+
+      try {
+        result.push({ path: relativePath, content: await readFile(absolutePath, 'utf8') });
+      } catch (error) {
+        if (isErrnoException(error) && error.code === 'ENOENT') {
+          continue;
+        }
+        throw mapFsError(error, relativePath);
+      }
     }
   }
 

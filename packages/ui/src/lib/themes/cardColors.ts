@@ -157,6 +157,61 @@ export const CARD_COLOR_PALETTES: Record<CardColor, CardColorPalette> = {
     chipText: '#fff2f6',
     counterText: '#fff2f6',
     drag: '#ffc9da'
+  }),
+  slate: definePalette({
+    id: 'slate',
+    polarity: 'dark',
+    bg: '#3b4252',
+    border: '#2e3440',
+    text: '#eceff4',
+    link: '#d8dee9',
+    chipText: '#eceff4',
+    counterText: '#eceff4',
+    drag: '#d8dee9'
+  }),
+  cyan: definePalette({
+    id: 'cyan',
+    polarity: 'dark',
+    bg: '#075a6d',
+    border: '#054757',
+    text: '#ecfeff',
+    link: '#cffafe',
+    chipText: '#ecfeff',
+    counterText: '#ecfeff',
+    drag: '#a5f3fc'
+  }),
+  mint: definePalette({
+    id: 'mint',
+    polarity: 'dark',
+    bg: '#155c47',
+    border: '#0f4535',
+    text: '#effff9',
+    link: '#c7f9e5',
+    chipText: '#effff9',
+    counterText: '#effff9',
+    drag: '#a7f3d0'
+  }),
+  amber: definePalette({
+    id: 'amber',
+    polarity: 'dark',
+    bg: '#784403',
+    border: '#593202',
+    text: '#fff8e7',
+    link: '#ffe7b0',
+    chipText: '#fff8e7',
+    counterText: '#fff8e7',
+    drag: '#fde68a'
+  }),
+  lavender: definePalette({
+    id: 'lavender',
+    polarity: 'dark',
+    bg: '#584596',
+    border: '#403272',
+    text: '#f7f3ff',
+    link: '#e2d9ff',
+    chipText: '#f7f3ff',
+    counterText: '#f7f3ff',
+    drag: '#d4c7ff'
   })
 };
 

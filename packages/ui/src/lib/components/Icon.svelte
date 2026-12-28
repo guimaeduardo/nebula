@@ -33,7 +33,8 @@
     | 'warning'
     | 'grip'
     | 'more'
-    | 'trash';
+    | 'trash'
+    | 'archive';
 
   interface Props {
     name: IconName;
@@ -169,5 +170,9 @@
     <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
     <path d="M6.5 7l.8 12a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8l.8-12" />
     <path d="M10 11v5M14 11v5" />
+  {:else if name === 'archive'}
+    <rect x="3" y="4" width="18" height="5" rx="1.5" />
+    <path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
+    <path d="M10 13h4" />
   {/if}
 </svg>

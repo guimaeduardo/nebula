@@ -3,6 +3,8 @@ mod sidecar;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 #[derive(Default)]
 struct CloseState {
@@ -13,6 +15,58 @@ struct CloseState {
 #[tauri::command]
 fn desktop_frontend_ready(state: State<'_, CloseState>) {
     state.frontend_ready.store(true, Ordering::SeqCst);
+}
+
+/// Abre uma URL HTTP(S) no navegador do sistema, nunca na WebView do app.
+#[tauri::command]
+fn desktop_open_external_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let parsed = tauri::Url::parse(url.trim())
+        .map_err(|_| "O link externo não contém uma URL válida.".to_owned())?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Somente links HTTP ou HTTPS podem ser abertos.".to_owned());
+    }
+    app.opener()
+        .open_url(parsed, None::<&str>)
+        .map_err(|error| format!("Não foi possível abrir o link externo: {error}"))
+}
+
+/// Abre o diálogo nativo de salvar e grava o ZIP apenas no caminho escolhido.
+#[tauri::command]
+async fn desktop_save_backup(
+    app: tauri::AppHandle,
+    file_name: String,
+    bytes: Vec<u8>,
+) -> Result<Option<String>, String> {
+    let trimmed = file_name.trim();
+    let safe_name = if trimmed.is_empty()
+        || trimmed.chars().any(|character| matches!(character, '/' | '\\' | '\0'))
+    {
+        "nebula-backup.zip".to_owned()
+    } else if trimmed.to_ascii_lowercase().ends_with(".zip") {
+        trimmed.to_owned()
+    } else {
+        format!("{trimmed}.zip")
+    };
+
+    let chosen = app
+        .dialog()
+        .file()
+        .set_file_name(&safe_name)
+        .add_filter("Backup Nebula", &["zip"])
+        .blocking_save_file();
+
+    let Some(file_path) = chosen else {
+        return Ok(None);
+    };
+    let mut path = file_path
+        .into_path()
+        .map_err(|error| format!("Caminho de destino inválido: {error}"))?;
+    if path.extension().is_none() {
+        path.set_extension("zip");
+    }
+    std::fs::write(&path, bytes)
+        .map_err(|error| format!("Não foi possível gravar o backup: {error}"))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
 }
 
 #[tauri::command]
@@ -34,12 +88,16 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(sidecar::SidecarState::default())
         .manage(CloseState::default())
         .invoke_handler(tauri::generate_handler![
             sidecar::desktop_storage_info,
             desktop_frontend_ready,
-            desktop_confirm_close
+            desktop_confirm_close,
+            desktop_open_external_url,
+            desktop_save_backup
         ])
         .setup(|app| {
             sidecar::start(app.handle().clone());

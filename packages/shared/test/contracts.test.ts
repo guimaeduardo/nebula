@@ -46,6 +46,30 @@ test('parseWorkspaceSettings usa fallback de tema e ignora projeto inválido', (
   assert.deepEqual(valid.issues, []);
 });
 
+test('parseWorkspaceSettings persiste pomodoroCollapsed com fallback tolerante', () => {
+  const legacy = parseWorkspaceSettings({ version: 1, theme: 'dark', activeProject: null });
+  assert.equal(legacy.settings.pomodoroCollapsed, false);
+  assert.deepEqual(legacy.issues, []);
+
+  const collapsed = parseWorkspaceSettings({
+    version: 1,
+    theme: 'dark',
+    activeProject: null,
+    pomodoroCollapsed: true
+  });
+  assert.equal(collapsed.settings.pomodoroCollapsed, true);
+  assert.deepEqual(collapsed.issues, []);
+
+  const invalid = parseWorkspaceSettings({
+    version: 1,
+    theme: 'dark',
+    activeProject: null,
+    pomodoroCollapsed: 'sim'
+  });
+  assert.equal(invalid.settings.pomodoroCollapsed, false);
+  assert.equal(invalid.issues.length, 1);
+});
+
 test('parseWorkspaceSettings valida locale e usa pt-BR como fallback seguro', () => {
   const localized = parseWorkspaceSettings({
     version: 1,

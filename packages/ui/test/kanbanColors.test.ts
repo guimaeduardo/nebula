@@ -67,7 +67,12 @@ test('polaridade explícita acompanha a melhor leitura da superfície', () => {
     teal: 'light',
     blue: 'dark',
     purple: 'dark',
-    pink: 'dark'
+    pink: 'dark',
+    slate: 'dark',
+    cyan: 'dark',
+    mint: 'dark',
+    amber: 'dark',
+    lavender: 'dark'
   };
   for (const id of CARD_COLOR_IDS) {
     const palette = CARD_COLOR_PALETTES[id];

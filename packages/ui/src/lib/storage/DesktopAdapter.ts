@@ -1,6 +1,11 @@
-import type { HealthResponse, StorageEntry } from '@nebula/shared';
+import type {
+  BackupImportMode,
+  BackupImportSummary,
+  HealthResponse,
+  StorageEntry
+} from '@nebula/shared';
 import { LocalAdapter } from './LocalAdapter';
-import { StorageError, type StorageAdapter } from './StorageAdapter';
+import { StorageError, type BackupDownload, type StorageAdapter } from './StorageAdapter';
 
 interface DesktopStorageInfo {
   baseUrl: string;
@@ -68,6 +73,14 @@ export class DesktopAdapter implements StorageAdapter {
 
   getWorkspaceInfo(): Promise<HealthResponse> {
     return this.withDelegate((adapter) => adapter.getWorkspaceInfo());
+  }
+
+  exportBackup(): Promise<BackupDownload> {
+    return this.withDelegate((adapter) => adapter.exportBackup());
+  }
+
+  importBackup(archive: ArrayBuffer, mode: BackupImportMode): Promise<BackupImportSummary> {
+    return this.withDelegate((adapter) => adapter.importBackup(archive, mode));
   }
 
   private async withDelegate<T>(operation: (adapter: LocalAdapter) => Promise<T>): Promise<T> {

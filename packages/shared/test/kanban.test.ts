@@ -205,10 +205,17 @@ test('cor opcional do Card: válida, ausente, null, legada ou inválida', () => 
     'teal',
     'blue',
     'purple',
-    'pink'
+    'pink',
+    'slate',
+    'cyan',
+    'mint',
+    'amber',
+    'lavender'
   ]);
   assert.equal(isCardColor('red'), true);
   assert.equal(isCardColor('pink'), true);
+  assert.equal(isCardColor('slate'), true);
+  assert.equal(isCardColor('lavender'), true);
   assert.equal(isCardColor('void'), false);
   assert.equal(isCardColor('supernova'), false);
   assert.equal(isCardColor('roxo'), false);

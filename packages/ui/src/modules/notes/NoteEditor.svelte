@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import type { EditorView } from '@codemirror/view';
   import Icon from '#lib/components/Icon.svelte';
+  import { openExternalUrl } from '#lib/desktop/externalLinks.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
   import type { SelectionRange } from '#lib/workspace/projectSession.svelte.ts';
@@ -13,6 +14,7 @@
   } from './actions';
   import {
     formatBold,
+    formatExternalLink,
     formatHeading,
     formatItalic,
     formatTag,
@@ -86,6 +88,7 @@
     const busy = session.noteActionBusy !== null;
     const text = currentMenu.selectionText;
     const canLink = wikilinkTargetFromSelection(text) !== null;
+    const canExternalLink = text.trim().length > 0 && !/[\r\n]/.test(text);
     const canTag = tagFromSelection(text) !== null;
     const hasText = text.trim().length > 0;
     const busyReason = t.notes.busy;
@@ -145,6 +148,13 @@
         disabled: busy || !canLink,
         description: canLink ? undefined : t.notes.wikilinkUnavailable,
         onSelect: () => runFormat(formatWikilink)
+      },
+      {
+        id: 'external-link',
+        label: t.notes.externalLinkLabel,
+        disabled: busy || !canExternalLink,
+        description: canExternalLink ? undefined : t.notes.externalLinkUnavailable,
+        onSelect: () => runFormat(formatExternalLink)
       },
       {
         id: 'tag',
@@ -233,6 +243,16 @@
     }
   }
 
+  async function handleOpenExternal(url: string): Promise<void> {
+    const opened = await openExternalUrl(url);
+    if (!alive) {
+      return;
+    }
+    if (!opened) {
+      showNotice({ tone: 'error', text: t.notes.openExternalFailed });
+    }
+  }
+
   async function performExtract(): Promise<void> {
     const current = view;
     const range = focusedSelection();
@@ -303,6 +323,9 @@
       getTags: () => session.snapshot.tags.map((entry) => entry.tag),
       onOpenWikilink: (target) => {
         void handleOpenWikilink(target);
+      },
+      onOpenExternal: (url) => {
+        void handleOpenExternal(url);
       },
       onChange: (content) => {
         if (session.selectedPath === mountedPath) {

@@ -358,3 +358,63 @@
   --card-counter-text: #fff2f6;
   --card-drag: #ffc9da;
 }
+
+[data-card-color='slate'] {
+  --card-bg: #3b4252;
+  --card-border: #2e3440;
+  --card-text: #eceff4;
+  --card-link: #d8dee9;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #eceff4;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #eceff4;
+  --card-drag: #d8dee9;
+}
+
+[data-card-color='cyan'] {
+  --card-bg: #075a6d;
+  --card-border: #054757;
+  --card-text: #ecfeff;
+  --card-link: #cffafe;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #ecfeff;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #ecfeff;
+  --card-drag: #a5f3fc;
+}
+
+[data-card-color='mint'] {
+  --card-bg: #155c47;
+  --card-border: #0f4535;
+  --card-text: #effff9;
+  --card-link: #c7f9e5;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #effff9;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #effff9;
+  --card-drag: #a7f3d0;
+}
+
+[data-card-color='amber'] {
+  --card-bg: #784403;
+  --card-border: #593202;
+  --card-text: #fff8e7;
+  --card-link: #ffe7b0;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #fff8e7;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #fff8e7;
+  --card-drag: #fde68a;
+}
+
+[data-card-color='lavender'] {
+  --card-bg: #584596;
+  --card-border: #403272;
+  --card-text: #f7f3ff;
+  --card-link: #e2d9ff;
+  --card-chip-bg: color-mix(in srgb, var(--card-text) 16%, transparent);
+  --card-chip-text: #f7f3ff;
+  --card-counter-bg: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --card-counter-text: #f7f3ff;
+  --card-drag: #d4c7ff;
+}

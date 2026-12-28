@@ -9,6 +9,7 @@ import {
   deletePairBackward,
   editingRules
 } from './editing';
+import { externalLinks } from './externalLinks';
 import { livePreview } from './livePreview';
 import {
   tagCompletionSource,
@@ -24,6 +25,7 @@ export interface CreateNoteEditorOptions {
   getCurrentPath: () => string | null;
   getTags: () => readonly string[];
   onOpenWikilink: (target: string) => void;
+  onOpenExternal: (url: string) => void;
   onChange: (content: string) => void;
 }
 
@@ -78,6 +80,29 @@ const noteEditorTheme = EditorView.theme({
     fontWeight: '560',
     textDecoration: 'underline',
     textDecorationColor: 'color-mix(in srgb, var(--accent) 40%, transparent)',
+    textUnderlineOffset: '3px'
+  },
+  '.cm-nb-external-link': {
+    color: 'var(--success)',
+    fontWeight: '560',
+    textDecoration: 'underline',
+    textDecorationStyle: 'solid',
+    textDecorationColor: 'color-mix(in srgb, var(--success) 55%, transparent)',
+    textUnderlineOffset: '3px',
+    cursor: 'pointer'
+  },
+  '.cm-nb-external-link::after': {
+    content: '"↗"',
+    marginLeft: '2px',
+    fontSize: '0.74em',
+    opacity: '0.78',
+    textDecoration: 'none'
+  },
+  '.cm-nb-external-link-source': {
+    color: 'var(--success)',
+    fontWeight: '560',
+    textDecoration: 'underline',
+    textDecorationColor: 'color-mix(in srgb, var(--success) 40%, transparent)',
     textUnderlineOffset: '3px'
   },
   '.cm-nb-tag': {
@@ -270,6 +295,7 @@ function editorExtensions(options: CreateNoteEditorOptions): Extension[] {
     ]),
     editingRules,
     wikilinkExtension(wikilinkOptions),
+    externalLinks({ onOpenExternal: options.onOpenExternal }),
     autocompletion({
       override: [
         wikilinkCompletionSource(completionOptions),

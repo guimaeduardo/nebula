@@ -3,8 +3,10 @@ import path from 'node:path';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
+  BACKUP_ARCHIVE_LIMITS,
   MAX_ATTACHMENT_BYTES,
   MAX_TEXT_FILE_BYTES,
+  isBackupImportMode,
   type ApiErrorBody,
   type HealthResponse,
   type ListFilesResponse,
@@ -13,6 +15,7 @@ import {
   type ServerMode,
   type WriteFileRequest
 } from '@nebula/shared';
+import { createWorkspaceBackup, restoreWorkspaceBackup } from './backup';
 import { WorkspaceError } from './errors';
 import type { FileStore } from './file-store';
 import { createStaticUiHandler } from './static-ui';
@@ -335,6 +338,44 @@ export function createApp({
       }
       await journal.writeAttachment(relativePath, new Uint8Array(buffer));
       return context.body(null, 204);
+    }
+  );
+
+  app.get('/api/backup/export', async (context) => {
+    const { bytes, fileName } = await createWorkspaceBackup(store, journal);
+    return context.body(bytes, 200, {
+      'Content-Type': 'application/zip',
+      'Content-Length': String(bytes.byteLength),
+      'Content-Disposition': `attachment; filename="${fileName}"`,
+      'Cache-Control': 'no-store'
+    });
+  });
+
+  app.post(
+    '/api/backup/import',
+    limitBody(
+      BACKUP_ARCHIVE_LIMITS.maxArchiveBytes,
+      'O backup excede o tamanho máximo permitido (128 MiB).'
+    ),
+    async (context) => {
+      const mode = context.req.query('mode');
+      if (!isBackupImportMode(mode)) {
+        throw new WorkspaceError(
+          'invalid_request',
+          'Informe o modo de importação "merge" ou "replace".'
+        );
+      }
+      const buffer = await context.req.arrayBuffer();
+      if (buffer.byteLength === 0) {
+        throw new WorkspaceError('invalid_request', 'O arquivo de backup está vazio.');
+      }
+      const summary = await restoreWorkspaceBackup(
+        store,
+        journal,
+        new Uint8Array(buffer),
+        mode
+      );
+      return context.json(summary);
     }
   );
 

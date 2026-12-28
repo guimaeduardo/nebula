@@ -10,8 +10,10 @@
 
   const MODES: readonly PomodoroMode[] = ['focus', 'shortBreak', 'longBreak'];
 
-  const pomodoro = getWorkspaceController().pomodoro;
+  const workspace = getWorkspaceController();
+  const pomodoro = workspace.pomodoro;
   const t = $derived(i18n.catalog);
+  const collapsed = $derived(workspace.settings.pomodoroCollapsed);
 
   const modeLabel = $derived(t.pomodoro.modes[pomodoro.mode]);
   const timeLabel = $derived(pomodoro.formattedRemaining);
@@ -29,6 +31,16 @@
     longBreakMinutes: '15',
     longBreakEvery: '4'
   });
+
+  function collapse(): void {
+    settingsOpen = false;
+    formError = null;
+    workspace.setPomodoroCollapsed(true);
+  }
+
+  function expand(): void {
+    workspace.setPomodoroCollapsed(false);
+  }
 
   function toggleSettings(): void {
     if (!settingsOpen) {
@@ -86,29 +98,72 @@
   }
 </script>
 
-<section class="pomodoro" aria-label={t.pomodoro.label}>
-  <div class="pomodoro__header">
-    <span class="pomodoro__title">
-      <span class="pomodoro__dot" class:pomodoro__dot--running={running} aria-hidden="true"></span>
-      {t.pomodoro.label}
-    </span>
-    <div class="pomodoro__header-actions">
-      <span class="pomodoro__mode">{modeLabel}</span>
+<section
+  class="pomodoro"
+  class:pomodoro--collapsed={collapsed}
+  aria-label={t.pomodoro.label}
+>
+  {#if collapsed}
+    <div class="pomodoro__compact">
       <button
         type="button"
-        class="pomodoro__icon-button"
-        aria-expanded={settingsOpen}
-        aria-controls="pomodoro-settings"
-        aria-label={t.pomodoro.configureAria}
-        title={t.pomodoro.configureTitle}
-        onclick={toggleSettings}
+        class="pomodoro__compact-main"
+        aria-expanded="false"
+        aria-label={t.pomodoro.compactAria(modeLabel, timeLabel)}
+        title={t.pomodoro.expandTitle}
+        onclick={expand}
       >
-        <Icon name="sliders" size={14} />
+        <span class="pomodoro__dot" class:pomodoro__dot--running={running} aria-hidden="true"></span>
+        <span class="pomodoro__compact-icon" aria-hidden="true"><Icon name="timer" size={14} /></span>
+        <span class="pomodoro__compact-time" aria-hidden="true">{timeLabel}</span>
+        <span class="pomodoro__compact-mode" aria-hidden="true">{modeLabel}</span>
+        <span class="pomodoro__compact-chevron" aria-hidden="true">
+          <Icon name="chevron-down" size={14} />
+        </span>
+      </button>
+      <button
+        type="button"
+        class="pomodoro__control pomodoro__control--primary pomodoro__control--compact"
+        aria-label={primaryLabel}
+        title={primaryLabel}
+        onclick={() => pomodoro.toggle()}
+      >
+        <Icon name={running ? 'pause' : 'play'} size={13} />
       </button>
     </div>
-  </div>
+  {:else}
+    <div class="pomodoro__header">
+      <span class="pomodoro__title">
+        <span class="pomodoro__dot" class:pomodoro__dot--running={running} aria-hidden="true"></span>
+        {t.pomodoro.label}
+      </span>
+      <div class="pomodoro__header-actions">
+        <span class="pomodoro__mode">{modeLabel}</span>
+        <button
+          type="button"
+          class="pomodoro__icon-button"
+          aria-expanded={settingsOpen}
+          aria-controls="pomodoro-settings"
+          aria-label={t.pomodoro.configureAria}
+          title={t.pomodoro.configureTitle}
+          onclick={toggleSettings}
+        >
+          <Icon name="sliders" size={14} />
+        </button>
+        <button
+          type="button"
+          class="pomodoro__icon-button"
+          aria-expanded="true"
+          aria-label={t.pomodoro.collapseAria}
+          title={t.pomodoro.collapseTitle}
+          onclick={collapse}
+        >
+          <Icon name="chevron-down" size={14} />
+        </button>
+      </div>
+    </div>
 
-  <div class="pomodoro__main">
+    <div class="pomodoro__main">
     <span class="pomodoro__time" aria-hidden="true">{timeLabel}</span>
     <div class="pomodoro__controls">
       <button
@@ -240,6 +295,7 @@
       </div>
     </form>
   {/if}
+  {/if}
 </section>
 
 <style>
@@ -252,6 +308,78 @@
     border: 1px solid var(--border-subtle);
     background: var(--bg-elevated);
     box-shadow: var(--shadow-sm);
+  }
+
+  .pomodoro--collapsed {
+    gap: 0;
+    padding: 8px;
+  }
+
+  .pomodoro__compact {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .pomodoro__compact-main {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pomodoro__compact-main:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .pomodoro__compact-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: var(--pomodoro);
+  }
+
+  .pomodoro__compact-time {
+    flex: 0 0 auto;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 620;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pomodoro__compact-mode {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 560;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pomodoro__compact-chevron {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: var(--text-muted);
+    transform: rotate(180deg);
+  }
+
+  .pomodoro__control--compact {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
   }
 
   .pomodoro__header {
@@ -535,6 +663,7 @@
     color: var(--pomodoro);
   }
 
+  .pomodoro__compact-main:focus-visible,
   .pomodoro__icon-button:focus-visible,
   .pomodoro__control:focus-visible,
   .pomodoro__mode-button:focus-visible,

@@ -893,3 +893,72 @@ test('limita o tamanho de escritas de texto e reserva .nebula', async (t) => {
   const rootList = await readJson<ListFilesResponse>(await app.request(listUrl()));
   assert.equal(rootList.entries.some((entry) => entry.name === '.nebula'), false);
 });
+
+test('exporta e importa backup por rotas autenticadas com merge e replace', async (t) => {
+  const token = 'segredo-backup';
+  const auth = { Authorization: `Bearer ${token}` };
+  const { app } = await createFixture(t, { authToken: token });
+  const notePath = 'projetos/alfa/notas/ideia.md';
+
+  assert.equal((await putFileWithHeaders(app, notePath, '# Ideia original\n', auth)).status, 204);
+  assert.equal((await putFileWithHeaders(app, 'settings.json', '{"version":1}\n', auth)).status, 204);
+
+  const unauthorized = await app.request('/api/backup/export');
+  assert.equal(unauthorized.status, 401);
+
+  const exportResponse = await app.request('/api/backup/export', { headers: auth });
+  assert.equal(exportResponse.status, 200);
+  assert.equal(exportResponse.headers.get('content-type'), 'application/zip');
+  assert.match(
+    exportResponse.headers.get('content-disposition') ?? '',
+    /attachment; filename="nebula-backup-\d{4}-\d{2}-\d{2}\.zip"/
+  );
+  const archive = new Uint8Array(await exportResponse.arrayBuffer());
+  assert.ok(archive.byteLength > 0);
+
+  const deleteResponse = await app.request(fileUrl(notePath), { method: 'DELETE', headers: auth });
+  assert.equal(deleteResponse.status, 204);
+  assert.equal(
+    (await putFileWithHeaders(app, 'projetos/alfa/notas/local.md', '# Local\n', auth)).status,
+    204
+  );
+
+  const importRequest = (mode: string, body: Uint8Array) =>
+    app.request(`/api/backup/import?${new URLSearchParams({ mode }).toString()}`, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/zip' },
+      body
+    });
+
+  assert.equal((await app.request('/api/backup/import?mode=merge', { method: 'POST', body: archive })).status, 401);
+  assert.equal((await importRequest('invalido', archive)).status, 400);
+
+  const mergeResponse = await importRequest('merge', archive);
+  assert.equal(mergeResponse.status, 200);
+  const mergeSummary = await readJson<{
+    mode: string;
+    filesAdded: number;
+    filesUpdated: number;
+    filesRemoved: number;
+  }>(mergeResponse);
+  assert.equal(mergeSummary.mode, 'merge');
+  assert.equal(mergeSummary.filesAdded, 1);
+  assert.equal(mergeSummary.filesRemoved, 0);
+  assert.equal(
+    (await app.request(fileUrl(notePath), { headers: auth })).status,
+    200
+  );
+  assert.equal(
+    (await app.request(fileUrl('projetos/alfa/notas/local.md'), { headers: auth })).status,
+    200
+  );
+
+  const replaceResponse = await importRequest('replace', archive);
+  assert.equal(replaceResponse.status, 200);
+  const replaceSummary = await readJson<{ filesRemoved: number }>(replaceResponse);
+  assert.equal(replaceSummary.filesRemoved, 1);
+  assert.equal(
+    (await app.request(fileUrl('projetos/alfa/notas/local.md'), { headers: auth })).status,
+    404
+  );
+});

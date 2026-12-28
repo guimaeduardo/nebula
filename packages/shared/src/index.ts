@@ -1,4 +1,16 @@
 export {
+  BACKUP_ARCHIVE_LIMITS,
+  BACKUP_FORMAT,
+  BACKUP_IMPORT_MODES,
+  BACKUP_MANIFEST_FILE,
+  BACKUP_VERSION,
+  BACKUP_WORKSPACE_PREFIX,
+  backupFileName,
+  isBackupImportMode,
+  type BackupImportMode,
+  type BackupImportSummary
+} from './backup';
+export {
   DEFAULT_LOCALE,
   LOCALE_IDS,
   isLocaleId,

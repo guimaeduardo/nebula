@@ -206,7 +206,27 @@
       <span class="calendar__heading-icon"><Icon name="calendar" size={18} /></span>
       <div class="calendar__heading-text">
         <p class="calendar__eyebrow">{t.calendar.eyebrow}</p>
-        <h1 class="calendar__title">{rangeLabel}</h1>
+        <div class="calendar__period">
+          <button
+            type="button"
+            class="icon-button icon-button--small"
+            aria-label={t.calendar.previousPeriod}
+            title={t.calendar.previousPeriod}
+            onclick={() => shiftPeriod(-1)}
+          >
+            <Icon name="chevron-left" size={16} />
+          </button>
+          <h1 class="calendar__title">{rangeLabel}</h1>
+          <button
+            type="button"
+            class="icon-button icon-button--small"
+            aria-label={t.calendar.nextPeriod}
+            title={t.calendar.nextPeriod}
+            onclick={() => shiftPeriod(1)}
+          >
+            <Icon name="chevron-right" size={16} />
+          </button>
+        </div>
       </div>
     </div>
 
@@ -215,27 +235,7 @@
         {saveLabel}
       </span>
 
-      <div class="nav-group">
-        <button
-          type="button"
-          class="icon-button icon-button--small"
-          aria-label={t.calendar.previousPeriod}
-          title={t.calendar.previousPeriod}
-          onclick={() => shiftPeriod(-1)}
-        >
-          <Icon name="chevron-left" size={16} />
-        </button>
-        <button type="button" class="today-button" onclick={goToday}>{t.calendar.today}</button>
-        <button
-          type="button"
-          class="icon-button icon-button--small"
-          aria-label={t.calendar.nextPeriod}
-          title={t.calendar.nextPeriod}
-          onclick={() => shiftPeriod(1)}
-        >
-          <Icon name="chevron-right" size={16} />
-        </button>
-      </div>
+      <button type="button" class="today-button" onclick={goToday}>{t.calendar.today}</button>
 
       <div class="mode-switch" role="group" aria-label={t.calendar.viewModeAria}>
         <button
@@ -390,12 +390,24 @@
     text-transform: uppercase;
   }
 
+  .calendar__period {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .calendar__period .icon-button {
+    flex: 0 0 auto;
+  }
+
   .calendar__title {
     margin-top: 1px;
     font-size: clamp(1.05rem, 2vw, 1.3rem);
     font-weight: 680;
     line-height: 1.2;
     letter-spacing: -0.015em;
+    white-space: nowrap;
   }
 
   .calendar__controls {
@@ -414,28 +426,19 @@
     color: var(--danger);
   }
 
-  .nav-group {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-elevated);
-  }
-
   .today-button {
-    min-height: 28px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--radius-xs);
-    background: transparent;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
     color: var(--text-secondary);
     font-size: 0.74rem;
     font-weight: 600;
   }
 
   .today-button:hover {
+    border-color: var(--border-strong);
     background: var(--bg-hover);
     color: var(--text-primary);
   }

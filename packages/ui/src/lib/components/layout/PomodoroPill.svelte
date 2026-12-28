@@ -9,8 +9,10 @@
 
   let { onExpand }: Props = $props();
 
-  const pomodoro = getWorkspaceController().pomodoro;
+  const workspace = getWorkspaceController();
+  const pomodoro = workspace.pomodoro;
   const t = $derived(i18n.catalog);
+  const collapsed = $derived(workspace.settings.pomodoroCollapsed);
 
   const modeLabel = $derived(t.pomodoro.modes[pomodoro.mode]);
   const timeLabel = $derived(pomodoro.formattedRemaining);
@@ -24,36 +26,71 @@
   const openLabel = $derived(
     t.pomodoro.pillOpenAria(modeLabel, timeLabel, taskDescription)
   );
+
+  function expandCollapsed(): void {
+    workspace.setPomodoroCollapsed(false);
+    onExpand();
+  }
 </script>
 
 <div
   class="pomodoro-pill"
   class:pomodoro-pill--running={running}
+  class:pomodoro-pill--collapsed={collapsed}
   role="group"
   aria-label={t.pomodoro.pillGroupAria(modeLabel, timeLabel)}
 >
-  <button
-    type="button"
-    class="pomodoro-pill__display"
-    aria-label={openLabel}
-    title={t.pomodoro.pillOpenTitle}
-    onclick={onExpand}
-  >
-    <span class="pomodoro-pill__dot" aria-hidden="true"></span>
-    <span class="pomodoro-pill__icon" aria-hidden="true"><Icon name="timer" size={15} /></span>
-    <span class="pomodoro-pill__time" aria-hidden="true">{timeLabel}</span>
-    <span class="pomodoro-pill__label" aria-hidden="true">{modeLabel}</span>
-  </button>
+  {#if collapsed}
+    <button
+      type="button"
+      class="pomodoro-pill__display"
+      aria-expanded="false"
+      aria-label={t.pomodoro.pillExpandAria(modeLabel, timeLabel)}
+      title={t.pomodoro.expandTitle}
+      onclick={expandCollapsed}
+    >
+      <span class="pomodoro-pill__dot" aria-hidden="true"></span>
+      <span class="pomodoro-pill__icon" aria-hidden="true"><Icon name="timer" size={15} /></span>
+      <span class="pomodoro-pill__time" aria-hidden="true">{timeLabel}</span>
+      <span class="pomodoro-pill__chevron" aria-hidden="true">
+        <Icon name="chevron-down" size={13} />
+      </span>
+    </button>
+  {:else}
+    <button
+      type="button"
+      class="pomodoro-pill__display"
+      aria-expanded="true"
+      aria-label={openLabel}
+      title={t.pomodoro.pillOpenTitle}
+      onclick={onExpand}
+    >
+      <span class="pomodoro-pill__dot" aria-hidden="true"></span>
+      <span class="pomodoro-pill__icon" aria-hidden="true"><Icon name="timer" size={15} /></span>
+      <span class="pomodoro-pill__time" aria-hidden="true">{timeLabel}</span>
+      <span class="pomodoro-pill__label" aria-hidden="true">{modeLabel}</span>
+    </button>
 
-  <button
-    type="button"
-    class="pomodoro-pill__toggle"
-    aria-label={toggleLabel}
-    title={toggleLabel}
-    onclick={() => pomodoro.toggle()}
-  >
-    <Icon name={running ? 'pause' : 'play'} size={13} />
-  </button>
+    <button
+      type="button"
+      class="pomodoro-pill__toggle"
+      aria-label={toggleLabel}
+      title={toggleLabel}
+      onclick={() => pomodoro.toggle()}
+    >
+      <Icon name={running ? 'pause' : 'play'} size={13} />
+    </button>
+
+    <button
+      type="button"
+      class="pomodoro-pill__collapse"
+      aria-label={t.pomodoro.collapseAria}
+      title={t.pomodoro.collapseTitle}
+      onclick={() => workspace.setPomodoroCollapsed(true)}
+    >
+      <Icon name="chevron-down" size={13} />
+    </button>
+  {/if}
 </div>
 
 <style>
@@ -148,8 +185,38 @@
     filter: brightness(1.08);
   }
 
+  .pomodoro-pill__collapse {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .pomodoro-pill__collapse:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .pomodoro-pill--collapsed {
+    padding: 4px;
+  }
+
+  .pomodoro-pill__chevron {
+    display: inline-flex;
+    color: var(--text-muted);
+    transform: rotate(180deg);
+  }
+
   .pomodoro-pill__display:focus-visible,
-  .pomodoro-pill__toggle:focus-visible {
+  .pomodoro-pill__toggle:focus-visible,
+  .pomodoro-pill__collapse:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 1px;
   }

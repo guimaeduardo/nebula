@@ -75,6 +75,56 @@ export const ptBR = {
     title: 'Sonda',
     ariaLabel: 'Sonda contextual'
   },
+  search: {
+    title: 'Busca rápida',
+    placeholder: 'Buscar notas, conteúdo, tags e Cards…',
+    inputAria: 'Buscar no workspace',
+    loading: 'Indexando o workspace…',
+    loadError: 'Não foi possível carregar o índice de busca.',
+    openError: 'Não foi possível abrir o resultado selecionado.',
+    hint: 'Digite para buscar em todos os setores do workspace.',
+    emptyTitle: (query: string) => `Nenhum resultado para “${query}”`,
+    emptyText: 'Tente outro título, caminho, tag ou trecho do conteúdo.',
+    resultsAria: 'Resultados da busca',
+    kindNote: 'Nota',
+    kindCard: 'Card',
+    tagsAria: 'Tags do resultado',
+    footer: '↑ ↓ navegar · Enter abrir · Esc fechar',
+    count: (count: number, formatted: string) =>
+      count === 1 ? `${formatted} resultado` : `${formatted} resultados`
+  },
+  backup: {
+    title: 'Backup do workspace',
+    exportTitle: 'Exportar backup',
+    exportText:
+      'Gera um ZIP com os arquivos .md e .json do workspace. Caches, temporários e anexos ficam de fora.',
+    exportButton: 'Exportar backup',
+    exporting: 'Exportando…',
+    exportDone: (name: string) => `Backup exportado: ${name}.`,
+    exportCanceled: 'Exportação cancelada.',
+    exportError: 'Não foi possível exportar o backup.',
+    importTitle: 'Importar backup',
+    importText: 'Selecione um arquivo .zip gerado pelo Nebula e escolha como aplicar.',
+    chooseFile: 'Escolher arquivo .zip',
+    fileInputAria: 'Selecionar arquivo de backup .zip',
+    noFile: 'Nenhum arquivo selecionado.',
+    fileTooLarge: 'O arquivo excede o limite de 128 MiB.',
+    modeLabel: 'Modo de importação',
+    modeMerge: 'Mesclar',
+    modeMergeHint: 'Preserva os arquivos locais que não existem no backup.',
+    modeReplace: 'Substituir',
+    modeReplaceHint:
+      'Remove os .md e .json atuais ausentes do backup. Anexos são preservados.',
+    importButton: 'Importar backup',
+    importing: 'Importando…',
+    replaceConfirmTitle: 'Substituir o workspace?',
+    replaceConfirmMessage: (name: string) =>
+      `Os arquivos .md e .json atuais que não estiverem em “${name}” serão removidos. Os anexos serão mantidos. Esta ação não pode ser desfeita.`,
+    replaceConfirmAction: 'Substituir workspace',
+    importError: 'Não foi possível importar o backup.',
+    importDone: (added: string, updated: string, removed: string) =>
+      `Backup importado: ${added} adicionados, ${updated} atualizados e ${removed} removidos.`
+  },
   sector: {
     name: 'Nome do setor',
     iconLabel: 'Ícone do setor',
@@ -129,7 +179,7 @@ export const ptBR = {
     expandLeft: 'Expandir barra esquerda',
     collapseRight: 'Colapsar barra direita',
     expandRight: 'Expandir barra direita',
-    searchTitle: 'Busca rápida (Ctrl+K) — disponível em breve',
+    searchTitle: 'Busca rápida (Ctrl+K)',
     search: 'Buscar',
     backToFile: 'Voltar ao arquivo',
     openCalendar: 'Abrir calendário'
@@ -351,6 +401,9 @@ export const ptBR = {
     h3Title: 'Título 3 (###)',
     wikilinkLabel: '[[Link]]',
     wikilinkUnavailable: 'Selecione um texto em uma só linha.',
+    externalLinkLabel: 'Link externo',
+    externalLinkUnavailable: 'Selecione um texto em uma só linha.',
+    openExternalFailed: 'Não foi possível abrir o link externo.',
     tagLabel: '#tag',
     tagUnavailable: 'A seleção não forma uma tag válida.',
     extract: 'Extrair para nova nota',
@@ -452,7 +505,12 @@ export const ptBR = {
         teal: 'Verde-água',
         blue: 'Azul',
         purple: 'Roxo',
-        pink: 'Rosa'
+        pink: 'Rosa',
+        slate: 'Ardósia',
+        cyan: 'Ciano',
+        mint: 'Menta',
+        amber: 'Âmbar',
+        lavender: 'Lavanda'
       },
       dueDateLabel: 'Data / prazo',
       columnLabel: 'Coluna',
@@ -606,6 +664,14 @@ export const ptBR = {
     configureAria: 'Configurar durações do Pomodoro',
     configureTitle: 'Configurar durações',
     resetAria: 'Reiniciar ciclo atual',
+    collapseAria: 'Recolher Pomodoro',
+    collapseTitle: 'Recolher widget do Pomodoro',
+    expandAria: 'Expandir Pomodoro',
+    expandTitle: 'Expandir widget do Pomodoro',
+    compactAria: (mode: string, time: string) =>
+      `Pomodoro ${mode}: ${time}. Expandir widget.`,
+    pillExpandAria: (mode: string, time: string) =>
+      `Pomodoro ${mode}: ${time}. Expandir widget na barra lateral.`,
     cycleAria: 'Ciclo do Pomodoro',
     modeButtonAria: (label: string) =>
       `${label} — selecionar e reiniciar o temporizador`,
@@ -731,6 +797,56 @@ const en: Catalog = {
     title: 'Probe',
     ariaLabel: 'Contextual Probe'
   },
+  search: {
+    title: 'Quick search',
+    placeholder: 'Search notes, content, tags and Cards…',
+    inputAria: 'Search the workspace',
+    loading: 'Indexing the workspace…',
+    loadError: 'Could not load the search index.',
+    openError: 'Could not open the selected result.',
+    hint: 'Type to search across all workspace sectors.',
+    emptyTitle: (query: string) => `No results for “${query}”`,
+    emptyText: 'Try another title, path, tag or content excerpt.',
+    resultsAria: 'Search results',
+    kindNote: 'Note',
+    kindCard: 'Card',
+    tagsAria: 'Result tags',
+    footer: '↑ ↓ navigate · Enter open · Esc close',
+    count: (count: number, formatted: string) =>
+      count === 1 ? `${formatted} result` : `${formatted} results`
+  },
+  backup: {
+    title: 'Workspace backup',
+    exportTitle: 'Export backup',
+    exportText:
+      'Creates a ZIP with the workspace .md and .json files. Caches, temporary files and attachments are excluded.',
+    exportButton: 'Export backup',
+    exporting: 'Exporting…',
+    exportDone: (name: string) => `Backup exported: ${name}.`,
+    exportCanceled: 'Export canceled.',
+    exportError: 'Could not export the backup.',
+    importTitle: 'Import backup',
+    importText: 'Select a .zip generated by Nebula and choose how to apply it.',
+    chooseFile: 'Choose .zip file',
+    fileInputAria: 'Select .zip backup file',
+    noFile: 'No file selected.',
+    fileTooLarge: 'The file exceeds the 128 MiB limit.',
+    modeLabel: 'Import mode',
+    modeMerge: 'Merge',
+    modeMergeHint: 'Preserves local files that are not present in the backup.',
+    modeReplace: 'Replace',
+    modeReplaceHint:
+      'Removes current .md and .json files missing from the backup. Attachments are preserved.',
+    importButton: 'Import backup',
+    importing: 'Importing…',
+    replaceConfirmTitle: 'Replace the workspace?',
+    replaceConfirmMessage: (name: string) =>
+      `Current .md and .json files that are not in “${name}” will be removed. Attachments are kept. This action cannot be undone.`,
+    replaceConfirmAction: 'Replace workspace',
+    importError: 'Could not import the backup.',
+    importDone: (added: string, updated: string, removed: string) =>
+      `Backup imported: ${added} added, ${updated} updated and ${removed} removed.`
+  },
   sector: {
     name: 'Sector name',
     iconLabel: 'Sector icon',
@@ -785,7 +901,7 @@ const en: Catalog = {
     expandLeft: 'Expand left sidebar',
     collapseRight: 'Collapse right sidebar',
     expandRight: 'Expand right sidebar',
-    searchTitle: 'Quick search (Ctrl+K) — coming soon',
+    searchTitle: 'Quick search (Ctrl+K)',
     search: 'Search',
     backToFile: 'Back to file',
     openCalendar: 'Open calendar'
@@ -1007,6 +1123,9 @@ const en: Catalog = {
     h3Title: 'Heading 3 (###)',
     wikilinkLabel: '[[Link]]',
     wikilinkUnavailable: 'Select text on a single line.',
+    externalLinkLabel: 'External link',
+    externalLinkUnavailable: 'Select text on a single line.',
+    openExternalFailed: 'Could not open the external link.',
     tagLabel: '#tag',
     tagUnavailable: 'The selection does not form a valid tag.',
     extract: 'Extract to new note',
@@ -1107,7 +1226,12 @@ const en: Catalog = {
         teal: 'Teal',
         blue: 'Blue',
         purple: 'Purple',
-        pink: 'Pink'
+        pink: 'Pink',
+        slate: 'Slate',
+        cyan: 'Cyan',
+        mint: 'Mint',
+        amber: 'Amber',
+        lavender: 'Lavender'
       },
       dueDateLabel: 'Date / due date',
       columnLabel: 'Column',
@@ -1261,6 +1385,14 @@ const en: Catalog = {
     configureAria: 'Configure Pomodoro durations',
     configureTitle: 'Configure durations',
     resetAria: 'Reset current cycle',
+    collapseAria: 'Collapse Pomodoro',
+    collapseTitle: 'Collapse Pomodoro widget',
+    expandAria: 'Expand Pomodoro',
+    expandTitle: 'Expand Pomodoro widget',
+    compactAria: (mode: string, time: string) =>
+      `Pomodoro ${mode}: ${time}. Expand widget.`,
+    pillExpandAria: (mode: string, time: string) =>
+      `Pomodoro ${mode}: ${time}. Expand widget in sidebar.`,
     cycleAria: 'Pomodoro cycle',
     modeButtonAria: (label: string) => `${label} — select and restart timer`,
     noTask: 'No linked task',

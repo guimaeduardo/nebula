@@ -172,7 +172,12 @@ test('rótulos de cor dos Cards do Kanban acompanham o locale ativo', () => {
     teal: 'Verde-água',
     blue: 'Azul',
     purple: 'Roxo',
-    pink: 'Rosa'
+    pink: 'Rosa',
+    slate: 'Ardósia',
+    cyan: 'Ciano',
+    mint: 'Menta',
+    amber: 'Âmbar',
+    lavender: 'Lavanda'
   });
   assert.equal(catalogs.en.kanban.editor.colorLabel, 'Card color');
   assert.equal(catalogs.en.kanban.editor.colorNone, 'No color');
@@ -184,6 +189,11 @@ test('rótulos de cor dos Cards do Kanban acompanham o locale ativo', () => {
     teal: 'Teal',
     blue: 'Blue',
     purple: 'Purple',
-    pink: 'Pink'
+    pink: 'Pink',
+    slate: 'Slate',
+    cyan: 'Cyan',
+    mint: 'Mint',
+    amber: 'Amber',
+    lavender: 'Lavender'
   });
 });

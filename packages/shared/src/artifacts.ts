@@ -10,7 +10,12 @@ export const CARD_COLOR_IDS = [
   'teal',
   'blue',
   'purple',
-  'pink'
+  'pink',
+  'slate',
+  'cyan',
+  'mint',
+  'amber',
+  'lavender'
 ] as const;
 
 export type CardColor = (typeof CARD_COLOR_IDS)[number];

@@ -9,6 +9,9 @@ import {
   type DecorationSet,
   type ViewUpdate
 } from '@codemirror/view';
+import { selectionTouchesRange } from './selection';
+
+export { selectionTouchesRange } from './selection';
 
 const HEADING_CLASSES: Record<string, string> = {
   ATXHeading1: 'cm-nb-h1',
@@ -61,22 +64,6 @@ export function getActiveLineNumbers(state: EditorState, hasFocus: boolean): Set
   }
 
   return active;
-}
-
-/**
- * Indica se o cursor ou algum intervalo de seleção está dentro ou encostado
- * ao intervalo indicado (incluindo os limites). Sem foco não há toque.
- */
-export function selectionTouchesRange(
-  state: EditorState,
-  hasFocus: boolean,
-  from: number,
-  to: number
-): boolean {
-  if (!hasFocus) {
-    return false;
-  }
-  return state.selection.ranges.some((range) => range.from <= to && range.to >= from);
 }
 
 class BulletWidget extends WidgetType {

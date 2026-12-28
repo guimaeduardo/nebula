@@ -143,6 +143,18 @@
     }
   });
 
+  $effect(() => {
+    const pending = session.pendingCardId;
+    const model = kanban;
+    if (pending === null || model === null) {
+      return;
+    }
+    if (model.cards[pending] !== undefined) {
+      editingCardId = pending;
+    }
+    session.clearPendingCard();
+  });
+
   onDestroy(() => {
     clearNoticeTimer();
     drag.cancel();

@@ -8,6 +8,8 @@ import {
   normalizePomodoroPreferences,
   normalizeProjectColor,
   normalizeProjectIcon,
+  type BackupImportMode,
+  type BackupImportSummary,
   type LocaleId,
   type PomodoroPreferences,
   type ThemeId,
@@ -15,7 +17,12 @@ import {
 } from '@nebula/shared';
 import { setLocale } from '#lib/i18n/i18n.svelte.ts';
 import { applyTheme, readCachedTheme, themeState } from '#lib/themes/theme.svelte.ts';
-import { StorageError, type StorageAdapter } from '#lib/storage/index.ts';
+import { StorageError, type BackupDownload, type StorageAdapter } from '#lib/storage/index.ts';
+import {
+  loadWorkspaceSearchIndex,
+  type WorkspaceSearchIndex,
+  type WorkspaceSearchResult
+} from '#lib/search/workspaceSearch.ts';
 import { PomodoroController } from '../../modules/pomodoro/pomodoro.svelte.ts';
 import { ProjectSession } from './projectSession.svelte.ts';
 import { canDeleteProject, chooseNextProject } from './projectDeletion.ts';
@@ -74,7 +81,8 @@ export class WorkspaceController {
     theme: DEFAULT_THEME,
     activeProject: null,
     locale: DEFAULT_LOCALE,
-    pomodoro: { ...DEFAULT_POMODORO_PREFERENCES }
+    pomodoro: { ...DEFAULT_POMODORO_PREFERENCES },
+    pomodoroCollapsed: false
   });
   projects = $state<Project[]>([]);
   activeProject = $state<Project | null>(null);
@@ -432,6 +440,116 @@ export class WorkspaceController {
     this.settings = { ...this.settings, pomodoro: normalized };
     this.enqueueSettingsWrite();
     return true;
+  }
+
+  /** Recolhe ou expande o widget do Pomodoro, persistindo em settings.json. */
+  setPomodoroCollapsed(collapsed: boolean): void {
+    if (this.settings.pomodoroCollapsed === collapsed) {
+      return;
+    }
+    this.settings = { ...this.settings, pomodoroCollapsed: collapsed };
+    this.enqueueSettingsWrite();
+  }
+
+  /** Carrega o corpus de busca global usando o StorageAdapter e o rascunho ativo. */
+  buildSearchIndex(): Promise<WorkspaceSearchIndex> {
+    const projects = this.projects.map((project) => ({
+      slug: project.slug,
+      name: project.manifest.name
+    }));
+    return loadWorkspaceSearchIndex(this.storage, projects, (slug, path) => {
+      if (this.activeProject?.slug !== slug) {
+        return null;
+      }
+      return this.session.getSourceContent(path);
+    });
+  }
+
+  /** Abre uma nota ou o editor de um card encontrado pela busca global. */
+  async openSearchResult(result: WorkspaceSearchResult): Promise<boolean> {
+    if (this.busy) {
+      return false;
+    }
+    if (this.activeProject?.slug !== result.projectSlug) {
+      const openedProject = await this.selectProject(result.projectSlug);
+      if (!openedProject) {
+        return false;
+      }
+    }
+    const openedFile = await this.session.selectFile(result.path);
+    if (!openedFile) {
+      return false;
+    }
+    if (result.kind === 'card' && result.cardId !== undefined) {
+      this.session.requestCardOpen(result.cardId);
+    }
+    return true;
+  }
+
+  /**
+   * Garante que edições pendentes foram persistidas antes de gerar o ZIP.
+   */
+  async exportBackup(): Promise<BackupDownload> {
+    if (this.busy) {
+      throw new Error('Aguarde a operação em andamento antes de exportar o backup.');
+    }
+    const saved = await this.session.flushPendingSave();
+    if (!saved) {
+      throw new Error(this.session.saveError ?? 'Existe uma nota por salvar. Tente novamente.');
+    }
+    await this.waitForBackgroundWrites();
+    return this.storage.exportBackup();
+  }
+
+  /**
+   * Importa o backup e recarrega o workspace do disco. A sessão é desativada
+   * antes da escrita para que nenhum editor antigo volte a gravar sobre o ZIP.
+   */
+  async importBackup(
+    archive: ArrayBuffer,
+    mode: BackupImportMode
+  ): Promise<BackupImportSummary> {
+    if (this.busy) {
+      throw new Error('Aguarde a operação em andamento antes de importar o backup.');
+    }
+    this.busy = true;
+    let needsReload = false;
+
+    try {
+      const saved = await this.session.flushPendingSave();
+      if (!saved) {
+        throw new Error(this.session.saveError ?? 'Existe uma nota por salvar. Tente novamente.');
+      }
+      await this.waitForBackgroundWrites();
+
+      if (this.activeProject !== null) {
+        await this.session.deactivate();
+        needsReload = true;
+      }
+
+      const summary = await this.storage.importBackup(archive, mode);
+      needsReload = true;
+      await this.boot();
+      needsReload = false;
+
+      if (this.phase === 'unavailable') {
+        throw new Error(
+          this.operationError ?? 'Backup importado, mas não foi possível recarregar o workspace.'
+        );
+      }
+      return summary;
+    } catch (error) {
+      if (needsReload) {
+        try {
+          await this.boot();
+        } catch {
+          // O erro original da importação é mais relevante para o utilizador.
+        }
+      }
+      throw error;
+    } finally {
+      this.busy = false;
+    }
   }
 
   dismissNotice(): void {

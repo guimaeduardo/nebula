@@ -201,6 +201,23 @@ export class SyncJournal {
     });
   }
 
+  /** Executa uma leitura multiarquivo consistente sob a mesma fila das mutações. */
+  snapshot<T>(operation: () => Promise<T>): Promise<T> {
+    return this.exclusive(operation);
+  }
+
+  /**
+   * Executa uma operação multiarquivo (ex.: restauro de backup) e reconcilia
+   * o índice de sincronização antes de libertar a fila.
+   */
+  mutateAndReconcile<T>(operation: () => Promise<T>): Promise<T> {
+    return this.exclusive(async () => {
+      const result = await operation();
+      await this.reconcileLocked();
+      return result;
+    });
+  }
+
   writeText(relativePath: string, content: string): Promise<void> {
     return this.exclusive(async () => {
       await this.store.writeText(relativePath, content);

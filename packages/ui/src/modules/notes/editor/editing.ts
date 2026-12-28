@@ -517,6 +517,8 @@ export const formatWikilink: Command = (view) => {
   return replaceSelected(view, `[[${target}]]`, 'input.format');
 };
 
+export { formatExternalLink } from './externalLinkEditing';
+
 export const formatTag: Command = (view) => {
   const selection = view.state.selection.main;
   if (selection.empty) {

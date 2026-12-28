@@ -78,3 +78,68 @@ test('fora do Tauri a fábrica mantém o LocalAdapter do navegador', () => {
   assert.equal(isTauriRuntime(), false);
   assert.ok(createStorageAdapter() instanceof LocalAdapter);
 });
+
+test('LocalAdapter exporta e importa backup usando o token e a rota correta', async () => {
+  const calls: {
+    url: string;
+    method: string;
+    authorization: string | null;
+    contentType: string | null;
+  }[] = [];
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const headers = new Headers(init?.headers);
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      authorization: headers.get('Authorization'),
+      contentType: headers.get('Content-Type')
+    });
+    if (url.endsWith('/backup/export')) {
+      return new Response(new Blob(['zip-bytes'], { type: 'application/zip' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': 'attachment; filename="nebula-backup-2026-12-28.zip"'
+        }
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        mode: 'merge',
+        filesAdded: 1,
+        filesUpdated: 0,
+        filesRemoved: 0,
+        totalFiles: 1
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  const adapter = new LocalAdapter('http://127.0.0.1:4567/api', {
+    accessToken: 'token-backup',
+    fetch: fakeFetch
+  });
+
+  const backup = await adapter.exportBackup();
+  assert.equal(backup.fileName, 'nebula-backup-2026-12-28.zip');
+  assert.equal(await backup.blob.text(), 'zip-bytes');
+
+  const summary = await adapter.importBackup(new ArrayBuffer(8), 'merge');
+  assert.equal(summary.filesAdded, 1);
+
+  assert.deepEqual(calls, [
+    {
+      url: 'http://127.0.0.1:4567/api/backup/export',
+      method: 'GET',
+      authorization: 'Bearer token-backup',
+      contentType: null
+    },
+    {
+      url: 'http://127.0.0.1:4567/api/backup/import?mode=merge',
+      method: 'POST',
+      authorization: 'Bearer token-backup',
+      contentType: 'application/zip'
+    }
+  ]);
+});

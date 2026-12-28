@@ -152,10 +152,10 @@ Create a Proxy Host with:
 
 On the SSL tab, enable a Let's Encrypt certificate, Force SSL and HTTP/2, and consider HSTS. Terminate TLS at NPM; the container itself speaks plain HTTP only.
 
-On the Advanced tab, raise the body limit above both the 10 MiB attachment cap and the larger JSON envelope allowed for text writes:
+On the Advanced tab, raise the body limit above the 128 MiB backup upload cap as well as the 10 MiB attachment cap and the larger JSON envelope allowed for text writes:
 
 ```nginx
-client_max_body_size 20m;
+client_max_body_size 140m;
 ```
 
 Nebula already sends the correct cache policy:
@@ -213,7 +213,9 @@ echo "$GHCR_READ_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
 
 ## Backups and troubleshooting
 
-- Back up the entire workspace directory, including `.nebula/`, while the container is stopped or after a clean shutdown. Notes and JSON files remain readable without Nebula.
+- The app's workspace backup exports a ZIP (`nebula-backup-YYYY-MM-DD.zip`) with the workspace `.md` and `.json` files, excluding `.nebula/`, hidden/cache files and attachments. In Docker/Web it is served by the authenticated `GET /api/backup/export` route; imports use `POST /api/backup/import?mode=merge|replace`.
+- Import supports **Merge** (keeps local files not present in the ZIP) and **Replace** (with confirmation; replaces managed `.md`/`.json` files and preserves attachments and `.nebula/`). Paths outside `workspace/`, hidden files, non-Markdown/JSON entries and oversized archives are rejected.
+- Back up the entire workspace directory, including `.nebula/` and attachments, while the container is stopped or after a clean shutdown. Notes and JSON files remain readable without Nebula.
 - `docker compose --env-file .env logs -f nebula` shows server errors. Public API errors do not include absolute host paths.
 - Confirm `/api/health` from another container on the proxy network:
 

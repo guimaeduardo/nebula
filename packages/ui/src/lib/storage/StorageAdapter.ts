@@ -1,4 +1,15 @@
-import type { HealthResponse, StorageEntry, StorageErrorCode } from '@nebula/shared';
+import type {
+  BackupImportMode,
+  BackupImportSummary,
+  HealthResponse,
+  StorageEntry,
+  StorageErrorCode
+} from '@nebula/shared';
+
+export interface BackupDownload {
+  blob: Blob;
+  fileName: string;
+}
 
 /**
  * Fronteira única entre a UI e o armazenamento do workspace.
@@ -24,6 +35,10 @@ export interface StorageAdapter {
   deleteProject(slug: string): Promise<void>;
   /** Confirma que o servidor está disponível e devolve a raiz configurada. */
   getWorkspaceInfo(): Promise<HealthResponse>;
+  /** Gera o ZIP de backup do workspace no servidor autenticado. */
+  exportBackup(): Promise<BackupDownload>;
+  /** Envia um ZIP de backup validado pelo servidor no modo indicado. */
+  importBackup(archive: ArrayBuffer, mode: BackupImportMode): Promise<BackupImportSummary>;
 }
 
 export class StorageError extends Error {

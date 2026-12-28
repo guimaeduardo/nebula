@@ -1,6 +1,9 @@
 import {
+  backupFileName,
   isStorageErrorCode,
   type ApiErrorBody,
+  type BackupImportMode,
+  type BackupImportSummary,
   type HealthResponse,
   type ListFilesResponse,
   type ReadFileResponse,
@@ -9,7 +12,7 @@ import {
   type StorageErrorCode,
   type WriteFileRequest
 } from '@nebula/shared';
-import { StorageError, type StorageAdapter } from './StorageAdapter';
+import { StorageError, type BackupDownload, type StorageAdapter } from './StorageAdapter';
 
 type Endpoint = '/files' | '/file' | '/directory' | '/project' | '/attachment';
 
@@ -155,6 +158,50 @@ export class LocalAdapter implements StorageAdapter {
 
   async getWorkspaceInfo(): Promise<HealthResponse> {
     return this.request<HealthResponse>(`${this.baseUrl}/health`, { method: 'GET' });
+  }
+
+  async exportBackup(): Promise<BackupDownload> {
+    const url = `${this.baseUrl}/backup/export`;
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        method: 'GET',
+        headers: this.buildHeaders({ Accept: 'application/zip' })
+      });
+    } catch {
+      throw new StorageError(
+        'unavailable',
+        'Não foi possível conectar ao servidor local do Nebula. Verifique se ele está em execução.'
+      );
+    }
+    if (!response.ok) {
+      throw await toStorageError(response);
+    }
+
+    let blob: Blob;
+    try {
+      blob = await response.blob();
+    } catch {
+      throw new StorageError('internal', 'O servidor local retornou um backup inválido.');
+    }
+
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename="([^"\\/]+)"/i.exec(disposition);
+    return {
+      blob,
+      fileName: match?.[1] ?? backupFileName()
+    };
+  }
+
+  importBackup(archive: ArrayBuffer, mode: BackupImportMode): Promise<BackupImportSummary> {
+    return this.request<BackupImportSummary>(
+      `${this.baseUrl}/backup/import?${new URLSearchParams({ mode }).toString()}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/zip' },
+        body: archive
+      }
+    );
   }
 
   private buildUrl(endpoint: Endpoint, query: Record<string, string>): string {

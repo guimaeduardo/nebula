@@ -14,6 +14,8 @@ export interface WorkspaceSettings {
   activeProject: string | null;
   locale: LocaleId;
   pomodoro: PomodoroPreferences;
+  /** Widget do Pomodoro recolhido na barra lateral e na pílula flutuante. */
+  pomodoroCollapsed: boolean;
 }
 
 export interface ParsedWorkspaceSettings {
@@ -26,14 +28,16 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<WorkspaceSettings> = Object.fr
   theme: DEFAULT_THEME,
   activeProject: null,
   locale: DEFAULT_LOCALE,
-  pomodoro: DEFAULT_POMODORO_PREFERENCES
+  pomodoro: DEFAULT_POMODORO_PREFERENCES,
+  pomodoroCollapsed: false
 });
 
 export function createWorkspaceSettings(
   theme: ThemeId = DEFAULT_THEME,
   activeProject: string | null = null,
   pomodoro: PomodoroPreferences = DEFAULT_POMODORO_PREFERENCES,
-  locale: LocaleId = DEFAULT_LOCALE
+  locale: LocaleId = DEFAULT_LOCALE,
+  pomodoroCollapsed = false
 ): WorkspaceSettings {
   return {
     version: 1,
@@ -45,7 +49,8 @@ export function createWorkspaceSettings(
       shortBreakMinutes: pomodoro.shortBreakMinutes,
       longBreakMinutes: pomodoro.longBreakMinutes,
       longBreakEvery: pomodoro.longBreakEvery
-    }
+    },
+    pomodoroCollapsed
   };
 }
 
@@ -96,5 +101,15 @@ export function parseWorkspaceSettings(
     issues.push(...parsedPomodoro.issues);
   }
 
-  return { settings: { version: 1, theme, activeProject, locale, pomodoro }, issues };
+  let pomodoroCollapsed = false;
+  if (typeof record.pomodoroCollapsed === 'boolean') {
+    pomodoroCollapsed = record.pomodoroCollapsed;
+  } else if (record.pomodoroCollapsed !== undefined) {
+    issues.push('O estado recolhido do Pomodoro em settings.json é inválido; foi usado false.');
+  }
+
+  return {
+    settings: { version: 1, theme, activeProject, locale, pomodoro, pomodoroCollapsed },
+    issues
+  };
 }

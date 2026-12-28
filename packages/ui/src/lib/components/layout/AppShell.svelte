@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import Icon from '#lib/components/Icon.svelte';
   import StatusToast from '#lib/components/common/StatusToast.svelte';
+  import SearchDialog from '#lib/components/search/SearchDialog.svelte';
+  import WorkspaceBackupDialog from '#lib/components/layout/WorkspaceBackupDialog.svelte';
   import { layoutState } from '#lib/state/layout.svelte.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -19,7 +21,12 @@
   const pomodoro = workspace.pomodoro;
 
   let narrow = $state(false);
+  let searchOpen = $state(false);
+  let backupOpen = $state(false);
 
+  const searchAvailable = $derived(
+    workspace.phase === 'ready' || workspace.phase === 'picker'
+  );
   const leftOpen = $derived(!layoutState.leftCollapsed);
   const rightOpen = $derived(!layoutState.rightCollapsed);
   const anyOpen = $derived(leftOpen || rightOpen);
@@ -73,6 +80,22 @@
 
     const handleKeydown = (event: KeyboardEvent) => {
       if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'k'
+      ) {
+        if (searchAvailable && !backupOpen) {
+          event.preventDefault();
+          searchOpen = true;
+        }
+        return;
+      }
+
+      if (searchOpen) {
+        return;
+      }
+
+      if (
         event.key === 'Escape' &&
         narrow &&
         showChrome &&
@@ -82,7 +105,7 @@
         layoutState.rightCollapsed = true;
       }
     };
-    window.addEventListener('keydown', handleKeydown);
+    window.addEventListener('keydown', handleKeydown, true);
 
     const flushDraft = () => {
       void workspace.session.flushPendingSave();
@@ -113,7 +136,7 @@
       disposed = true;
       unlistenDesktopClose?.();
       mediaQuery.removeEventListener('change', syncViewport);
-      window.removeEventListener('keydown', handleKeydown);
+      window.removeEventListener('keydown', handleKeydown, true);
       window.removeEventListener('pagehide', flushDraft);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
@@ -167,7 +190,14 @@
 
 <div class="app-shell">
   <span class="sr-only" role="status" aria-live="polite">{showChrome ? completionMessage : ''}</span>
-  <TopBar {leftOpen} {rightOpen} onToggleLeft={toggleLeft} onToggleRight={toggleRight} />
+  <TopBar
+    {leftOpen}
+    {rightOpen}
+    onToggleLeft={toggleLeft}
+    onToggleRight={toggleRight}
+    onOpenSearch={() => (searchOpen = true)}
+    onOpenBackup={() => (backupOpen = true)}
+  />
 
   {#if notice}
     <div class="workspace-notice" role="alert">
@@ -239,6 +269,14 @@
 
   {#if showChrome}
     <StatusToast notice={statusNotice} onDismiss={() => workspace.session.dismissStatusNotice()} />
+  {/if}
+
+  {#if searchOpen && searchAvailable}
+    <SearchDialog onClose={() => (searchOpen = false)} />
+  {/if}
+
+  {#if backupOpen}
+    <WorkspaceBackupDialog onClose={() => (backupOpen = false)} />
   {/if}
 </div>
 

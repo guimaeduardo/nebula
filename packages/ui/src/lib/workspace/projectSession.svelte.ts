@@ -203,6 +203,8 @@ export class ProjectSession {
   calendarError = $state<string | null>(null);
   activeView = $state<WorkspaceView>('file');
   returnToCalendar = $state<{ dateKey: string } | null>(null);
+  /** Card que o Kanban deve abrir assim que o board selecionado montar. */
+  pendingCardId = $state<string | null>(null);
 
   private indexer = new ProjectIndex();
   private sources = new Map<string, IndexSourceFile>();
@@ -355,6 +357,7 @@ export class ProjectSession {
     }
 
     this.selectedPath = path;
+    this.pendingCardId = null;
     this.activeView = 'file';
     this.applyReturnToCalendar(options.returnToCalendarDate);
     this.draftContent = target.kind === 'note' ? (this.sources.get(path)?.content ?? '') : '';
@@ -366,6 +369,15 @@ export class ProjectSession {
   /** Conteúdo mais recente em memória, incluindo edições ainda no debounce. */
   getSourceContent(path: string): string | null {
     return this.sources.get(path)?.content ?? null;
+  }
+
+  /** Pede ao Kanban selecionado que abra o editor deste card ao montar. */
+  requestCardOpen(cardId: string): void {
+    this.pendingCardId = cardId;
+  }
+
+  clearPendingCard(): void {
+    this.pendingCardId = null;
   }
 
   editNote(content: string): void {
@@ -1890,6 +1902,7 @@ export class ProjectSession {
     this.calendarError = null;
     this.activeView = 'file';
     this.returnToCalendar = null;
+    this.pendingCardId = null;
     this.selectedPath = null;
     this.tagFilter = null;
     this.draftContent = '';

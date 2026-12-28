@@ -11,9 +11,18 @@
     rightOpen: boolean;
     onToggleLeft: () => void;
     onToggleRight: () => void;
+    onOpenSearch: () => void;
+    onOpenBackup: () => void;
   }
 
-  let { leftOpen, rightOpen, onToggleLeft, onToggleRight }: Props = $props();
+  let {
+    leftOpen,
+    rightOpen,
+    onToggleLeft,
+    onToggleRight,
+    onOpenSearch,
+    onOpenBackup
+  }: Props = $props();
 
   const workspace = getWorkspaceController();
   const t = $derived(i18n.catalog);
@@ -55,6 +64,16 @@
 
   const graphAvailable = $derived(calendarAvailable);
 
+  const searchAvailable = $derived(
+    workspace.phase === 'ready' || workspace.phase === 'picker'
+  );
+
+  const backupAvailable = $derived(
+    workspace.phase === 'ready' ||
+      workspace.phase === 'picker' ||
+      workspace.phase === 'onboarding'
+  );
+
   const showThemeSelector = $derived(
     workspace.phase === 'ready' || workspace.phase === 'picker'
   );
@@ -94,13 +113,25 @@
     <button
       type="button"
       class="search-trigger"
-      disabled
+      disabled={!searchAvailable || workspace.busy}
       title={t.topBar.searchTitle}
       aria-label={t.topBar.searchTitle}
+      onclick={onOpenSearch}
     >
       <Icon name="search" size={16} />
       <span class="search-trigger__label">{t.topBar.search}</span>
       <kbd class="search-trigger__kbd">Ctrl K</kbd>
+    </button>
+
+    <button
+      type="button"
+      class="icon-button"
+      disabled={!backupAvailable || workspace.busy}
+      title={t.backup.title}
+      aria-label={t.backup.title}
+      onclick={onOpenBackup}
+    >
+      <Icon name="archive" />
     </button>
 
     <div class="topbar__tools">
