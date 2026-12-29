@@ -28,16 +28,25 @@ const nodeCacheDirectory = path.join(desktopDirectory, '.cache', 'node');
 const SEA_FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
 
 function hostTriple() {
-  if (process.platform !== 'linux') {
-    throw new Error('O sidecar desktop desta etapa só é suportado em Linux.');
+  if (process.platform === 'linux') {
+    if (process.arch === 'x64') {
+      return 'x86_64-unknown-linux-gnu';
+    }
+    if (process.arch === 'arm64') {
+      return 'aarch64-unknown-linux-gnu';
+    }
+    throw new Error(`Arquitetura Linux não suportada para o sidecar: ${process.arch}.`);
   }
-  if (process.arch === 'x64') {
-    return 'x86_64-unknown-linux-gnu';
+  if (process.platform === 'win32') {
+    if (process.arch === 'x64') {
+      return 'x86_64-pc-windows-msvc';
+    }
+    if (process.arch === 'arm64') {
+      return 'aarch64-pc-windows-msvc';
+    }
+    throw new Error(`Arquitetura Windows não suportada para o sidecar: ${process.arch}.`);
   }
-  if (process.arch === 'arm64') {
-    return 'aarch64-unknown-linux-gnu';
-  }
-  throw new Error(`Arquitetura Linux não suportada para o sidecar: ${process.arch}.`);
+  throw new Error(`O sidecar desktop só é suportado em Linux e Windows (plataforma atual: ${process.platform}).`);
 }
 
 function resolveTargetTriple() {
@@ -148,6 +157,70 @@ function validateNodeRuntime(candidate) {
   return true;
 }
 
+async function findSigntool() {
+  try {
+    const output = execFileSync('where.exe', ['signtool'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    const found = output
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\0/g, '').trim())
+      .find(Boolean);
+    if (found) {
+      return found;
+    }
+  } catch {
+    // Continua para a busca nos Windows Kits.
+  }
+
+  const programFilesX86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const kitsBin = path.join(programFilesX86, 'Windows Kits', '10', 'bin');
+  try {
+    const entries = await readdir(kitsBin, { withFileTypes: true });
+    const versions = entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort()
+      .reverse();
+    for (const version of versions) {
+      for (const architecture of ['x64', 'arm64', 'x86']) {
+        const candidate = path.join(kitsBin, version, architecture, 'signtool.exe');
+        try {
+          await stat(candidate);
+          return candidate;
+        } catch {
+          // Tenta a próxima arquitetura/versão.
+        }
+      }
+    }
+  } catch {
+    // Windows Kits ausente ou inacessível.
+  }
+
+  return null;
+}
+
+async function removeAuthenticodeSignature(binaryPath) {
+  const signtool = await findSigntool();
+  if (!signtool) {
+    throw new Error(
+      'signtool.exe não foi encontrado para remover a assinatura Authenticode do Node oficial antes do postject. ' +
+        'Instale o Windows SDK (Signing Tools) e verifique se signtool está no PATH.'
+    );
+  }
+  try {
+    run(signtool, ['remove', '/s', binaryPath]);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Não foi possível remover a assinatura Authenticode do Node com signtool: ${detail}`,
+      { cause: error }
+    );
+  }
+}
+
 /**
  * O Node SEA precisa de uma distribuição oficial do Node: algumas builds de
  * distro são remontadas de forma incompatível com a injeção ELF do postject.
@@ -169,9 +242,14 @@ async function resolveSealedNodeRuntime() {
 
   const version = process.version;
   const architecture = process.arch === 'x64' ? 'x64' : 'arm64';
-  const distribution = `node-${version}-linux-${architecture}`;
+  const isWindows = process.platform === 'win32';
+  const distribution = isWindows
+    ? `node-${version}-win-${architecture}`
+    : `node-${version}-linux-${architecture}`;
   const cacheDirectory = path.join(nodeCacheDirectory, version, architecture);
-  const nodeBinary = path.join(cacheDirectory, distribution, 'bin', 'node');
+  const nodeBinary = isWindows
+    ? path.join(cacheDirectory, distribution, 'node.exe')
+    : path.join(cacheDirectory, distribution, 'bin', 'node');
 
   try {
     await stat(nodeBinary);
@@ -183,7 +261,7 @@ async function resolveSealedNodeRuntime() {
   }
 
   const baseUrl = `https://nodejs.org/dist/${version}`;
-  const archiveName = `${distribution}.tar.xz`;
+  const archiveName = isWindows ? `${distribution}.zip` : `${distribution}.tar.xz`;
   console.log(`[desktop] Baixando Node oficial ${version} (${architecture}) para o SEA…`);
 
   const sumsResponse = await fetch(`${baseUrl}/SHASUMS256.txt`);
@@ -214,7 +292,18 @@ async function resolveSealedNodeRuntime() {
   const archivePath = path.join(cacheDirectory, archiveName);
   try {
     await writeFile(archivePath, archiveBytes);
-    run('tar', ['-xJf', archivePath, '-C', cacheDirectory, `${distribution}/bin/node`]);
+    if (isWindows) {
+      const escapedArchive = archivePath.replace(/'/g, "''");
+      const escapedDestination = cacheDirectory.replace(/'/g, "''");
+      run('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `Expand-Archive -LiteralPath '${escapedArchive}' -DestinationPath '${escapedDestination}' -Force`
+      ]);
+    } else {
+      run('tar', ['-xJf', archivePath, '-C', cacheDirectory, `${distribution}/bin/node`]);
+    }
   } finally {
     await rm(archivePath, { force: true });
   }
@@ -227,7 +316,7 @@ async function resolveSealedNodeRuntime() {
 
 export async function buildSidecar({ ifNeeded = false } = {}) {
   const triple = resolveTargetTriple();
-  const binaryName = `nebula-server-${triple}`;
+  const binaryName = `nebula-server-${triple}${process.platform === 'win32' ? '.exe' : ''}`;
   const binaryPath = path.join(binariesDirectory, binaryName);
   const stampPath = `${binaryPath}.build.json`;
   const fingerprint = await buildFingerprint(triple);
@@ -281,6 +370,9 @@ export async function buildSidecar({ ifNeeded = false } = {}) {
 
     const injectedBinaryPath = path.join(workDirectory, binaryName);
     await copyFile(nodeRuntime, injectedBinaryPath);
+    if (process.platform === 'win32') {
+      await removeAuthenticodeSignature(injectedBinaryPath);
+    }
     run(process.execPath, [
       postjectCli,
       injectedBinaryPath,
@@ -291,7 +383,12 @@ export async function buildSidecar({ ifNeeded = false } = {}) {
     ]);
 
     await copyFile(injectedBinaryPath, stagingPath);
-    await chmod(stagingPath, 0o755);
+    if (process.platform !== 'win32') {
+      await chmod(stagingPath, 0o755);
+    }
+    if (process.platform === 'win32') {
+      await rm(binaryPath, { force: true });
+    }
     await rename(stagingPath, binaryPath);
     await writeFile(stampPath, `${JSON.stringify(fingerprint, null, 2)}\n`);
     console.log(`[desktop] Sidecar pronto: ${path.relative(repositoryRoot, binaryPath)}`);

@@ -126,7 +126,8 @@ function shutdown(exitCode) {
 
 function spawnService(service) {
   const env = { ...process.env, FORCE_COLOR: useColor ? '1' : '0' };
-  const child = spawn('pnpm', service.args, {
+  const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+  const child = spawn(pnpmCommand, service.args, {
     cwd: rootDirectory,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

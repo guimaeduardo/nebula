@@ -4,7 +4,9 @@ import { buildSidecar, repositoryRoot } from './build-sidecar.mjs';
 
 await buildSidecar({ ifNeeded: true });
 
-const child = spawn('pnpm', ['--filter', '@nebula/ui', 'dev'], {
+const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+
+const child = spawn(pnpmCommand, ['--filter', '@nebula/ui', 'dev'], {
   cwd: repositoryRoot,
   env: process.env,
   stdio: 'inherit'
