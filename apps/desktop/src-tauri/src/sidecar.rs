@@ -231,6 +231,14 @@ pub fn start(app: AppHandle) {
     });
 }
 
+/// Devolve o diretório real do workspace desktop para os comandos de sync
+/// nativo, respeitando o override de desenvolvimento usado pelo sidecar.
+#[tauri::command]
+pub fn desktop_workspace_path(app: AppHandle) -> Result<String, String> {
+    let workspace = workspace_directory(&app)?;
+    Ok(workspace.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 pub async fn desktop_storage_info(state: State<'_, SidecarState>) -> Result<StorageInfo, String> {
     let inner = state.inner.clone();

@@ -1,3 +1,4 @@
+mod native_sync;
 mod sidecar;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -91,9 +92,14 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(sidecar::SidecarState::default())
+        .manage(native_sync::commands::NativeSyncState::default())
         .manage(CloseState::default())
         .invoke_handler(tauri::generate_handler![
             sidecar::desktop_storage_info,
+            sidecar::desktop_workspace_path,
+            native_sync::commands::native_sync_test_connection,
+            native_sync::commands::native_sync_preview,
+            native_sync::commands::native_sync_run,
             desktop_frontend_ready,
             desktop_confirm_close,
             desktop_open_external_url,

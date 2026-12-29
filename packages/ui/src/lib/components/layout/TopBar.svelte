@@ -5,6 +5,7 @@
   import ProjectSwitcher from '#lib/components/projects/ProjectSwitcher.svelte';
   import ThemeSelector from '#lib/components/ThemeSelector.svelte';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
+  import { isTauriRuntime } from '#lib/storage/DesktopAdapter.ts';
 
   interface Props {
     leftOpen: boolean;
@@ -13,6 +14,7 @@
     onToggleRight: () => void;
     onOpenSearch: () => void;
     onOpenBackup: () => void;
+    onOpenSync: () => void;
   }
 
   let {
@@ -21,7 +23,8 @@
     onToggleLeft,
     onToggleRight,
     onOpenSearch,
-    onOpenBackup
+    onOpenBackup,
+    onOpenSync
   }: Props = $props();
 
   const workspace = getWorkspaceController();
@@ -73,6 +76,8 @@
       workspace.phase === 'picker' ||
       workspace.phase === 'onboarding'
   );
+
+  const syncAvailable = $derived(isTauriRuntime() && backupAvailable);
 
   const showThemeSelector = $derived(
     workspace.phase === 'ready' || workspace.phase === 'picker'
@@ -133,6 +138,19 @@
     >
       <Icon name="archive" />
     </button>
+
+    {#if syncAvailable}
+      <button
+        type="button"
+        class="icon-button"
+        disabled={workspace.busy}
+        title={t.nativeSync.topbarTitle}
+        aria-label={t.nativeSync.topbarTitle}
+        onclick={onOpenSync}
+      >
+        <Icon name="refresh" />
+      </button>
+    {/if}
 
     <div class="topbar__tools">
       <button

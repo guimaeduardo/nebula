@@ -702,6 +702,73 @@ export const ptBR = {
     red: 'Marte',
     yellow: 'Supernova'
   },
+  nativeSync: {
+    topbarTitle: 'Sincronização (Docker)',
+    title: 'Sincronização nativa (Docker)',
+    intro:
+      'Sincronize manualmente este workspace com um servidor Nebula remoto. O sync automático em segundo plano não faz parte desta versão.',
+    desktopOnly:
+      'A sincronização nativa está disponível apenas no aplicativo desktop do Nebula.',
+    loading: 'Carregando configuração…',
+    configTitle: 'Conexão com o servidor',
+    serverUrlLabel: 'URL do servidor',
+    serverUrlPlaceholder: 'http://192.168.0.10:3000 ou https://nebula.exemplo.ts.net',
+    serverUrlHint:
+      'Use o endereço da LAN, um host .home ou o endereço Tailscale/HTTPS do servidor Docker.',
+    tokenLabel: 'Token de sync',
+    tokenPlaceholder: 'NEBULA_SYNC_TOKEN',
+    tokenHint:
+      'O token fica somente neste dispositivo, fora dos arquivos do workspace. Ele nunca é enviado a logs nem exibido em erros.',
+    showToken: 'Mostrar token',
+    hideToken: 'Ocultar token',
+    save: 'Salvar configuração',
+    saved: 'Configuração salva neste dispositivo.',
+    unsaved: 'Há alterações não salvas.',
+    saveError: 'Não foi possível salvar a configuração neste dispositivo.',
+    incomplete: 'Preencha a URL e o token, ou deixe ambos vazios para desativar o sync.',
+    disabled: 'Configure a URL e o token para habilitar as ações manuais.',
+    saveFirst: 'Salve a configuração antes de testar ou sincronizar.',
+    actionsTitle: 'Ações manuais',
+    actionsHint: 'Nenhuma sincronização acontece automaticamente.',
+    test: 'Testar conexão',
+    testing: 'Testando conexão…',
+    preview: 'Prévia (dry-run)',
+    previewing: 'Calculando prévia…',
+    run: 'Sincronizar agora',
+    running: 'Sincronizando…',
+    connectionTitle: 'Conexão validada',
+    connectionSummary: (version: number, files: string, tombstones: string, latency: string) =>
+      `Manifesto v${version} · ${files} arquivos · ${tombstones} tombstones · ${latency} ms`,
+    previewTitle: 'Prévia do sync',
+    previewHint: 'Nenhum arquivo foi alterado por esta prévia.',
+    previewConflictsTitle: 'Conflitos potenciais',
+    runTitle: 'Resultado da sincronização',
+    runConflictsTitle: 'Conflitos para revisar',
+    conflictsHint:
+      'As duas versões foram preservadas. Revise e ajuste manualmente; nada será apagado automaticamente.',
+    errorsTitle: 'Erros parciais',
+    errorsHint: 'Os caminhos com erro não tiveram a base atualizada e serão reavaliados na próxima tentativa.',
+    uploaded: 'Enviados',
+    downloaded: 'Baixados',
+    deletedLocal: 'Excluídos localmente',
+    deletedRemote: 'Excluídos no servidor',
+    skipped: 'Sem alterações',
+    duration: 'Duração',
+    durationValue: (milliseconds: string) => `${milliseconds} ms`,
+    conflictPair: (original: string, copy: string) => `${original} → ${copy}`,
+    errorUnauthorized:
+      'Token de sync ausente ou inválido. Confira o token configurado e o valor de NEBULA_SYNC_TOKEN no servidor.',
+    errorUnavailable:
+      'O sync nativo está desativado ou indisponível no servidor. Defina NEBULA_SYNC_TOKEN no ambiente do servidor Docker e reinicie o serviço.',
+    errorLocked:
+      'Já existe uma sincronização em andamento neste workspace. Aguarde e tente novamente.',
+    errorState:
+      'O estado local de sync está inválido ou corrompido e não foi sobrescrito. Faça backup da pasta .nebula do workspace antes de corrigi-lo.',
+    errorNetwork:
+      'Não foi possível alcançar o servidor de sync. Verifique a URL, a rede local, o sufixo .home ou o acesso Tailscale/HTTPS.',
+    errorConfig: 'A configuração do sync é inválida. Confira a URL HTTP(S) e o token.',
+    errorGeneric: 'Não foi possível concluir a operação de sincronização.'
+  },
   language: {
     label: 'Idioma',
     description: 'Escolha o idioma da interface do Nebula.',
@@ -1421,6 +1488,71 @@ const en: Catalog = {
     green: 'Emerald',
     red: 'Mars',
     yellow: 'Supernova'
+  },
+  nativeSync: {
+    topbarTitle: 'Sync (Docker)',
+    title: 'Native sync (Docker)',
+    intro:
+      'Manually sync this workspace with a remote Nebula server. Automatic background sync is not part of this version.',
+    desktopOnly: 'Native sync is available only in the Nebula desktop app.',
+    loading: 'Loading configuration…',
+    configTitle: 'Server connection',
+    serverUrlLabel: 'Server URL',
+    serverUrlPlaceholder: 'http://192.168.0.10:3000 or https://nebula.example.ts.net',
+    serverUrlHint:
+      'Use the LAN address, a .home host or the Docker server Tailscale/HTTPS address.',
+    tokenLabel: 'Sync token',
+    tokenPlaceholder: 'NEBULA_SYNC_TOKEN',
+    tokenHint:
+      'The token stays only on this device, outside the workspace files. It is never written to logs or shown in errors.',
+    showToken: 'Show token',
+    hideToken: 'Hide token',
+    save: 'Save configuration',
+    saved: 'Configuration saved on this device.',
+    unsaved: 'There are unsaved changes.',
+    saveError: 'Could not save the configuration on this device.',
+    incomplete: 'Enter both the URL and token, or leave both empty to disable sync.',
+    disabled: 'Configure the URL and token to enable the manual actions.',
+    saveFirst: 'Save the configuration before testing or syncing.',
+    actionsTitle: 'Manual actions',
+    actionsHint: 'No synchronization happens automatically.',
+    test: 'Test connection',
+    testing: 'Testing connection…',
+    preview: 'Preview (dry-run)',
+    previewing: 'Calculating preview…',
+    run: 'Sync now',
+    running: 'Syncing…',
+    connectionTitle: 'Connection verified',
+    connectionSummary: (version: number, files: string, tombstones: string, latency: string) =>
+      `Manifest v${version} · ${files} files · ${tombstones} tombstones · ${latency} ms`,
+    previewTitle: 'Sync preview',
+    previewHint: 'No files were changed by this preview.',
+    previewConflictsTitle: 'Potential conflicts',
+    runTitle: 'Sync result',
+    runConflictsTitle: 'Conflicts to review',
+    conflictsHint:
+      'Both versions were preserved. Review and adjust them manually; nothing is deleted automatically.',
+    errorsTitle: 'Partial errors',
+    errorsHint: 'Paths with errors kept their previous base and will be evaluated again on the next attempt.',
+    uploaded: 'Uploaded',
+    downloaded: 'Downloaded',
+    deletedLocal: 'Deleted locally',
+    deletedRemote: 'Deleted on server',
+    skipped: 'Unchanged',
+    duration: 'Duration',
+    durationValue: (milliseconds: string) => `${milliseconds} ms`,
+    conflictPair: (original: string, copy: string) => `${original} → ${copy}`,
+    errorUnauthorized:
+      'Sync token missing or invalid. Check the configured token and the server NEBULA_SYNC_TOKEN value.',
+    errorUnavailable:
+      'Native sync is disabled or unavailable on the server. Set NEBULA_SYNC_TOKEN in the Docker server environment and restart the service.',
+    errorLocked: 'A sync is already running for this workspace. Wait and try again.',
+    errorState:
+      'The local sync state is invalid or corrupted and was not overwritten. Back up the workspace .nebula folder before fixing it.',
+    errorNetwork:
+      'Could not reach the sync server. Check the URL, local network, .home suffix or Tailscale/HTTPS access.',
+    errorConfig: 'The sync configuration is invalid. Check the HTTP(S) URL and token.',
+    errorGeneric: 'Could not complete the sync operation.'
   },
   language: {
     label: 'Language',

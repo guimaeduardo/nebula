@@ -8,6 +8,7 @@ services:
       NEBULA_UI_DIR: /app/ui
       NEBULA_WORKSPACE_LABEL: ${NEBULA_WORKSPACE_LABEL:-Nebula}
       NEBULA_AUTH_TOKEN: ${NEBULA_AUTH_TOKEN:-}
+      NEBULA_SYNC_TOKEN: ${NEBULA_SYNC_TOKEN:-}
       HOST: "0.0.0.0"
       PORT: "8787"
     volumes:

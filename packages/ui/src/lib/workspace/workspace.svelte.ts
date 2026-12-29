@@ -502,6 +502,56 @@ export class WorkspaceController {
   }
 
   /**
+   * Executa uma operação externa de sync nativo com o workspace bloqueado.
+   * Persiste escritas pendentes, fecha o projeto ativo para impedir que um
+   * editor antigo grave por cima dos arquivos baixados e recarrega tudo do
+   * disco ao final, inclusive quando o sync termina com erros parciais.
+   */
+  async runNativeSync<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.busy) {
+      throw new Error('Aguarde a operação em andamento antes de sincronizar.');
+    }
+    this.busy = true;
+    let deactivated = false;
+
+    try {
+      const saved = await this.session.flushPendingSave();
+      if (!saved) {
+        throw new Error(this.session.saveError ?? 'Existe uma nota por salvar. Tente novamente.');
+      }
+      await this.waitForBackgroundWrites();
+      const projectFailed = [...this.projectWrites.values()].some((queue) => queue.failed);
+      if (this.settingsFlushFailed || projectFailed) {
+        throw new Error('Não foi possível salvar as alterações pendentes antes de sincronizar.');
+      }
+
+      if (this.activeProject !== null) {
+        await this.session.deactivate();
+        deactivated = true;
+      }
+
+      let result: T;
+      try {
+        result = await operation();
+      } catch (error) {
+        if (deactivated) {
+          try {
+            await this.boot();
+          } catch {
+            // O erro original do sync é mais relevante para o utilizador.
+          }
+        }
+        throw error;
+      }
+
+      await this.boot();
+      return result;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
    * Importa o backup e recarrega o workspace do disco. A sessão é desativada
    * antes da escrita para que nenhum editor antigo volte a gravar sobre o ZIP.
    */
