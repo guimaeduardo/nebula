@@ -75,6 +75,15 @@ test('valida um nome de arquivo completo e normaliza o nome-base', () => {
   assert.equal(normalizeFileBaseName('  '), null);
 });
 
+test('rejeita nomes de dispositivo reservados do Windows inclusive com extensão', () => {
+  for (const reserved of ['CON', 'con.md', 'PRN.txt', 'aux', 'NUL.md', 'COM1.md', 'com9', 'LPT1.txt', 'lpt9.md']) {
+    assert.equal(isValidFileName(reserved), false, `isValidFileName(${reserved})`);
+    assert.equal(normalizeFileBaseName(reserved), null, `normalizeFileBaseName(${reserved})`);
+  }
+  assert.equal(composeFileNameForKind('note', 'CON'), null);
+  assert.equal(composeFileNameForKind('note', 'console'), 'console.md');
+});
+
 test('atualiza o title de kanban e board preservando os demais campos', () => {
   const kanban = {
     id: 'k1',

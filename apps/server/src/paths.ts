@@ -2,7 +2,8 @@ import path from 'node:path';
 import {
   SERVER_METADATA_DIRECTORY,
   attachmentContentType,
-  isSupportedExtension
+  isSupportedExtension,
+  isValidPathSegmentName
 } from '@nebula/shared';
 import { WorkspaceError } from './errors';
 
@@ -43,7 +44,7 @@ export function normalizeRelativePath(
   }
 
   const segments = input.split('/');
-  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+  if (segments.some((segment) => !isValidPathSegmentName(segment))) {
     throw new WorkspaceError('invalid_path', 'O caminho contém segmentos inválidos.');
   }
   if (segments.includes(SERVER_METADATA_DIRECTORY)) {

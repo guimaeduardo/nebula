@@ -609,7 +609,12 @@ test('rejeita nomes inválidos, travessia e destinos existentes no rename', asyn
     ' nome.md ',
     '.',
     '..',
-    'novo\u0000.md'
+    'novo\u0000.md',
+    'CON.md',
+    'aux.md',
+    'arquivo:.md',
+    'arquivo.md.',
+    'arquivo.md '
   ]) {
     const response = await renameFile(app, notePath, invalidName);
     assert.equal(response.status, 400, `esperava 400 para "${invalidName}"`);

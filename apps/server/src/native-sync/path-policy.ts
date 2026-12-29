@@ -1,3 +1,4 @@
+import { isValidPathSegmentName } from '@nebula/shared';
 import { invalidPath } from './errors';
 
 const MAX_RELATIVE_PATH_LENGTH = 1024;
@@ -34,7 +35,7 @@ export function normalizeSyncPath(input: unknown): string {
   }
 
   const segments = input.split('/');
-  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+  if (segments.some((segment) => !isValidPathSegmentName(segment))) {
     throw invalidPath('O caminho contém segmentos inválidos.');
   }
   if (segments.slice(0, -1).some((segment) => isIgnoredDirectory(segment))) {

@@ -59,6 +59,8 @@ export {
   composeFileNameForRename,
   fileSuffixForKind,
   isValidFileName,
+  isValidPathSegmentName,
+  isWindowsReservedName,
   normalizeFileBaseName,
   splitFileNameForRename,
   updateContentForFileRename,

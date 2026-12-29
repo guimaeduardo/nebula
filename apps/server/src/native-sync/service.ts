@@ -11,6 +11,7 @@ import {
   type FileHandle
 } from 'node:fs/promises';
 import path from 'node:path';
+import { isValidPathSegmentName } from '@nebula/shared';
 import { NativeSyncError, conflict, internalError, invalidRequest, notFound } from './errors';
 import {
   isIgnoredDirectory,
@@ -81,15 +82,7 @@ function joinRelative(directory: string, name: string): string {
 }
 
 function isSafeDirectoryName(name: string): boolean {
-  return (
-    name !== '' &&
-    name !== '.' &&
-    name !== '..' &&
-    !name.includes('/') &&
-    !name.includes('\\') &&
-    !/[\u0000-\u001f\u007f]/.test(name) &&
-    !isIgnoredDirectory(name)
-  );
+  return isValidPathSegmentName(name) && !isIgnoredDirectory(name);
 }
 
 async function hashHandle(handle: FileHandle): Promise<string> {
@@ -268,7 +261,8 @@ export class NativeSyncService {
 
   private async walkFiles(
     relativeDirectory: string,
-    result: Record<string, NativeSyncManifestFile>
+    result: Record<string, NativeSyncManifestFile>,
+    foldedPaths: Map<string, string> = new Map()
   ): Promise<void> {
     const absoluteDirectory =
       relativeDirectory === ''
@@ -285,7 +279,19 @@ export class NativeSyncService {
     }
 
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const seenNames = new Map<string, string>();
     for (const entry of entries) {
+      const foldedName = entry.name.toLowerCase();
+      const existingName = seenNames.get(foldedName);
+      if (existingName !== undefined && existingName !== entry.name) {
+        throw internalError(
+          `O workspace contém caminhos que colidem sem diferenciar maiúsculas/minúsculas: ` +
+            `"${joinRelative(relativeDirectory, existingName)}" e ` +
+            `"${joinRelative(relativeDirectory, entry.name)}".`
+        );
+      }
+      seenNames.set(foldedName, entry.name);
+
       if (entry.isSymbolicLink()) {
         continue;
       }
@@ -309,7 +315,7 @@ export class NativeSyncService {
         if (!isSafeDirectoryName(entry.name)) {
           continue;
         }
-        await this.walkFiles(relativePath, result);
+        await this.walkFiles(relativePath, result, foldedPaths);
         continue;
       }
       if (!info.isFile() || isIgnoredFileName(entry.name)) {
@@ -325,6 +331,15 @@ export class NativeSyncService {
       if (normalized !== relativePath) {
         continue;
       }
+      const foldedPath = normalized.toLowerCase();
+      const existingPath = foldedPaths.get(foldedPath);
+      if (existingPath !== undefined && existingPath !== normalized) {
+        throw internalError(
+          `O workspace contém caminhos que colidem sem diferenciar maiúsculas/minúsculas: ` +
+            `"${existingPath}" e "${normalized}".`
+        );
+      }
+      foldedPaths.set(foldedPath, normalized);
 
       const digest = await this.readDigest(relativePath);
       if (digest !== null) {

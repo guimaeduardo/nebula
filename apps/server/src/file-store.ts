@@ -397,17 +397,41 @@ export class FileStore {
         }
         throw error;
       });
+      let caseOnlyRename = false;
       if (existing !== null) {
-        throw new WorkspaceError(
-          'conflict',
-          `Já existe um arquivo ou pasta com o nome "${newName}" nesta pasta.`
-        );
+        const [canonicalSource, canonicalTarget] = await Promise.all([
+          realpath(absolutePath),
+          realpath(targetPath)
+        ]);
+        if (canonicalSource !== canonicalTarget) {
+          throw new WorkspaceError(
+            'conflict',
+            `Já existe um arquivo ou pasta com o nome "${newName}" nesta pasta.`
+          );
+        }
+        caseOnlyRename = true;
       }
 
       // Revalida antes da operação para detectar links simbólicos criados entretanto.
       await this.resolveWithoutSymlinks(normalized);
       await this.resolveWithoutSymlinks(targetRelative);
-      await rename(absolutePath, targetPath);
+      if (caseOnlyRename) {
+        // Em sistemas de arquivos sem distinção de caixa, o alvo é o próprio
+        // arquivo de origem. Publica por um nome temporário para trocar só a caixa.
+        const temporaryRenamePath = path.join(
+          path.dirname(absolutePath),
+          `.${path.basename(absolutePath)}.${randomBytes(6).toString('hex')}.rename.tmp`
+        );
+        await rename(absolutePath, temporaryRenamePath);
+        try {
+          await rename(temporaryRenamePath, targetPath);
+        } catch (error) {
+          await rename(temporaryRenamePath, absolutePath).catch(() => undefined);
+          throw error;
+        }
+      } else {
+        await rename(absolutePath, targetPath);
+      }
     } catch (error) {
       throw mapFsError(error, normalized);
     }

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::ErrorKind;
 use std::time::UNIX_EPOCH;
 
@@ -119,6 +119,7 @@ pub async fn scan_workspace(paths: &WorkspacePaths) -> SyncResult<BTreeMap<Strin
         let mut reader = tokio::fs::read_dir(&absolute_directory)
             .await
             .map_err(|_| SyncError::Io("Não foi possível listar o workspace local.".to_owned()))?;
+        let mut seen_names = HashMap::<String, String>::new();
         while let Some(entry) = reader
             .next_entry()
             .await
@@ -129,6 +130,18 @@ pub async fn scan_workspace(paths: &WorkspacePaths) -> SyncResult<BTreeMap<Strin
                     "O workspace contém um nome de arquivo que não é UTF-8 e não pode ser sincronizado.".to_owned(),
                 )
             })?;
+            let folded_name = name.to_lowercase();
+            if let Some(existing) = seen_names.get(&folded_name) {
+                if existing != &name {
+                    return Err(SyncError::Protocol(format!(
+                        "O workspace contém caminhos que colidem sem diferenciar maiúsculas/minúsculas: \"{}\" e \"{}\".",
+                        join_relative(&relative_directory, existing),
+                        join_relative(&relative_directory, &name)
+                    )));
+                }
+            } else {
+                seen_names.insert(folded_name, name.clone());
+            }
             let relative = join_relative(&relative_directory, &name);
             if relative.len() > MAX_RELATIVE_PATH_LENGTH {
                 return Err(SyncError::InvalidPath(
@@ -168,6 +181,21 @@ pub async fn scan_workspace(paths: &WorkspacePaths) -> SyncResult<BTreeMap<Strin
     Ok(files)
 }
 
+fn register_manifest_path(
+    folded_paths: &mut HashMap<String, String>,
+    path: &str,
+) -> SyncResult<()> {
+    let folded = path.to_lowercase();
+    if let Some(existing) = folded_paths.get(&folded) {
+        return Err(SyncError::Protocol(format!(
+            "O manifesto remoto contém caminhos duplicados ou que colidem sem diferenciar maiúsculas/minúsculas: \"{}\" e \"{}\".",
+            existing, path
+        )));
+    }
+    folded_paths.insert(folded, path.to_owned());
+    Ok(())
+}
+
 pub fn validate_remote_manifest(manifest: RemoteManifest) -> SyncResult<RemoteManifest> {
     if manifest.version != MANIFEST_VERSION {
         return Err(SyncError::Protocol(format!(
@@ -175,11 +203,13 @@ pub fn validate_remote_manifest(manifest: RemoteManifest) -> SyncResult<RemoteMa
             manifest.version
         )));
     }
+    let mut folded_paths = HashMap::<String, String>::new();
     let mut normalized_files = BTreeMap::new();
     for (path, entry) in manifest.files {
         let path = validate_relative_path(&path).map_err(|_| {
             SyncError::Protocol("O manifesto remoto contém um caminho inválido.".to_owned())
         })?;
+        register_manifest_path(&mut folded_paths, &path)?;
         let hash = super::types::normalize_sha256(&entry.hash).ok_or_else(|| {
             SyncError::Protocol("O manifesto remoto contém um hash inválido.".to_owned())
         })?;
@@ -197,6 +227,7 @@ pub fn validate_remote_manifest(manifest: RemoteManifest) -> SyncResult<RemoteMa
         let path = validate_relative_path(&path).map_err(|_| {
             SyncError::Protocol("O manifesto remoto contém um tombstone inválido.".to_owned())
         })?;
+        register_manifest_path(&mut folded_paths, &path)?;
         tombstones.insert(
             path,
             Tombstone {
@@ -245,5 +276,44 @@ mod tests {
             .collect();
         assert_eq!(files["anexos/foto.bin"].hash, expected);
         assert_eq!(files["anexos/foto.bin"].size, 8192);
+    }
+
+    #[tokio::test]
+    async fn rejeita_colisao_de_caixa_no_workspace_e_no_manifesto_remoto() {
+        #[cfg(not(windows))]
+        {
+            let workspace = tempfile::tempdir().unwrap();
+            std::fs::write(workspace.path().join("nota.md"), "a").unwrap();
+            std::fs::write(workspace.path().join("NOTA.md"), "b").unwrap();
+            let paths = WorkspacePaths::new(workspace.path()).unwrap();
+            let error = scan_workspace(&paths).await.unwrap_err();
+            assert!(matches!(error, SyncError::Protocol(_)), "{error:?}");
+        }
+
+        let manifest = RemoteManifest {
+            version: MANIFEST_VERSION,
+            generated_at: "2026-01-01T00:00:00.000Z".to_owned(),
+            files: BTreeMap::from([
+                (
+                    "Nota.md".to_owned(),
+                    FileEntry {
+                        hash: "a".repeat(64),
+                        mtime: 1,
+                        size: 1,
+                    },
+                ),
+                (
+                    "nota.md".to_owned(),
+                    FileEntry {
+                        hash: "b".repeat(64),
+                        mtime: 2,
+                        size: 1,
+                    },
+                ),
+            ]),
+            tombstones: BTreeMap::new(),
+        };
+        let error = validate_remote_manifest(manifest).unwrap_err();
+        assert!(matches!(error, SyncError::Protocol(_)), "{error:?}");
     }
 }

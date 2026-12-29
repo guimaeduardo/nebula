@@ -61,6 +61,10 @@ function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function foldPath(value: string): string {
+  return value.toLowerCase();
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -96,11 +100,13 @@ function parseStoredState(value: unknown): SyncState | null {
 
   const files: SyncFileRecord[] = [];
   const filePaths = new Set<string>();
+  const foldedPaths = new Set<string>();
   for (const raw of value.files) {
     if (
       !isRecord(raw) ||
       !isStoredPath(raw.path) ||
       filePaths.has(raw.path) ||
+      foldedPaths.has(foldPath(raw.path)) ||
       typeof raw.sha256 !== 'string' ||
       !SHA256_PATTERN.test(raw.sha256) ||
       !isNonNegativeInteger(raw.size) ||
@@ -112,6 +118,7 @@ function parseStoredState(value: unknown): SyncState | null {
       return null;
     }
     filePaths.add(raw.path);
+    foldedPaths.add(foldPath(raw.path));
     files.push({
       path: raw.path,
       sha256: raw.sha256,
@@ -128,6 +135,7 @@ function parseStoredState(value: unknown): SyncState | null {
       !isRecord(raw) ||
       !isStoredPath(raw.path) ||
       tombstonePaths.has(raw.path) ||
+      foldedPaths.has(foldPath(raw.path)) ||
       typeof raw.deletedAt !== 'string' ||
       Number.isNaN(Date.parse(raw.deletedAt)) ||
       !isNonNegativeInteger(raw.revision) ||
@@ -136,6 +144,7 @@ function parseStoredState(value: unknown): SyncState | null {
       return null;
     }
     tombstonePaths.add(raw.path);
+    foldedPaths.add(foldPath(raw.path));
     tombstones.push({
       path: raw.path,
       deletedAt: raw.deletedAt,
@@ -245,14 +254,19 @@ export class SyncJournal {
       const disk = await this.readDiskFile(targetPath);
       const now = this.now();
       const revision = this.nextRevision();
+      const caseOnlyRename = foldPath(targetPath) === foldPath(relativePath);
 
-      this.state.files = this.state.files.filter((file) => file.path !== relativePath);
+      this.state.files = this.state.files.filter(
+        (file) => foldPath(file.path) !== foldPath(relativePath)
+      );
       this.removeTombstones([relativePath, targetPath]);
-      this.state.tombstones.push({
-        path: relativePath,
-        deletedAt: now.toISOString(),
-        revision
-      });
+      if (!caseOnlyRename) {
+        this.state.tombstones.push({
+          path: relativePath,
+          deletedAt: now.toISOString(),
+          revision
+        });
+      }
       if (disk !== null) {
         this.state.files.push({ ...disk, revision });
         this.state.files.sort((a, b) => comparePaths(a.path, b.path));
@@ -268,7 +282,9 @@ export class SyncJournal {
       const now = this.now();
       const revision = this.nextRevision();
 
-      this.state.files = this.state.files.filter((file) => file.path !== relativePath);
+      this.state.files = this.state.files.filter(
+        (file) => foldPath(file.path) !== foldPath(relativePath)
+      );
       this.replaceTombstone(relativePath, now.toISOString(), revision);
       this.prune(now);
       await this.persist();
@@ -306,7 +322,7 @@ export class SyncJournal {
       const state = this.state;
       const full = since === undefined || since > state.revision || since < state.tombstoneFloor;
       const resetRequired = since !== undefined && full;
-      const currentPaths = new Set(state.files.map((file) => file.path));
+      const currentPaths = new Set(state.files.map((file) => foldPath(file.path)));
 
       const files = (full ? state.files : state.files.filter((file) => file.revision > since)).map(
         ({ path: filePath, sha256: hash, size, mtime }) => ({
@@ -319,7 +335,8 @@ export class SyncJournal {
       const tombstones = state.tombstones
         .filter(
           (tombstone) =>
-            !currentPaths.has(tombstone.path) && (full || tombstone.revision > since)
+            !currentPaths.has(foldPath(tombstone.path)) &&
+            (full || tombstone.revision > since)
         )
         .sort((a, b) => a.revision - b.revision || comparePaths(a.path, b.path))
         .map((tombstone) => ({ ...tombstone }));
@@ -436,9 +453,9 @@ export class SyncJournal {
   }
 
   private removeTombstones(paths: readonly string[]): void {
-    const removed = new Set(paths);
+    const removed = new Set(paths.map(foldPath));
     this.state.tombstones = this.state.tombstones.filter(
-      (tombstone) => !removed.has(tombstone.path)
+      (tombstone) => !removed.has(foldPath(tombstone.path))
     );
   }
 
@@ -481,7 +498,9 @@ export class SyncJournal {
     }
     const now = this.now();
     const revision = this.nextRevision();
-    this.state.files = this.state.files.filter((file) => file.path !== relativePath);
+    this.state.files = this.state.files.filter(
+      (file) => foldPath(file.path) !== foldPath(relativePath)
+    );
     this.state.files.push({ ...disk, revision });
     this.state.files.sort((a, b) => comparePaths(a.path, b.path));
     this.removeTombstones([relativePath]);
@@ -553,10 +572,10 @@ export class SyncJournal {
     nextFiles.sort((a, b) => comparePaths(a.path, b.path));
     this.state.files = nextFiles;
 
-    const presentPaths = new Set(nextFiles.map((file) => file.path));
+    const presentPaths = new Set(nextFiles.map((file) => foldPath(file.path)));
     let dirty = hasFileChanges;
     const retainedTombstones = this.state.tombstones.filter((tombstone) => {
-      if (!presentPaths.has(tombstone.path)) {
+      if (!presentPaths.has(foldPath(tombstone.path))) {
         return true;
       }
       dirty = true;
@@ -565,7 +584,9 @@ export class SyncJournal {
     this.state.tombstones = retainedTombstones;
     const deletedAt = now.toISOString();
     for (const file of deleted) {
-      this.replaceTombstone(file.path, deletedAt, revision);
+      if (!presentPaths.has(foldPath(file.path))) {
+        this.replaceTombstone(file.path, deletedAt, revision);
+      }
     }
 
     if (this.prune(now)) {
@@ -600,7 +621,20 @@ export class SyncJournal {
       });
     }
 
+    const seenNames = new Map<string, string>();
     for (const entry of entries) {
+      const foldedName = foldPath(entry.name);
+      const existingName = seenNames.get(foldedName);
+      if (existingName !== undefined && existingName !== entry.name) {
+        const first = relativeDirectory === '' ? existingName : `${relativeDirectory}/${existingName}`;
+        const second = relativeDirectory === '' ? entry.name : `${relativeDirectory}/${entry.name}`;
+        throw new WorkspaceError(
+          'internal',
+          `O workspace contém caminhos que colidem sem diferenciar maiúsculas/minúsculas: "${first}" e "${second}".`
+        );
+      }
+      seenNames.set(foldedName, entry.name);
+
       if (entry.name === SERVER_METADATA_DIRECTORY) {
         continue;
       }

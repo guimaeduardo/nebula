@@ -341,7 +341,11 @@ pub fn conflict_path_for(original: &str, timestamp_ms: u64, occupied: &BTreeSet<
             Some(directory) => format!("{directory}/{candidate_name}"),
             None => candidate_name,
         };
-        if validate_relative_path(&candidate).is_ok() && !occupied.contains(&candidate) {
+        let folded_candidate = candidate.to_lowercase();
+        let collides = occupied
+            .iter()
+            .any(|existing| existing.to_lowercase() == folded_candidate);
+        if validate_relative_path(&candidate).is_ok() && !collides {
             return candidate;
         }
     }
@@ -370,6 +374,26 @@ fn occupied_paths(
     remote_files: &BTreeMap<String, FileEntry>,
 ) -> BTreeSet<String> {
     local.keys().chain(remote_files.keys()).cloned().collect()
+}
+
+fn ensure_no_case_collisions<'a>(
+    paths: impl IntoIterator<Item = &'a str>,
+) -> SyncResult<()> {
+    let mut seen = BTreeMap::<String, &'a str>::new();
+    for path in paths {
+        let folded = path.to_lowercase();
+        if let Some(existing) = seen.get(&folded) {
+            if *existing != path {
+                return Err(SyncError::Protocol(format!(
+                    "Há caminhos que colidem sem diferenciar maiúsculas/minúsculas: \"{}\" e \"{}\".",
+                    existing, path
+                )));
+            }
+        } else {
+            seen.insert(folded, path);
+        }
+    }
+    Ok(())
 }
 
 fn add_conflict_counts(summary: &mut SyncSummary, local_wins: bool) {
@@ -401,6 +425,15 @@ pub async fn preview(
     let state = load_state(paths.root(), device_id)?;
     let remote = client.fetch_manifest().await?;
     let local = scan_workspace(&paths).await?;
+    ensure_no_case_collisions(
+        local
+            .keys()
+            .chain(state.base.keys())
+            .chain(state.local_tombstones.keys())
+            .chain(remote.files.keys())
+            .chain(remote.tombstones.keys())
+            .map(String::as_str),
+    )?;
     let local_tombstones = effective_tombstones(&local, &state.base, &state.local_tombstones, now);
     let mut occupied = occupied_paths(&local, &remote.files);
     let all_paths = path_union(
@@ -490,16 +523,61 @@ fn set_file_mtime(path: &Path, epoch_ms: u64) -> SyncResult<()> {
 }
 
 fn publish_no_clobber(temporary: &Path, destination: &Path) -> SyncResult<()> {
-    fs::hard_link(temporary, destination).map_err(|error| {
-        if error.kind() == ErrorKind::AlreadyExists {
-            SyncError::ConflictUnresolved
-        } else {
-            SyncError::Io("Não foi possível publicar a cópia de conflito.".to_owned())
+    match fs::hard_link(temporary, destination) {
+        Ok(()) => {
+            let _ = fs::remove_file(temporary);
+            sync_parent(destination);
+            Ok(())
         }
-    })?;
-    let _ = fs::remove_file(temporary);
-    sync_parent(destination);
-    Ok(())
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+            Err(SyncError::ConflictUnresolved)
+        }
+        Err(link_error) => {
+            // Fallback para sistemas de arquivos sem hard links (FAT/exFAT,
+            // alguns compartilhamentos Windows), sempre sem sobrescrever o destino.
+            let mut source = fs::File::open(temporary).map_err(|open_error| {
+                SyncError::Io(format!(
+                    "Não foi possível abrir a cópia temporária do conflito após falha de hard_link ({link_error}); erro ao abrir: {open_error}."
+                ))
+            })?;
+            let modified = source
+                .metadata()
+                .ok()
+                .and_then(|metadata| metadata.modified().ok());
+            let mut target = match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(destination)
+            {
+                Ok(file) => file,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                    return Err(SyncError::ConflictUnresolved)
+                }
+                Err(open_error) => {
+                    return Err(SyncError::Io(format!(
+                        "Não foi possível publicar a cópia de conflito: hard_link falhou ({link_error}) e a criação do destino falhou ({open_error})."
+                    )));
+                }
+            };
+            let copy_result = std::io::copy(&mut source, &mut target).and_then(|_| {
+                if let Some(modified) = modified {
+                    target.set_modified(modified)?;
+                }
+                target.sync_all()
+            });
+            if let Err(copy_error) = copy_result {
+                drop(target);
+                let _ = fs::remove_file(destination);
+                return Err(SyncError::Io(format!(
+                    "Não foi possível gravar a cópia de conflito via fallback após falha de hard_link ({link_error}): {copy_error}."
+                )));
+            }
+            drop(target);
+            let _ = fs::remove_file(temporary);
+            sync_parent(destination);
+            Ok(())
+        }
+    }
 }
 
 fn replace_atomically(temporary: &Path, destination: &Path) -> SyncResult<()> {
@@ -924,6 +1002,15 @@ pub async fn run(
     let mut remote_files = remote.files;
     let mut remote_tombstones = remote.tombstones;
     let mut local = scan_workspace(&paths).await?;
+    ensure_no_case_collisions(
+        local
+            .keys()
+            .chain(state.base.keys())
+            .chain(state.local_tombstones.keys())
+            .chain(remote_files.keys())
+            .chain(remote_tombstones.keys())
+            .map(String::as_str),
+    )?;
 
     let effective = effective_tombstones(&local, &state.base, &state.local_tombstones, now);
     if effective != state.local_tombstones {

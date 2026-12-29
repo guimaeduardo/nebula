@@ -31,6 +31,49 @@ fn desktop_open_external_url(app: tauri::AppHandle, url: String) -> Result<(), S
         .map_err(|error| format!("Não foi possível abrir o link externo: {error}"))
 }
 
+fn is_windows_reserved_file_name(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (upper.len() == 4
+            && (upper.starts_with("COM") || upper.starts_with("LPT"))
+            && matches!(upper.as_bytes()[3], b'1'..=b'9'))
+}
+
+fn is_valid_backup_file_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.ends_with('.')
+        && !name.ends_with(' ')
+        && !name.chars().any(|character| {
+            character.is_control()
+                || matches!(character, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+        })
+        && !is_windows_reserved_file_name(name)
+}
+
+fn sanitize_backup_file_name(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if !is_valid_backup_file_name(trimmed) {
+        return "nebula-backup.zip".to_owned();
+    }
+    let candidate = if trimmed.to_ascii_lowercase().ends_with(".zip") {
+        trimmed.to_owned()
+    } else {
+        format!("{trimmed}.zip")
+    };
+    if is_valid_backup_file_name(&candidate) {
+        candidate
+    } else {
+        "nebula-backup.zip".to_owned()
+    }
+}
+
 /// Abre o diálogo nativo de salvar e grava o ZIP apenas no caminho escolhido.
 #[tauri::command]
 async fn desktop_save_backup(
@@ -38,16 +81,7 @@ async fn desktop_save_backup(
     file_name: String,
     bytes: Vec<u8>,
 ) -> Result<Option<String>, String> {
-    let trimmed = file_name.trim();
-    let safe_name = if trimmed.is_empty()
-        || trimmed.chars().any(|character| matches!(character, '/' | '\\' | '\0'))
-    {
-        "nebula-backup.zip".to_owned()
-    } else if trimmed.to_ascii_lowercase().ends_with(".zip") {
-        trimmed.to_owned()
-    } else {
-        format!("{trimmed}.zip")
-    };
+    let safe_name = sanitize_backup_file_name(&file_name);
 
     let chosen = app
         .dialog()
@@ -139,4 +173,21 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitiza_nome_de_backup_invalido_ou_reservado() {
+        assert_eq!(sanitize_backup_file_name("backup"), "backup.zip");
+        assert_eq!(sanitize_backup_file_name("backup.ZIP"), "backup.ZIP");
+        assert_eq!(sanitize_backup_file_name("CON"), "nebula-backup.zip");
+        assert_eq!(sanitize_backup_file_name("CON.txt"), "nebula-backup.zip");
+        assert_eq!(sanitize_backup_file_name("com1.zip"), "nebula-backup.zip");
+        assert_eq!(sanitize_backup_file_name("a:b"), "nebula-backup.zip");
+        assert_eq!(sanitize_backup_file_name("nome."), "nebula-backup.zip");
+        assert_eq!(sanitize_backup_file_name("   "), "nebula-backup.zip");
+    }
 }

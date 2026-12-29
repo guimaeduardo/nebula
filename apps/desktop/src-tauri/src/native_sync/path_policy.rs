@@ -24,6 +24,31 @@ fn is_drive_prefix(path: &str) -> bool {
     bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
 }
 
+fn is_windows_reserved_name(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (upper.len() == 4
+            && (upper.starts_with("COM") || upper.starts_with("LPT"))
+            && matches!(upper.as_bytes()[3], b'1'..=b'9'))
+}
+
+fn is_valid_path_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment != "."
+        && segment != ".."
+        && !segment.ends_with('.')
+        && !segment.ends_with(' ')
+        && !segment
+            .chars()
+            .any(|c| c <= '\u{1f}' || c == '\u{7f}' || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '/' | '\\'))
+        && !is_windows_reserved_name(segment)
+}
+
 /// Valida e devolve um caminho relativo ao workspace, sempre com barras `/`.
 pub fn validate_relative_path(input: &str) -> SyncResult<String> {
     if input.is_empty() {
@@ -43,10 +68,7 @@ pub fn validate_relative_path(input: &str) -> SyncResult<String> {
     }
 
     let segments: Vec<&str> = input.split('/').collect();
-    if segments
-        .iter()
-        .any(|segment| segment.is_empty() || *segment == "." || *segment == "..")
-    {
+    if segments.iter().any(|segment| !is_valid_path_segment(segment)) {
         return Err(SyncError::InvalidPath(
             "O caminho contém segmentos inválidos.".to_owned(),
         ));
@@ -221,6 +243,14 @@ mod tests {
             "a//b.md",
             "a/./b.md",
             "a/../b.md",
+            "notas/arquivo:invalido.md",
+            "notas/arquivo.md.",
+            "notas/arquivo.md ",
+            "notas/CON.md",
+            "CON/arquivo.md",
+            "notas/aux.txt",
+            "notas/COM1.md",
+            "notas/lpt9",
             "controle\u{0}.md",
             "controle\n.md",
             ".nebula/sync-state-x.json",
