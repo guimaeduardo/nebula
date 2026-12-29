@@ -4,6 +4,7 @@
   import StatusToast from '#lib/components/common/StatusToast.svelte';
   import SearchDialog from '#lib/components/search/SearchDialog.svelte';
   import WorkspaceBackupDialog from '#lib/components/layout/WorkspaceBackupDialog.svelte';
+  import NativeSyncDialog from '#lib/native-sync/NativeSyncDialog.svelte';
   import { layoutState } from '#lib/state/layout.svelte.ts';
   import { i18n } from '#lib/i18n/i18n.svelte.ts';
   import { getWorkspaceController } from '#lib/workspace/context.ts';
@@ -23,6 +24,7 @@
   let narrow = $state(false);
   let searchOpen = $state(false);
   let backupOpen = $state(false);
+  let syncOpen = $state(false);
 
   const searchAvailable = $derived(
     workspace.phase === 'ready' || workspace.phase === 'picker'
@@ -84,7 +86,7 @@
         !event.altKey &&
         event.key.toLowerCase() === 'k'
       ) {
-        if (searchAvailable && !backupOpen) {
+        if (searchAvailable && !backupOpen && !syncOpen) {
           event.preventDefault();
           searchOpen = true;
         }
@@ -197,6 +199,7 @@
     onToggleRight={toggleRight}
     onOpenSearch={() => (searchOpen = true)}
     onOpenBackup={() => (backupOpen = true)}
+    onOpenSync={() => (syncOpen = true)}
   />
 
   {#if notice}
@@ -277,6 +280,10 @@
 
   {#if backupOpen}
     <WorkspaceBackupDialog onClose={() => (backupOpen = false)} />
+  {/if}
+
+  {#if syncOpen}
+    <NativeSyncDialog onClose={() => (syncOpen = false)} />
   {/if}
 </div>
 

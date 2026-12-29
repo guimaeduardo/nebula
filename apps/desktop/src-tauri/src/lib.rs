@@ -96,6 +96,7 @@ pub fn run() {
         .manage(CloseState::default())
         .invoke_handler(tauri::generate_handler![
             sidecar::desktop_storage_info,
+            sidecar::desktop_workspace_path,
             native_sync::commands::native_sync_test_connection,
             native_sync::commands::native_sync_preview,
             native_sync::commands::native_sync_run,
