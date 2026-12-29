@@ -127,6 +127,7 @@ async function main(): Promise<void> {
   const workspaceLabel = resolveWorkspaceLabel(store.workspaceRoot);
   const uiDirectory = webMode ? resolveUiDirectory() : undefined;
   const authToken = webMode ? process.env.NEBULA_AUTH_TOKEN?.trim() || undefined : undefined;
+  const syncToken = webMode ? process.env.NEBULA_SYNC_TOKEN?.trim() || undefined : undefined;
 
   const app = createApp({
     store,
@@ -135,6 +136,7 @@ async function main(): Promise<void> {
     workspaceLabel,
     ...(uiDirectory === undefined ? {} : { uiDirectory }),
     ...(authToken === undefined ? {} : { authToken }),
+    ...(syncToken === undefined ? {} : { syncToken }),
     ...(desktopAccess === null
       ? {}
       : {

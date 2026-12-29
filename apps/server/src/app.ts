@@ -18,6 +18,7 @@ import {
 import { createWorkspaceBackup, restoreWorkspaceBackup } from './backup';
 import { WorkspaceError } from './errors';
 import type { FileStore } from './file-store';
+import { createNativeSyncApp } from './native-sync/routes';
 import { createStaticUiHandler } from './static-ui';
 import type { SyncJournal } from './sync-journal';
 
@@ -40,6 +41,8 @@ export interface AppOptions {
   allowedOrigins?: readonly string[];
   /** Modo web: token opcional aceito como Bearer ou senha HTTP Basic. */
   authToken?: string;
+  /** Token do sync nativo; ausente mantém as rotas /api/sync/* desabilitadas (503). */
+  syncToken?: string;
 }
 
 function constantTimeEqual(supplied: string, expected: string): boolean {
@@ -115,7 +118,8 @@ export function createApp({
   uiDirectory,
   accessToken,
   allowedOrigins = [],
-  authToken
+  authToken,
+  syncToken
 }: AppOptions): Hono {
   const app = new Hono();
   const desktopToken = accessToken?.trim() ?? '';
@@ -198,7 +202,11 @@ export function createApp({
     });
   } else if (webToken.length > 0) {
     app.use('/api/*', async (context, next) => {
-      if (context.req.path === '/api/health') {
+      if (
+        context.req.path === '/api/health' ||
+        context.req.path === '/api/sync' ||
+        context.req.path.startsWith('/api/sync/')
+      ) {
         await next();
         return;
       }
@@ -391,7 +399,17 @@ export function createApp({
     return context.body(null, 204);
   });
 
-  app.get('/api/sync/manifest', async (context) => {
+  if (!desktopMode) {
+    app.route(
+      '/api/sync',
+      createNativeSyncApp({
+        workspaceRoot: store.workspaceRoot,
+        ...(syncToken === undefined ? {} : { token: syncToken })
+      })
+    );
+  }
+
+  app.get('/api/journal/manifest', async (context) => {
     const rawSince = context.req.query('since');
     let since: number | undefined;
     if (rawSince !== undefined) {

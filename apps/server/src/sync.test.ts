@@ -79,7 +79,7 @@ async function renameFile(app: Hono, relativePath: string, name: string): Promis
 
 async function manifest(app: Hono, since?: number): Promise<SyncManifestResponse> {
   const query = since === undefined ? '' : `?${new URLSearchParams({ since: String(since) })}`;
-  const response = await app.request(`/api/sync/manifest${query}`);
+  const response = await app.request(`/api/journal/manifest${query}`);
   assert.equal(response.status, 200, `manifest${query}`);
   return (await response.json()) as SyncManifestResponse;
 }
@@ -323,7 +323,7 @@ test('cursor anterior aos tombstones retidos exige reset e devolve snapshot comp
 
   for (const invalid of ['-1', 'abc', '1.5', '', '1e2']) {
     const query = invalid === '' ? '?since=' : `?since=${encodeURIComponent(invalid)}`;
-    const response = await app.request(`/api/sync/manifest${query}`);
+    const response = await app.request(`/api/journal/manifest${query}`);
     assert.equal(response.status, 400, `esperava 400 para since="${invalid}"`);
     assert.equal((await response.json() as ApiErrorBody).error.code, 'invalid_request');
   }
