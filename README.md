@@ -3,10 +3,20 @@
 </p>
 
 <p align="center">
+  <a href="https://guimaeduardo.github.io/nebula/">
+    <img src="https://img.shields.io/badge/Website-Nebula_v0.1.5-31B5EB?style=for-the-badge&labelColor=0c0b11&logoColor=white" alt="Nebula website — v0.1.5" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://guimaeduardo.github.io/nebula/">Website</a> •
   <a href="https://github.com/guimaeduardo/nebula/releases/latest">Download</a> •
   <a href="#what-is-nebula">What is Nebula?</a> •
   <a href="#features">Features</a> •
-  <a href="#getting-started">Getting Started</a> •
+  <a href="#whats-new-in-v015">What's new</a> •
+  <a href="#optional-self-hosting-docker">Self-Hosting (Optional)</a> •
+  <a href="#backup">Backup</a> •
+  <a href="#native-sync">Native Sync (Optional)</a> •
   <a href="#open-source">Open Source</a>
 </p>
 
@@ -14,7 +24,7 @@
 
 ## What is Nebula?
 
-Nebula is a security-focused desktop app built for personal and professional organization and planning. It is straightforward and distraction-free, giving you the tools you need to manage your work and ideas without unnecessary clutter.
+Nebula v0.1.5 is a security-focused, local-first workspace for personal and professional organization and planning. It is straightforward and distraction-free, giving you the tools you need to manage your work and ideas without unnecessary clutter — while keeping your notes and workspace data as plain `.md` and `.json` files on disk. You can use the desktop app on its own, run the Docker web version on its own, or combine both with optional Native Sync — Docker is never required.
 
 ## Features
 
@@ -25,20 +35,94 @@ Nebula is a security-focused desktop app built for personal and professional org
 - **Pomodoro** — Built-in timer to help you stay focused during work sessions.
 - **Node Graph** — Visualize how your notes and ideas connect in an interactive graph view.
 - **Light & Dark Themes** — Switch themes depending on your environment and preference.
+- **Optional Self-Hosted Web UI** — Run the same workspace in Docker on your own server, or skip it entirely.
+- **Portable ZIP Backups** — Export and import your workspace from the app, in every mode.
+- **Optional Native Sync** — Manually sync the desktop app with your own server, explicitly and on demand.
+
+## What's new in v0.1.5
+
+- **Choose your mode** — Use the desktop app alone, the Docker web server alone, or both together with optional Native Sync.
+- **Backup (ZIP)** — Export a portable ZIP of your notes and workspace JSON, then import it with Merge or Replace.
+- **Native Sync (Desktop ↔ Server)** — Manually sync the Tauri desktop app with your own Docker server, with dry-run previews, tombstone deletion propagation, and conflict copies.
 
 ## Getting Started
 
-1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page.
+1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page, or open the [v0.1.5 release](https://github.com/guimaeduardo/nebula/releases/tag/v0.1.5).
 2. Download the package for your Linux system (`.AppImage`, `.deb`, or `.rpm`).
 3. Run the app and start organizing.
 
-*(If you use the `.AppImage`, make sure it is marked as executable before launching it.)*
+*(If you use the `.AppImage`, make sure it is marked as executable before launching it. The desktop app is fully standalone — Docker self-hosting and Native Sync are optional.)*
 
-## Self-hosting
+## Optional Self-Hosting (Docker)
 
-Nebula can also run as a Docker web server on a home server behind Nginx Proxy Manager or Tailscale. The image is published to GHCR and mounts an ordinary workspace directory as a persistent volume.
+Docker self-hosting is completely optional and independent of the desktop app. If you prefer a browser-only workspace, Nebula can run as a Docker web server on a home server, local network, or VPS behind Nginx Proxy Manager, Tailscale, or another private TLS proxy. The image is published to GHCR (`ghcr.io/guimaeduardo/nebula:0.1.5`, plus `0.1` and `latest` tags) and mounts an ordinary workspace directory as a persistent volume.
 
-See [docs/self-hosting.md](docs/self-hosting.md) for the Compose example, workspace migration, UID/GID ownership, reverse-proxy settings and GHCR update instructions.
+Quick start from the repository's `deploy/` directory:
+
+```bash
+# 1. Host workspace owned by your UID/GID (default 1000:1000)
+sudo install -d -m 0755 -o 1000 -g 1000 /srv/nebula/workspace
+
+# 2. Optional shared proxy network for Nginx Proxy Manager
+docker network create nebula-proxy
+
+# 3. Configure the deployment
+cd deploy
+cp nebula.env.example .env
+chmod 600 .env
+
+# 4. Pull and start
+docker compose --env-file .env pull
+docker compose --env-file .env up -d
+docker compose --env-file .env ps
+```
+
+Edit `deploy/.env` before starting:
+
+```dotenv
+NEBULA_VERSION=0.1.5
+PUID=1000
+PGID=1000
+NEBULA_WORKSPACE=/srv/nebula/workspace
+NEBULA_WORKSPACE_LABEL=Nebula
+NEBULA_AUTH_TOKEN=
+NEBULA_SYNC_TOKEN=
+NEBULA_PROXY_NETWORK=nebula-proxy
+```
+
+- `NEBULA_WORKSPACE` is bind-mounted to `/workspace` inside the container. This persistent volume holds all notes, boards, calendar data, graph files, attachments, `settings.json`, and server sync metadata under `.nebula/`. It must be readable and writable by `PUID:PGID`.
+- `NEBULA_AUTH_TOKEN` is optional. Leave it empty only when access is already restricted to a trusted LAN, Tailscale, or an authenticating reverse proxy.
+- `NEBULA_SYNC_TOKEN` is optional and enables native sync on `/api/sync/*` with `Authorization: Bearer <token>` or `X-Nebula-Token`. When empty, native sync stays disabled (`503`). Use a long random value, for example from `openssl rand -hex 32`.
+- The container listens on `0.0.0.0:8787` internally and intentionally publishes no host port. Point your reverse proxy at `nebula:8787` on the shared proxy network; the filesystem is read-only except for `/workspace` and `/tmp`.
+- `PUID` and `PGID` must match the owner of the host workspace directory. Do not run as root or point Desktop and the Docker server at the same live directory.
+
+See [docs/self-hosting.md](docs/self-hosting.md) for the full Compose setup, workspace migration, UID/GID ownership, Nginx Proxy Manager settings, GHCR update instructions, and troubleshooting.
+
+<a id="backup"></a>
+
+## Backup (ZIP)
+
+The **Backup** dialog in the TopBar exports the workspace as `nebula-backup-YYYY-MM-DD.zip` and imports it back. On desktop, export opens a native save dialog; in the web/Docker UI, the ZIP is downloaded through the browser from the authenticated backup route.
+
+- **Export** includes the workspace `.md` and `.json` files. Hidden/cache entries, `.nebula/` metadata, and attachments are excluded.
+- **Import** accepts a Nebula ZIP up to 128 MiB and offers two modes:
+  - **Merge** preserves local files that are not present in the backup.
+  - **Replace** removes current `.md` and `.json` files missing from the backup while preserving attachments and `.nebula/`. It asks for confirmation because it cannot be undone.
+- Unsafe paths, hidden files, non-Markdown/JSON entries, and oversized archives are rejected.
+- For a full disaster-recovery copy that also includes attachments and sync metadata, back up the whole workspace directory, including `.nebula/`, while the container is stopped or after a clean shutdown.
+
+<a id="native-sync"></a>
+
+## Optional Native Sync (Desktop ↔ Server)
+
+Native sync is **optional, manual, and explicit** — there is no automatic background sync in v0.1.5, and you only need it if you choose to combine the desktop app with your own server. It is available only in the Tauri desktop app; the Docker/web server is the sync endpoint.
+
+1. Set `NEBULA_SYNC_TOKEN` in your Docker server's `deploy/.env` and restart the container. If it is empty, `/api/sync/*` returns `503`.
+2. In the Nebula desktop app, click the TopBar sync button to open `NativeSyncDialog`.
+3. Enter your server URL (LAN, `.home`, Tailscale, or HTTPS reverse proxy) and the matching sync token, then save the configuration. The token is stored on the device outside the workspace files and is never written to logs or shown in errors.
+4. Use **Test connection**, **Preview (dry-run)**, or **Sync now**. Preview calculates the plan without changing any files; Sync now applies it inside the workspace lock.
+
+Sync handles deletions with tombstones stored in the server workspace `.nebula/` metadata, so deletes propagate instead of resurrecting files. When both sides changed the same file, both versions are preserved: the incoming version is written as a `.conflict-*` copy next to the original (for example `note.conflict-YYYYMMDD-HHMMSS.md`), and nothing is deleted automatically. Review conflicts manually before removing either copy. Do not run multiple Nebula server processes against the same workspace.
 
 ## Open Source
 
@@ -47,7 +131,7 @@ Nebula is free and open source. Anyone is welcome to inspect, modify, and build 
 To run it locally:
 
 ```bash
-git clone [https://github.com/guimaeduardo/nebula.git](https://github.com/guimaeduardo/nebula.git)
+git clone https://github.com/guimaeduardo/nebula.git
 cd nebula
 pnpm install
 pnpm desktop:dev

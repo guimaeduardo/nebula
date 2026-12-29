@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nebula v0.1.2 — Local-first desktop workspace</title>
-  <meta name="description" content="Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. Linux packages are available from GitHub Releases or Gear Lever.">
+  <title data-i18n="meta.title">Nebula v0.1.5 — Local-first desktop workspace</title>
+  <meta name="description" content="Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.5 adds self-hosted Docker, ZIP backups, and optional native sync to your own server." data-i18n-content="meta.description">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" id="meta-theme-color" content="#0c0b11">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Nebula v0.1.2 — Local-first desktop workspace">
-  <meta property="og:description" content="A Tauri + Svelte desktop workspace for Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and Pomodoro. Plain .md and .json files on disk.">
+  <meta property="og:title" content="Nebula v0.1.5 — Local-first desktop workspace" data-i18n-content="meta.title">
+  <meta property="og:description" content="A Tauri + Svelte desktop workspace for Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and Pomodoro. Plain .md and .json files on disk, with optional self-hosted Docker, ZIP backups, and native sync." data-i18n-content="meta.ogDescription">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0b11'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23e5b66d'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='5' transform='rotate(-28 16 16)' fill='none' stroke='%23f5e8d0' stroke-width='1.5'/%3E%3C/svg%3E">
   <script>
     (function () {
@@ -18,6 +18,14 @@
         if (saved === 'light' || saved === 'dark') {
           document.documentElement.dataset.theme = saved;
         }
+      } catch (error) {}
+      try {
+        var savedLang = localStorage.getItem('nebula-landing-lang');
+        var lang = savedLang === 'en' || savedLang === 'pt-BR'
+          ? savedLang
+          : ((navigator.language || 'en').toLowerCase().indexOf('pt') === 0 ? 'pt-BR' : 'en');
+        document.documentElement.lang = lang;
+        document.documentElement.dataset.lang = lang;
       } catch (error) {}
     })();
   </script>
@@ -272,7 +280,7 @@
     }
 
     .main-nav a {
-      padding: 8px 12px;
+      padding: 8px 10px;
       border-radius: 999px;
       color: var(--text-soft);
       font-size: 0.9rem;
@@ -290,6 +298,52 @@
       display: flex;
       align-items: center;
       gap: 9px;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+      height: 38px;
+      padding: 2px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-soft);
+    }
+
+    .lang-toggle__btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: inherit;
+      font-size: 0.72rem;
+      font-weight: 650;
+      letter-spacing: 0.015em;
+      line-height: 1;
+      cursor: pointer;
+      transition: color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .lang-toggle__btn:hover {
+      color: var(--text);
+    }
+
+    .lang-toggle__btn[aria-pressed="true"] {
+      background: var(--gold);
+      color: var(--on-gold);
+    }
+
+    .lang-toggle__sep {
+      color: var(--line-strong);
+      font-size: 0.7rem;
+      line-height: 1;
+      user-select: none;
     }
 
     .icon-button {
@@ -481,7 +535,7 @@
       position: relative;
       isolation: isolate;
       overflow: clip;
-      padding: clamp(54px, 7.5vw, 96px) 0 clamp(64px, 7.5vw, 94px);
+      padding: clamp(54px, 7.5vw, 96px) 0 clamp(32px, 4.5vw, 56px);
     }
 
     .hero::before {
@@ -955,6 +1009,10 @@
     }
 
     /* Workspace showcase */
+    #workspace {
+      padding-top: clamp(40px, 5vw, 64px);
+    }
+
     .showcase-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -1089,16 +1147,20 @@
     }
 
     /* Focus & Pomodoro */
+    .section--focus {
+      padding: clamp(36px, 4.5vw, 56px) 0;
+    }
+
     .focus-panel {
       position: relative;
       display: grid;
-      grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.82fr);
-      gap: clamp(30px, 5vw, 72px);
+      grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.7fr);
+      gap: clamp(20px, 3.2vw, 42px);
       align-items: center;
       overflow: hidden;
-      padding: clamp(26px, 5vw, 64px);
+      padding: clamp(20px, 3vw, 34px);
       border: 1px solid var(--line);
-      border-radius: 28px;
+      border-radius: 22px;
       background:
         radial-gradient(64% 90% at 8% 0%, var(--gold-soft), transparent 62%),
         var(--surface);
@@ -1108,13 +1170,13 @@
     .focus-panel::before {
       content: "";
       position: absolute;
-      top: -80px;
-      right: -70px;
-      width: 280px;
-      height: 280px;
+      top: -70px;
+      right: -60px;
+      width: 230px;
+      height: 230px;
       border: 1px solid var(--line);
       border-radius: 50%;
-      box-shadow: 0 0 0 38px rgba(229, 182, 109, 0.035), 0 0 0 76px rgba(229, 182, 109, 0.025);
+      box-shadow: 0 0 0 32px rgba(229, 182, 109, 0.03), 0 0 0 64px rgba(229, 182, 109, 0.022);
       pointer-events: none;
     }
 
@@ -1122,19 +1184,26 @@
       position: relative;
     }
 
+    .focus-copy h2 {
+      font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+      font-weight: 600;
+      letter-spacing: -0.028em;
+      line-height: 1.15;
+    }
+
     .focus-copy > p:not(.kicker) {
-      max-width: 54ch;
-      margin: 17px 0 0;
+      max-width: 58ch;
+      margin: 11px 0 0;
       color: var(--text-soft);
-      font-size: 1.02rem;
-      line-height: 1.72;
+      font-size: 0.93rem;
+      line-height: 1.6;
       text-wrap: pretty;
     }
 
     .focus-points {
       display: grid;
-      gap: 16px;
-      margin: 28px 0 0;
+      gap: 10px;
+      margin: 16px 0 0;
       padding: 0;
       list-style: none;
     }
@@ -1142,55 +1211,55 @@
     .focus-points li {
       display: flex;
       align-items: flex-start;
-      gap: 13px;
+      gap: 10px;
     }
 
     .focus-bullet {
       display: grid;
       place-items: center;
       flex: none;
-      width: 31px;
-      height: 31px;
+      width: 26px;
+      height: 26px;
       margin-top: 1px;
       border: 1px solid var(--line);
-      border-radius: 10px;
+      border-radius: 8px;
       background: var(--gold-soft);
       color: var(--gold);
     }
 
     .focus-bullet .icon {
-      width: 16px;
-      height: 16px;
+      width: 14px;
+      height: 14px;
     }
 
     .focus-points strong {
       display: block;
       color: var(--text);
-      font-size: 0.95rem;
-      font-weight: 650;
-      line-height: 1.45;
+      font-size: 0.88rem;
+      font-weight: 620;
+      line-height: 1.4;
     }
 
     .focus-points p {
-      margin: 2px 0 0;
+      margin: 1px 0 0;
       color: var(--text-soft);
-      font-size: 0.9rem;
-      line-height: 1.62;
+      font-size: 0.82rem;
+      line-height: 1.52;
     }
 
     .focus-media {
       position: relative;
       justify-self: end;
       width: 100%;
-      max-width: 410px;
+      max-width: 300px;
       margin: 0;
     }
 
     .focus-media figcaption {
-      margin-top: 15px;
+      margin-top: 10px;
       color: var(--muted);
-      font-size: 0.85rem;
-      line-height: 1.62;
+      font-size: 0.78rem;
+      line-height: 1.5;
       text-wrap: pretty;
     }
 
@@ -1684,6 +1753,156 @@
       text-wrap: pretty;
     }
 
+    /* v0.1.5 pillars */
+    .section--pillars {
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--bg), var(--bg-soft));
+    }
+
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(16px, 2vw, 22px);
+      align-items: stretch;
+    }
+
+    .pillar-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+      padding: clamp(20px, 2.6vw, 30px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      box-shadow: var(--card-shadow);
+    }
+
+    .pillar-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 2px;
+      background: linear-gradient(90deg, var(--gold), transparent 86%);
+      opacity: 0.75;
+    }
+
+    .pillar-card--docker::before {
+      background: linear-gradient(90deg, var(--violet), transparent 86%);
+    }
+
+    .pillar-card--both::before {
+      background: linear-gradient(90deg, var(--gold), var(--violet) 55%, transparent 92%);
+    }
+
+    .pillar-card .install-head {
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+
+    .pillar-card .install-icon {
+      width: 40px;
+      height: 40px;
+    }
+
+    .pillar-card .install-overline {
+      margin-bottom: 3px;
+    }
+
+    .pillar-card h3 {
+      font-size: clamp(1.06rem, 1.4vw, 1.22rem);
+      line-height: 1.28;
+    }
+
+    .pillar-card .pill {
+      margin-top: 2px;
+    }
+
+    .pillar-card > p {
+      margin: 0 0 16px;
+      color: var(--text-soft);
+      font-size: 0.93rem;
+      line-height: 1.66;
+      text-wrap: pretty;
+    }
+
+    .pillar-list {
+      display: grid;
+      gap: 8px;
+      margin: 0 0 20px;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-size: 0.81rem;
+      line-height: 1.55;
+    }
+
+    .pillar-list li {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 5px 7px;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+
+    .pillar-list li::before {
+      content: "";
+      flex: none;
+      width: 5px;
+      height: 5px;
+      margin-top: 5px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    .pillar-list code {
+      padding: 1px 5px;
+      font-size: 0.75rem;
+    }
+
+    .pillar-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: auto;
+      color: var(--gold);
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-decoration: none;
+      text-underline-offset: 4px;
+    }
+
+    .pillar-link:hover {
+      color: var(--gold-strong);
+      text-decoration: underline;
+    }
+
+    .pillar-link .icon {
+      width: 15px;
+      height: 15px;
+    }
+
+    .pillars-note {
+      margin: 22px 0 0;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface-2);
+      color: var(--text-soft);
+      font-size: 0.9rem;
+      line-height: 1.65;
+      text-wrap: pretty;
+    }
+
+    .pillars-note strong {
+      color: var(--text);
+    }
+
     /* Footer */
     .site-footer {
       padding: 0 0 30px;
@@ -2073,21 +2292,27 @@
       }
     }
 
-    @media (max-width: 920px) {
+    @media (max-width: 1020px) {
       .main-nav {
         display: none;
       }
+    }
 
+    @media (max-width: 920px) {
       .focus-panel {
         grid-template-columns: 1fr;
       }
 
       .focus-media {
         justify-self: center;
-        max-width: 420px;
+        max-width: 300px;
       }
 
       .install-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .pillars-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -2196,6 +2421,11 @@
         gap: 8px;
       }
 
+      .lang-toggle__btn {
+        padding: 0 7px;
+        font-size: 0.69rem;
+      }
+
       .btn--sm {
         padding: 0 13px;
       }
@@ -2256,6 +2486,15 @@
     }
 
     @media (max-width: 430px) {
+      .header-actions .btn--sm .icon {
+        display: none;
+      }
+
+      .lang-toggle__btn {
+        padding: 0 6px;
+        font-size: 0.67rem;
+      }
+
       .asset-list {
         grid-template-columns: 1fr;
       }
@@ -2335,7 +2574,7 @@
   </noscript>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
 
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -2388,11 +2627,28 @@
     <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 19V5M6 11l6-6 6 6"/>
     </symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="12" rx="2"/>
+      <path d="M8 20h8M12 16v4"/>
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="7" rx="2"/>
+      <rect x="3" y="13" width="18" height="7" rx="2"/>
+      <path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>
+    </symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="5" rx="1.5"/>
+      <path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M9.5 13h5"/>
+    </symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 7v5h-5M4 17v-5h5"/>
+      <path d="M6.3 9.2A7 7 0 0 1 18.7 7.6L20 12M17.7 14.8A7 7 0 0 1 5.3 16.4L4 12"/>
+    </symbol>
   </svg>
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#top" aria-label="Nebula — back to top">
+      <a class="brand" href="#top" aria-label="Nebula — back to top" data-i18n-aria-label="header.brandAria">
         <svg class="brand-logo" viewBox="0 0 1920 600" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="nebula-logo-h-g1" x1="87.114" y1="481.972" x2="10.239" y2="84.601" gradientUnits="userSpaceOnUse">
@@ -2433,25 +2689,31 @@
         </svg>
       </a>
 
-      <nav class="main-nav" aria-label="Primary">
-        <a href="#workspace">Workspace</a>
-        <a href="#focus">Pomodoro</a>
-        <a href="#themes">Themes</a>
-        <a href="#install">Install</a>
+      <nav class="main-nav" aria-label="Primary" data-i18n-aria-label="nav.primary">
+        <a href="#workspace" data-i18n="nav.workspace">Workspace</a>
+        <a href="#graph" data-i18n="nav.graph">Graph</a>
+        <a href="#themes" data-i18n="nav.themes">Themes</a>
+        <a href="#v015" data-i18n="nav.whatsNew">Ways to use</a>
+        <a href="#install" data-i18n="nav.install">Install</a>
       </nav>
 
       <div class="header-actions">
-        <a class="icon-button header-github" href="https://github.com/guimaeduardo/nebula" target="_blank" rel="noopener noreferrer" aria-label="Nebula on GitHub (opens in a new tab)">
+        <a class="icon-button header-github" href="https://github.com/guimaeduardo/nebula" target="_blank" rel="noopener noreferrer" aria-label="Nebula on GitHub (opens in a new tab)" data-i18n-aria-label="nav.githubAria">
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
         </a>
-        <button class="appearance-toggle" id="appearance-toggle" type="button" aria-pressed="false" aria-label="Light mode">
+        <div class="lang-toggle" role="group" aria-label="Language" data-i18n-aria-label="nav.language">
+          <button class="lang-toggle__btn" type="button" data-lang-option="en" aria-pressed="true" aria-label="Switch to English" data-i18n-aria-label="lang.enAria">EN</button>
+          <span class="lang-toggle__sep" aria-hidden="true">|</span>
+          <button class="lang-toggle__btn" type="button" data-lang-option="pt-BR" aria-pressed="false" aria-label="Mudar para português do Brasil" data-i18n-aria-label="lang.ptAria">PT-BR</button>
+        </div>
+        <button class="appearance-toggle" id="appearance-toggle" type="button" aria-pressed="false" aria-label="Light mode" data-i18n-aria-label="header.themeAria">
           <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
           <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
-          <span class="toggle-text" aria-hidden="true">Light mode</span>
+          <span class="toggle-text" aria-hidden="true" data-i18n="header.themeToggle">Light mode</span>
         </button>
         <a class="btn btn--primary btn--sm" href="https://github.com/guimaeduardo/nebula/releases/latest" target="_blank" rel="noopener noreferrer">
           <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-          Download
+          <span data-i18n="header.download">Download</span>
         </a>
       </div>
     </div>
@@ -2464,50 +2726,51 @@
         <div class="hero-copy reveal">
           <p class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            Nebula v0.1.2
+            <span data-i18n="hero.version">Nebula v0.1.5</span>
             <span class="eyebrow-sep" aria-hidden="true">·</span>
-            Desktop workspace
+            <span data-i18n="hero.eyebrow">Desktop, Docker, or both</span>
           </p>
 
           <figure class="hero-graph" id="hero-graph" aria-labelledby="hero-graph-caption">
             <svg class="graph-canvas" id="graph-canvas" role="group" aria-labelledby="hero-graph-caption" focusable="false"></svg>
-            <figcaption class="sr-only" id="hero-graph-caption">Nebula concept graph linking Notes, Daily Note, Wikilinks, Tags, Kanban, Board, Calendar, Graph, Pomodoro, and Local Files. Hover or focus a node to highlight its direct connections, or drag a node to move it and its neighbors.</figcaption>
+            <figcaption class="sr-only" id="hero-graph-caption" data-i18n="hero.graphCaption">Nebula concept graph linking Notes, Daily Note, Wikilinks, Tags, Kanban, Board, Calendar, Graph, Pomodoro, and Local Files. Hover or focus a node to highlight its direct connections, or drag a node to move it and its neighbors.</figcaption>
           </figure>
 
-          <h1 id="hero-title">A local-first desktop workspace for notes, plans, and projects.</h1>
-          <p class="lede">
-            Markdown notes, Kanban, visual canvases, calendar, graph, and Pomodoro — saved as plain <code>.md</code> and <code>.json</code> files you own and can always access.
+          <h1 id="hero-title" data-i18n="hero.title">A local-first desktop workspace for notes, plans, and projects.</h1>
+          <p class="lede" data-i18n-html="hero.ledeHtml">
+            Markdown notes, Kanban, visual canvases, calendar, graph, and Pomodoro — saved as plain <code>.md</code> and <code>.json</code> files you own and can always access. Use it desktop-only, Docker-only, or both with optional native sync.
           </p>
           <div class="hero-actions">
             <a class="btn btn--primary" href="https://github.com/guimaeduardo/nebula/releases/latest" target="_blank" rel="noopener noreferrer">
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-              Download Nebula v0.1.2
+              <span data-i18n="hero.download">Download Nebula v0.1.5</span>
             </a>
             <a class="btn btn--ghost" href="#install">
-              Install with Gear Lever
+              <span data-i18n="hero.gearLever">Install with Gear Lever</span>
               <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
             </a>
           </div>
-          <ul class="hero-facts" aria-label="Nebula at a glance">
-            <li><span>Stack</span> Tauri + Svelte</li>
-            <li><span>Storage</span> Markdown + JSON on disk</li>
-            <li><span>Themes</span> Six built-in themes</li>
+          <ul class="hero-facts" aria-label="Nebula at a glance" data-i18n-aria-label="hero.factsAria">
+            <li><span data-i18n="hero.factStackLabel">Stack</span> <span data-i18n="hero.factStackValue">Tauri + Svelte</span></li>
+            <li><span data-i18n="hero.factStorageLabel">Storage</span> <span data-i18n="hero.factStorageValue">Markdown + JSON on disk</span></li>
+            <li><span data-i18n="hero.factDeployLabel">Deploy</span> <span data-i18n="hero.factDeployValue">Desktop, Docker, or both</span></li>
+            <li><span data-i18n="hero.factThemesLabel">Themes</span> <span data-i18n="hero.factThemesValue">Six built-in themes</span></li>
           </ul>
         </div>
 
         <figure class="hero-shot reveal">
-          <a class="shot-link" href="./assets/hero-notes.png" data-gallery="workspace" data-title="Notes &amp; Markdown editor" data-fit="cover" aria-label="Open larger preview of the Notes and Markdown editor screenshot" data-caption="Each note is a plain Markdown file with live preview: write headings, lists, checklists, and formatting inline, type [[ to open wikilink autocomplete, and add #tags for organization. The Probe panel lists outgoing links, backlinks, and file tags, and the editor autosaves after a short pause." data-alt="Nebula Markdown editor showing a daily note with [[wikilinks]] and #tags, a file sidebar on the left, and a Probe panel with outgoing links, backlinks, and file tags on the right.">
+          <a class="shot-link" href="./assets/hero-notes.png" data-gallery="workspace" data-title="Notes &amp; Markdown editor" data-fit="cover" aria-label="Open larger preview of the Notes and Markdown editor screenshot" data-caption="Each note is a plain Markdown file with live preview: write headings, lists, checklists, and formatting inline, type [[ to open wikilink autocomplete, and add #tags for organization. The Probe panel lists outgoing links, backlinks, and file tags, and the editor autosaves after a short pause." data-alt="Nebula Markdown editor showing a daily note with [[wikilinks]] and #tags, a file sidebar on the left, and a Probe panel with outgoing links, backlinks, and file tags on the right." data-i18n-data-title="gallery.heroTitle" data-i18n-aria-label="gallery.heroAria" data-i18n-data-caption="gallery.heroCaption" data-i18n-data-alt="gallery.heroAlt">
             <span class="frame frame--cover frame--hero">
-              <img src="./assets/hero-notes.png" width="1877" height="894" alt="Nebula Markdown editor showing a daily note with [[wikilinks]] and #tags, a file sidebar on the left, and a Probe panel with outgoing links, backlinks, and file tags on the right." fetchpriority="high" decoding="async">
+              <img src="./assets/hero-notes.png" width="1877" height="894" alt="Nebula Markdown editor showing a daily note with [[wikilinks]] and #tags, a file sidebar on the left, and a Probe panel with outgoing links, backlinks, and file tags on the right." fetchpriority="high" decoding="async" data-i18n-alt="gallery.heroAlt">
             </span>
             <span class="shot-open" aria-hidden="true">
               <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-              Inspect
+              <span data-i18n="common.inspect">Inspect</span>
             </span>
           </a>
           <figcaption>
-            <span class="fig-label">Notes &amp; Markdown editor</span>
-            Markdown live preview with [[wikilinks]], #tags, outgoing links and backlinks in the Probe panel, and the Pomodoro timer in the sidebar.
+            <span class="fig-label" data-i18n="gallery.heroTitle">Notes &amp; Markdown editor</span>
+            <span data-i18n="gallery.heroFigCaption">Markdown live preview with [[wikilinks]], #tags, outgoing links and backlinks in the Probe panel, and the Pomodoro timer in the sidebar.</span>
           </figcaption>
         </figure>
       </div>
@@ -2517,18 +2780,18 @@
     <section class="section" id="workspace" aria-labelledby="workspace-title">
       <div class="wrap">
         <header class="section-head reveal">
-          <p class="kicker">Workspace modules</p>
-          <h2 id="workspace-title">Graph, Kanban, visual boards, and calendar.</h2>
-          <p>
+          <p class="kicker" data-i18n="workspace.kicker">Workspace modules</p>
+          <h2 id="workspace-title" data-i18n="workspace.title">Graph, Kanban, visual boards, and calendar.</h2>
+          <p data-i18n="workspace.intro">
             Each image below is a screenshot of Nebula’s interface with example content. Notes are stored as Markdown files; projects, Kanban boards, visual canvases, and graph views are saved as JSON in the same workspace.
           </p>
         </header>
 
         <div class="showcase-grid">
-          <article class="shot-card shot-card--wide shot-card--graph reveal" data-optional aria-labelledby="shot-graph-title">
-            <a class="shot-link" href="./assets/graph.png" data-gallery="workspace" data-title="Graph — interactive node map" data-fit="cover" aria-label="Open larger preview of the Graph screenshot" data-caption="An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board." data-alt="Node graph with violet note nodes, amber Kanban card nodes, green board diamonds, and connecting edges, with Notes, Kanbans, Boards, and Tag filters above.">
+          <article class="shot-card shot-card--wide shot-card--graph reveal" id="graph" data-optional aria-labelledby="shot-graph-title">
+            <a class="shot-link" href="./assets/graph.png" data-gallery="workspace" data-title="Graph — interactive node map" data-fit="cover" aria-label="Open larger preview of the Graph screenshot" data-caption="An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board." data-alt="Node graph with violet note nodes, amber Kanban card nodes, green board diamonds, and connecting edges, with Notes, Kanbans, Boards, and Tag filters above." data-i18n-data-title="gallery.graphTitle" data-i18n-aria-label="gallery.graphAria" data-i18n-data-caption="gallery.graphCaption" data-i18n-data-alt="gallery.graphAlt">
               <span class="frame frame--cover frame--graph frame--16x9">
-                <img src="./assets/graph.png" width="1360" height="791" alt="Node graph with violet note nodes, amber Kanban card nodes, green board diamonds, and connecting edges, with Notes, Kanbans, Boards, and Tag filters above." loading="lazy" decoding="async">
+                <img src="./assets/graph.png" width="1360" height="791" alt="Node graph with violet note nodes, amber Kanban card nodes, green board diamonds, and connecting edges, with Notes, Kanbans, Boards, and Tag filters above." loading="lazy" decoding="async" data-i18n-alt="gallery.graphAlt">
                 <span class="frame-fallback" role="status">
                   <svg class="fallback-graphic" viewBox="0 0 92 46" aria-hidden="true" focusable="false">
                     <path d="M12 30 30 14l22 18 28-20" fill="none" stroke="var(--line-strong)" stroke-width="1.5"/>
@@ -2539,67 +2802,67 @@
                     <rect x="75.5" y="7.5" width="9" height="9" rx="1.5" transform="rotate(45 80 12)" fill="#54cf9a"/>
                   </svg>
                   <span>
-                    <strong>Graph preview unavailable.</strong>
-                    <small>The node graph still ships inside Nebula — this screenshot just isn’t in the preview folder.</small>
+                    <strong data-i18n="gallery.graphFallbackTitle">Graph preview unavailable.</strong>
+                    <small data-i18n="gallery.graphFallbackText">The node graph still ships inside Nebula — this screenshot just isn’t in the preview folder.</small>
                   </span>
                 </span>
               </span>
               <span class="shot-open" aria-hidden="true">
                 <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-                Inspect
+                <span data-i18n="common.inspect">Inspect</span>
               </span>
             </a>
             <div class="shot-copy">
-              <h3 id="shot-graph-title"><span class="shot-index" aria-hidden="true">01</span>Graph</h3>
-              <p>An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board.</p>
+              <h3 id="shot-graph-title"><span class="shot-index" aria-hidden="true">01</span><span data-i18n="workspace.graphTitle">Graph</span></h3>
+              <p data-i18n="workspace.graphText">An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board.</p>
             </div>
           </article>
 
           <article class="shot-card shot-card--kanban reveal" aria-labelledby="shot-kanban-title">
-            <a class="shot-link" href="./assets/kanban.png" data-gallery="workspace" data-title="Kanban board" data-fit="cover" aria-label="Open larger preview of the Kanban screenshot" data-caption="Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, #tags, optional colors, and links to Markdown notes." data-alt="Kanban board with Backlog, In Progress, In Review, and Done columns containing colored task cards with checklists, due dates, tags, and linked notes.">
+            <a class="shot-link" href="./assets/kanban.png" data-gallery="workspace" data-title="Kanban board" data-fit="cover" aria-label="Open larger preview of the Kanban screenshot" data-caption="Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, #tags, optional colors, and links to Markdown notes." data-alt="Kanban board with Backlog, In Progress, In Review, and Done columns containing colored task cards with checklists, due dates, tags, and linked notes." data-i18n-data-title="gallery.kanbanTitle" data-i18n-aria-label="gallery.kanbanAria" data-i18n-data-caption="gallery.kanbanCaption" data-i18n-data-alt="gallery.kanbanAlt">
               <span class="frame frame--cover frame--16x10">
-                <img src="./assets/kanban.png" width="1197" height="736" alt="Kanban board with Backlog, In Progress, In Review, and Done columns containing colored task cards with checklists, due dates, tags, and linked notes." loading="lazy" decoding="async">
+                <img src="./assets/kanban.png" width="1197" height="736" alt="Kanban board with Backlog, In Progress, In Review, and Done columns containing colored task cards with checklists, due dates, tags, and linked notes." loading="lazy" decoding="async" data-i18n-alt="gallery.kanbanAlt">
               </span>
               <span class="shot-open" aria-hidden="true">
                 <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-                Inspect
+                <span data-i18n="common.inspect">Inspect</span>
               </span>
             </a>
             <div class="shot-copy">
-              <h3 id="shot-kanban-title"><span class="shot-index" aria-hidden="true">02</span>Kanban</h3>
-              <p>Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, <code>#tags</code>, optional colors, and links to Markdown notes.</p>
+              <h3 id="shot-kanban-title"><span class="shot-index" aria-hidden="true">02</span><span data-i18n="workspace.kanbanTitle">Kanban</span></h3>
+              <p data-i18n-html="workspace.kanbanText">Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, <code>#tags</code>, optional colors, and links to Markdown notes.</p>
             </div>
           </article>
 
           <article class="shot-card shot-card--wide shot-card--board reveal" aria-labelledby="shot-board-title">
-            <a class="shot-link" href="./assets/board.png" data-gallery="workspace" data-title="Visual Boards — canvas map" data-fit="cover" aria-label="Open larger preview of the Visual Boards screenshot" data-caption="Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry #tags." data-alt="Visual board canvas with note cards connected by labeled arrows and a reference image block embedded on the grid.">
+            <a class="shot-link" href="./assets/board.png" data-gallery="workspace" data-title="Visual Boards — canvas map" data-fit="cover" aria-label="Open larger preview of the Visual Boards screenshot" data-caption="Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry #tags." data-alt="Visual board canvas with note cards connected by labeled arrows and a reference image block embedded on the grid." data-i18n-data-title="gallery.boardTitle" data-i18n-aria-label="gallery.boardAria" data-i18n-data-caption="gallery.boardCaption" data-i18n-data-alt="gallery.boardAlt">
               <span class="frame frame--cover frame--panorama">
-                <img src="./assets/board.png" width="1243" height="514" alt="Visual board canvas with note cards connected by labeled arrows and a reference image block embedded on the grid." loading="lazy" decoding="async">
+                <img src="./assets/board.png" width="1243" height="514" alt="Visual board canvas with note cards connected by labeled arrows and a reference image block embedded on the grid." loading="lazy" decoding="async" data-i18n-alt="gallery.boardAlt">
               </span>
               <span class="shot-open" aria-hidden="true">
                 <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-                Inspect
+                <span data-i18n="common.inspect">Inspect</span>
               </span>
             </a>
             <div class="shot-copy">
-              <h3 id="shot-board-title"><span class="shot-index" aria-hidden="true">03</span>Visual Boards</h3>
-              <p>Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry <code>#tags</code>.</p>
+              <h3 id="shot-board-title"><span class="shot-index" aria-hidden="true">03</span><span data-i18n="workspace.boardTitle">Visual Boards</span></h3>
+              <p data-i18n-html="workspace.boardText">Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry <code>#tags</code>.</p>
             </div>
           </article>
 
           <article class="shot-card shot-card--wide shot-card--calendar reveal" aria-labelledby="shot-calendar-title">
-            <a class="shot-link" href="./assets/calendar.png" data-gallery="workspace" data-title="Calendar — month and week view" data-fit="cover" aria-label="Open larger preview of the Calendar screenshot" data-caption="Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date." data-alt="Calendar month view with dated notes, Kanban cards, and milestones across the grid and a selected-day panel offering actions to create a note, card, or event.">
+            <a class="shot-link" href="./assets/calendar.png" data-gallery="workspace" data-title="Calendar — month and week view" data-fit="cover" aria-label="Open larger preview of the Calendar screenshot" data-caption="Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date." data-alt="Calendar month view with dated notes, Kanban cards, and milestones across the grid and a selected-day panel offering actions to create a note, card, or event." data-i18n-data-title="gallery.calendarTitle" data-i18n-aria-label="gallery.calendarAria" data-i18n-data-caption="gallery.calendarCaption" data-i18n-data-alt="gallery.calendarAlt">
               <span class="frame frame--cover frame--panorama">
-                <img src="./assets/calendar.png" width="1863" height="752" alt="Calendar month view with dated notes, Kanban cards, and milestones across the grid and a selected-day panel offering actions to create a note, card, or event." loading="lazy" decoding="async">
+                <img src="./assets/calendar.png" width="1863" height="752" alt="Calendar month view with dated notes, Kanban cards, and milestones across the grid and a selected-day panel offering actions to create a note, card, or event." loading="lazy" decoding="async" data-i18n-alt="gallery.calendarAlt">
               </span>
               <span class="shot-open" aria-hidden="true">
                 <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-                Inspect
+                <span data-i18n="common.inspect">Inspect</span>
               </span>
             </a>
             <div class="shot-copy">
-              <h3 id="shot-calendar-title"><span class="shot-index" aria-hidden="true">04</span>Calendar</h3>
-              <p>Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date.</p>
+              <h3 id="shot-calendar-title"><span class="shot-index" aria-hidden="true">04</span><span data-i18n="workspace.calendarTitle">Calendar</span></h3>
+              <p data-i18n="workspace.calendarText">Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date.</p>
             </div>
           </article>
         </div>
@@ -2607,49 +2870,49 @@
     </section>
 
     <!-- Focus & Pomodoro -->
-    <section class="section" id="focus" aria-labelledby="focus-title">
+    <section class="section section--focus" id="focus" aria-labelledby="focus-title">
       <div class="wrap">
         <div class="focus-panel reveal">
           <div class="focus-copy">
-            <p class="kicker">Pomodoro timer</p>
-            <h2 id="focus-title">A Pomodoro timer built into the sidebar.</h2>
-            <p>Nebula includes a Pomodoro timer for focus sessions and breaks. It stays in the sidebar while you write notes or edit boards, and it can run on its own or be linked to a note or Kanban card.</p>
+            <p class="kicker" data-i18n="focus.kicker">Pomodoro timer</p>
+            <h2 id="focus-title" data-i18n="focus.title">A Pomodoro timer built into the sidebar.</h2>
+            <p data-i18n="focus.intro">Nebula includes a Pomodoro timer for focus sessions and breaks. It stays in the sidebar while you write notes or edit boards, and it can run on its own or be linked to a note or Kanban card.</p>
             <ul class="focus-points">
               <li>
                 <span class="focus-bullet" aria-hidden="true"><svg class="icon"><use href="#i-timer"/></svg></span>
                 <div>
-                  <strong>Configurable focus and break sessions</strong>
-                  <p>Run Focus, Short, and Long sessions. The panel shows the remaining time, start/pause and reset controls, and the active session type.</p>
+                  <strong data-i18n="focus.point1Title">Configurable focus and break sessions</strong>
+                  <p data-i18n="focus.point1Text">Run Focus, Short, and Long sessions. The panel shows the remaining time, start/pause and reset controls, and the active session type.</p>
                 </div>
               </li>
               <li>
                 <span class="focus-bullet" aria-hidden="true"><svg class="icon"><use href="#i-panel"/></svg></span>
                 <div>
-                  <strong>Persistent sidebar access</strong>
-                  <p>The timer stays visible while notes, boards, and other workspace views are open, so starting or pausing a session does not interrupt editing.</p>
+                  <strong data-i18n="focus.point2Title">Persistent sidebar access</strong>
+                  <p data-i18n="focus.point2Text">The timer stays visible while notes, boards, and other workspace views are open, so starting or pausing a session does not interrupt editing.</p>
                 </div>
               </li>
               <li>
                 <span class="focus-bullet" aria-hidden="true"><svg class="icon"><use href="#i-link"/></svg></span>
                 <div>
-                  <strong>Optional note and card linking</strong>
-                  <p>Run the timer standalone or link it to a note or Kanban card. Completed sessions are recorded in the linked item’s history and appear on the Calendar.</p>
+                  <strong data-i18n="focus.point3Title">Optional note and card linking</strong>
+                  <p data-i18n="focus.point3Text">Run the timer standalone or link it to a note or Kanban card. Completed sessions are recorded in the linked item’s history and appear on the Calendar.</p>
                 </div>
               </li>
             </ul>
           </div>
 
           <figure class="focus-media">
-            <a class="shot-link" href="./assets/pomodoro.png" data-gallery="workspace" data-title="Pomodoro timer" data-fit="contain" data-surface="#1c1c24" data-glow="rgba(255, 128, 110, 0.34)" aria-label="Open larger preview of the Pomodoro screenshot" data-caption="Pomodoro panel in its idle state: a 30:00 focus session, start and reset controls, Focus/Short/Long tabs, and a slot for linking a task." data-alt="Nebula Pomodoro widget showing 30:00 on the Focus tab, with start and reset buttons, Short and Long tabs, and a No linked task row.">
+            <a class="shot-link" href="./assets/pomodoro.png" data-gallery="workspace" data-title="Pomodoro timer" data-fit="contain" data-surface="#1c1c24" data-glow="rgba(255, 128, 110, 0.34)" aria-label="Open larger preview of the Pomodoro screenshot" data-caption="Pomodoro panel in its idle state: a 30:00 focus session, start and reset controls, Focus/Short/Long tabs, and a slot for linking a task." data-alt="Nebula Pomodoro widget showing 30:00 on the Focus tab, with start and reset buttons, Short and Long tabs, and a No linked task row." data-i18n-data-title="gallery.pomodoroTitle" data-i18n-aria-label="gallery.pomodoroAria" data-i18n-data-caption="gallery.pomodoroCaption" data-i18n-data-alt="gallery.pomodoroAlt">
               <span class="frame frame--contain frame--4x3 frame--pomodoro">
-                <img src="./assets/pomodoro.png" width="256" height="186" alt="Nebula Pomodoro widget showing 30:00 on the Focus tab, with start and reset buttons, Short and Long tabs, and a No linked task row." loading="lazy" decoding="async">
+                <img src="./assets/pomodoro.png" width="256" height="186" alt="Nebula Pomodoro widget showing 30:00 on the Focus tab, with start and reset buttons, Short and Long tabs, and a No linked task row." loading="lazy" decoding="async" data-i18n-alt="gallery.pomodoroAlt">
               </span>
               <span class="shot-open" aria-hidden="true">
                 <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-                Inspect
+                <span data-i18n="common.inspect">Inspect</span>
               </span>
             </a>
-            <figcaption>Pomodoro panel in its idle state: 30:00 Focus, start and reset controls, Short and Long tabs, and a task-link slot.</figcaption>
+            <figcaption data-i18n="focus.figCaption">Pomodoro panel in its idle state: 30:00 Focus, start and reset controls, Short and Long tabs, and a task-link slot.</figcaption>
           </figure>
         </div>
       </div>
@@ -2659,74 +2922,74 @@
     <section class="section section--themes" id="themes" aria-labelledby="themes-title">
       <div class="wrap">
         <header class="section-head reveal">
-          <p class="kicker">Themes</p>
-          <h2 id="themes-title">Six built-in color themes.</h2>
-          <p>Each theme changes Nebula’s color palette through CSS custom properties while keeping the same layout and behavior. The screenshots below show the same Probe panel in all six themes; select any card to inspect it at full size.</p>
+          <p class="kicker" data-i18n="themes.kicker">Themes</p>
+          <h2 id="themes-title" data-i18n="themes.title">Six built-in color themes.</h2>
+          <p data-i18n="themes.intro">Each theme changes Nebula’s color palette through CSS custom properties while keeping the same layout and behavior. The screenshots below show the same Probe panel in all six themes; select any card to inspect it at full size.</p>
         </header>
 
         <div class="theme-grid">
-          <a class="theme-card reveal" href="./assets/theme1.png" data-gallery="themes" data-title="Void" data-surface="#1c1c24" data-glow="rgba(124, 108, 255, 0.32)" aria-label="Open larger preview of the Void theme" data-caption="Void — the default dark theme: charcoal surfaces with a soft violet accent on links, backlinks, and tags." data-alt="Void theme showing a Probe panel with outgoing links and backlinks on dark charcoal surfaces with violet accents.">
+          <a class="theme-card reveal" href="./assets/theme1.png" data-gallery="themes" data-title="Void" data-surface="#1c1c24" data-glow="rgba(124, 108, 255, 0.32)" aria-label="Open larger preview of the Void theme" data-caption="Void — the default dark theme: charcoal surfaces with a soft violet accent on links, backlinks, and tags." data-alt="Void theme showing a Probe panel with outgoing links and backlinks on dark charcoal surfaces with violet accents." data-i18n-data-title="themes.void" data-i18n-aria-label="themes.voidAria" data-i18n-data-caption="themes.voidCaption" data-i18n-data-alt="themes.voidAlt">
             <span class="frame frame--contain frame--theme" style="--theme-surface: #1c1c24; --theme-glow: rgba(124, 108, 255, 0.32);">
-              <img src="./assets/theme1.png" width="287" height="553" alt="Void theme showing a Probe panel with outgoing links and backlinks on dark charcoal surfaces with violet accents." loading="lazy" decoding="async">
+              <img src="./assets/theme1.png" width="287" height="553" alt="Void theme showing a Probe panel with outgoing links and backlinks on dark charcoal surfaces with violet accents." loading="lazy" decoding="async" data-i18n-alt="themes.voidAlt">
             </span>
             <span class="theme-meta">
               <span class="theme-dot" style="--theme-dot: #8c7bff; --theme-dot-soft: rgba(140, 123, 255, 0.18);" aria-hidden="true"></span>
-              <span class="theme-name">Void</span>
+              <span class="theme-name" data-i18n="themes.void">Void</span>
               <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
             </span>
           </a>
 
-          <a class="theme-card reveal" href="./assets/theme2.png" data-gallery="themes" data-title="Zenith" data-surface="#fbfbfd" data-glow="rgba(100, 89, 216, 0.24)" aria-label="Open larger preview of the Zenith theme" data-caption="Zenith — a light theme with off-white surfaces, dark text, and indigo accents on links and backlinks." data-alt="Zenith theme showing a Probe panel with outgoing links and backlinks on bright off-white surfaces with indigo accents.">
+          <a class="theme-card reveal" href="./assets/theme2.png" data-gallery="themes" data-title="Zenith" data-surface="#fbfbfd" data-glow="rgba(100, 89, 216, 0.24)" aria-label="Open larger preview of the Zenith theme" data-caption="Zenith — a light theme with off-white surfaces, dark text, and indigo accents on links and backlinks." data-alt="Zenith theme showing a Probe panel with outgoing links and backlinks on bright off-white surfaces with indigo accents." data-i18n-data-title="themes.zenith" data-i18n-aria-label="themes.zenithAria" data-i18n-data-caption="themes.zenithCaption" data-i18n-data-alt="themes.zenithAlt">
             <span class="frame frame--contain frame--theme" style="--theme-surface: #fbfbfd; --theme-glow: rgba(100, 89, 216, 0.24);">
-              <img src="./assets/theme2.png" width="291" height="550" alt="Zenith theme showing a Probe panel with outgoing links and backlinks on bright off-white surfaces with indigo accents." loading="lazy" decoding="async">
+              <img src="./assets/theme2.png" width="291" height="550" alt="Zenith theme showing a Probe panel with outgoing links and backlinks on bright off-white surfaces with indigo accents." loading="lazy" decoding="async" data-i18n-alt="themes.zenithAlt">
             </span>
             <span class="theme-meta">
               <span class="theme-dot" style="--theme-dot: #6459d8; --theme-dot-soft: rgba(100, 89, 216, 0.16);" aria-hidden="true"></span>
-              <span class="theme-name">Zenith</span>
+              <span class="theme-name" data-i18n="themes.zenith">Zenith</span>
               <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
             </span>
           </a>
 
-          <a class="theme-card reveal" href="./assets/theme3.png" data-gallery="themes" data-title="Abyss" data-surface="#14202f" data-glow="rgba(73, 147, 255, 0.32)" aria-label="Open larger preview of the Abyss theme" data-caption="Abyss — a deep navy theme with blue accents on links, backlinks, and tags." data-alt="Abyss theme showing a Probe panel with outgoing links and backlinks on deep navy surfaces with blue accents.">
+          <a class="theme-card reveal" href="./assets/theme3.png" data-gallery="themes" data-title="Abyss" data-surface="#14202f" data-glow="rgba(73, 147, 255, 0.32)" aria-label="Open larger preview of the Abyss theme" data-caption="Abyss — a deep navy theme with blue accents on links, backlinks, and tags." data-alt="Abyss theme showing a Probe panel with outgoing links and backlinks on deep navy surfaces with blue accents." data-i18n-data-title="themes.abyss" data-i18n-aria-label="themes.abyssAria" data-i18n-data-caption="themes.abyssCaption" data-i18n-data-alt="themes.abyssAlt">
             <span class="frame frame--contain frame--theme" style="--theme-surface: #14202f; --theme-glow: rgba(73, 147, 255, 0.32);">
-              <img src="./assets/theme3.png" width="288" height="546" alt="Abyss theme showing a Probe panel with outgoing links and backlinks on deep navy surfaces with blue accents." loading="lazy" decoding="async">
+              <img src="./assets/theme3.png" width="288" height="546" alt="Abyss theme showing a Probe panel with outgoing links and backlinks on deep navy surfaces with blue accents." loading="lazy" decoding="async" data-i18n-alt="themes.abyssAlt">
             </span>
             <span class="theme-meta">
               <span class="theme-dot" style="--theme-dot: #57a8ff; --theme-dot-soft: rgba(87, 168, 255, 0.18);" aria-hidden="true"></span>
-              <span class="theme-name">Abyss</span>
+              <span class="theme-name" data-i18n="themes.abyss">Abyss</span>
               <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
             </span>
           </a>
 
-          <a class="theme-card reveal" href="./assets/theme4.png" data-gallery="themes" data-title="Emerald" data-surface="#16231c" data-glow="rgba(59, 204, 132, 0.3)" aria-label="Open larger preview of the Emerald theme" data-caption="Emerald — a dark forest-green theme with mint-green accents on links, backlinks, and tags." data-alt="Emerald theme showing a Probe panel with outgoing links and backlinks on dark forest-green surfaces with mint accents.">
+          <a class="theme-card reveal" href="./assets/theme4.png" data-gallery="themes" data-title="Emerald" data-surface="#16231c" data-glow="rgba(59, 204, 132, 0.3)" aria-label="Open larger preview of the Emerald theme" data-caption="Emerald — a dark forest-green theme with mint-green accents on links, backlinks, and tags." data-alt="Emerald theme showing a Probe panel with outgoing links and backlinks on dark forest-green surfaces with mint accents." data-i18n-data-title="themes.emerald" data-i18n-aria-label="themes.emeraldAria" data-i18n-data-caption="themes.emeraldCaption" data-i18n-data-alt="themes.emeraldAlt">
             <span class="frame frame--contain frame--theme" style="--theme-surface: #16231c; --theme-glow: rgba(59, 204, 132, 0.3);">
-              <img src="./assets/theme4.png" width="287" height="549" alt="Emerald theme showing a Probe panel with outgoing links and backlinks on dark forest-green surfaces with mint accents." loading="lazy" decoding="async">
+              <img src="./assets/theme4.png" width="287" height="549" alt="Emerald theme showing a Probe panel with outgoing links and backlinks on dark forest-green surfaces with mint accents." loading="lazy" decoding="async" data-i18n-alt="themes.emeraldAlt">
             </span>
             <span class="theme-meta">
               <span class="theme-dot" style="--theme-dot: #4fd39a; --theme-dot-soft: rgba(79, 211, 154, 0.18);" aria-hidden="true"></span>
-              <span class="theme-name">Emerald</span>
+              <span class="theme-name" data-i18n="themes.emerald">Emerald</span>
               <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
             </span>
           </a>
 
-          <a class="theme-card reveal" href="./assets/theme5.png" data-gallery="themes" data-title="Mars" data-surface="#25191c" data-glow="rgba(255, 107, 107, 0.28)" aria-label="Open larger preview of the Mars theme" data-caption="Mars — a dark oxblood theme with coral-red accents on links, backlinks, and tags." data-alt="Mars theme showing a Probe panel with outgoing links and backlinks on dark oxblood surfaces with coral-red accents.">
+          <a class="theme-card reveal" href="./assets/theme5.png" data-gallery="themes" data-title="Mars" data-surface="#25191c" data-glow="rgba(255, 107, 107, 0.28)" aria-label="Open larger preview of the Mars theme" data-caption="Mars — a dark oxblood theme with coral-red accents on links, backlinks, and tags." data-alt="Mars theme showing a Probe panel with outgoing links and backlinks on dark oxblood surfaces with coral-red accents." data-i18n-data-title="themes.mars" data-i18n-aria-label="themes.marsAria" data-i18n-data-caption="themes.marsCaption" data-i18n-data-alt="themes.marsAlt">
             <span class="frame frame--contain frame--theme" style="--theme-surface: #25191c; --theme-glow: rgba(255, 107, 107, 0.28);">
-              <img src="./assets/theme5.png" width="290" height="549" alt="Mars theme showing a Probe panel with outgoing links and backlinks on dark oxblood surfaces with coral-red accents." loading="lazy" decoding="async">
+              <img src="./assets/theme5.png" width="290" height="549" alt="Mars theme showing a Probe panel with outgoing links and backlinks on dark oxblood surfaces with coral-red accents." loading="lazy" decoding="async" data-i18n-alt="themes.marsAlt">
             </span>
             <span class="theme-meta">
               <span class="theme-dot" style="--theme-dot: #ff7d7d; --theme-dot-soft: rgba(255, 125, 125, 0.18);" aria-hidden="true"></span>
-              <span class="theme-name">Mars</span>
+              <span class="theme-name" data-i18n="themes.mars">Mars</span>
               <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
             </span>
           </a>
 
-          <a class="theme-card reveal" href="./assets/theme6.png" data-gallery="themes" data-title="Supernova" data-surface="#fffaef" data-glow="rgba(204, 140, 42, 0.3)" aria-label="Open larger preview of the Supernova theme" data-caption="Supernova — a warm parchment theme with amber accents on links, backlinks, and tags." data-alt="Supernova theme showing a Probe panel with outgoing links and backlinks on warm cream surfaces with amber accents.">
+          <a class="theme-card reveal" href="./assets/theme6.png" data-gallery="themes" data-title="Supernova" data-surface="#fffaef" data-glow="rgba(204, 140, 42, 0.3)" aria-label="Open larger preview of the Supernova theme" data-caption="Supernova — a warm parchment theme with amber accents on links, backlinks, and tags." data-alt="Supernova theme showing a Probe panel with outgoing links and backlinks on warm cream surfaces with amber accents." data-i18n-data-title="themes.supernova" data-i18n-aria-label="themes.supernovaAria" data-i18n-data-caption="themes.supernovaCaption" data-i18n-data-alt="themes.supernovaAlt">
             <span class="frame frame--contain frame--theme" style="--theme-surface: #fffaef; --theme-glow: rgba(204, 140, 42, 0.3);">
-              <img src="./assets/theme6.png" width="289" height="558" alt="Supernova theme showing a Probe panel with outgoing links and backlinks on warm cream surfaces with amber accents." loading="lazy" decoding="async">
+              <img src="./assets/theme6.png" width="289" height="558" alt="Supernova theme showing a Probe panel with outgoing links and backlinks on warm cream surfaces with amber accents." loading="lazy" decoding="async" data-i18n-alt="themes.supernovaAlt">
             </span>
             <span class="theme-meta">
               <span class="theme-dot" style="--theme-dot: #e7a23c; --theme-dot-soft: rgba(231, 162, 60, 0.18);" aria-hidden="true"></span>
-              <span class="theme-name">Supernova</span>
+              <span class="theme-name" data-i18n="themes.supernova">Supernova</span>
               <span class="theme-hint" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
             </span>
           </a>
@@ -2734,8 +2997,86 @@
 
         <p class="themes-foot reveal">
           <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-          Select any theme to open a larger preview. Use the arrow keys to move between themes, or Escape to close.
+          <span data-i18n="themes.foot">Select any theme to open a larger preview. Use the arrow keys to move between themes, or Escape to close.</span>
         </p>
+      </div>
+    </section>
+
+    <!-- Ways to use Nebula (v0.1.5) -->
+    <section class="section section--pillars" id="v015" aria-labelledby="v015-title">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="kicker" data-i18n="v015.kicker">v0.1.5 · Ways to use Nebula</p>
+          <h2 id="v015-title" data-i18n="v015.title">Run it your way.</h2>
+          <p data-i18n="v015.intro">Nebula is local-first by design. Choose the setup that fits you: the desktop app alone, the Docker web version alone, or both together with optional Native Sync. No server is required, no cloud account is mandatory, and ZIP backups work in every mode.</p>
+        </header>
+
+        <div class="pillars-grid">
+          <article class="pillar-card pillar-card--desktop reveal" aria-labelledby="v015-desktop-title">
+            <div class="install-head">
+              <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-desktop"/></svg></span>
+              <div>
+                <p class="install-overline" data-i18n="v015.desktopOverline">No server required</p>
+                <h3 id="v015-desktop-title" data-i18n="v015.desktopTitle">Desktop Only</h3>
+              </div>
+              <span class="pill" data-i18n="v015.desktopPill">Tauri app</span>
+            </div>
+            <p data-i18n="v015.desktopText">Install the native Tauri app and keep everything on your machine in local .md and .json files. Notes, Kanban, boards, calendar, graph, Pomodoro, and ZIP backups all work offline — no server required.</p>
+            <ul class="pillar-list">
+              <li><code>.md</code><code>.json</code><span data-i18n="v015.desktopPoint1">local workspace files you own</span></li>
+              <li><span data-i18n="v015.desktopPoint2">No Docker, no account, no network required</span></li>
+              <li><span data-i18n="v015.desktopPoint3">ZIP export/import with a native save dialog</span></li>
+            </ul>
+            <a class="pillar-link" href="#install">
+              <span data-i18n="v015.desktopLink">Get the desktop app</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </article>
+
+          <article class="pillar-card pillar-card--docker reveal" aria-labelledby="v015-docker-title">
+            <div class="install-head">
+              <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-server"/></svg></span>
+              <div>
+                <p class="install-overline" data-i18n="v015.dockerOverline">Browser only</p>
+                <h3 id="v015-docker-title" data-i18n="v015.dockerTitle">Self-Hosted Only (Docker)</h3>
+              </div>
+              <span class="pill" data-i18n="v015.dockerPill">Docker</span>
+            </div>
+            <p data-i18n="v015.dockerText">Run Nebula as a lightweight container on your homelab, local network, or VPS and use it entirely in the browser. Your workspace stays in a persistent volume you control; no desktop app is required.</p>
+            <ul class="pillar-list">
+              <li><code>NEBULA_WORKSPACE</code><span data-i18n="v015.dockerPoint1">persistent workspace volume at /workspace</span></li>
+              <li><span data-i18n="v015.dockerPoint2">Same UI in the browser, with optional token auth</span></li>
+              <li><span data-i18n="v015.dockerPoint3">Ready for Nginx Proxy Manager or Tailscale; ZIP backups download in the browser</span></li>
+            </ul>
+            <a class="pillar-link" href="https://github.com/guimaeduardo/nebula/blob/master/docs/self-hosting.md" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="v015.dockerLink">Self-hosting guide</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </article>
+
+          <article class="pillar-card pillar-card--both reveal" aria-labelledby="v015-sync-title">
+            <div class="install-head">
+              <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-sync"/></svg></span>
+              <div>
+                <p class="install-overline" data-i18n="v015.syncOverline">Both, on your terms</p>
+                <h3 id="v015-sync-title" data-i18n="v015.syncTitle">Desktop + Server (Optional Sync)</h3>
+              </div>
+              <span class="pill" data-i18n="v015.syncPill">Optional</span>
+            </div>
+            <p data-i18n="v015.syncText">Combine the desktop app with your own Docker server and sync only when you choose from the TopBar sync button (NativeSyncDialog). Nothing runs automatically in the background.</p>
+            <ul class="pillar-list">
+              <li><span data-i18n="v015.syncPoint1">Preview (dry-run) before changing any file</span></li>
+              <li><span data-i18n="v015.syncPoint2">Tombstones propagate deletions</span></li>
+              <li><span data-i18n="v015.syncPoint3">Conflicts keep both versions with .conflict-* copies</span></li>
+            </ul>
+            <a class="pillar-link" href="https://github.com/guimaeduardo/nebula#native-sync" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="v015.syncLink">Native Sync details</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </article>
+        </div>
+
+        <p class="pillars-note reveal" data-i18n-html="v015.noteHtml"><strong>Local-first in every mode:</strong> your files stay on your device and, if you use one, on your own server. ZIP backups work in all modes; no mandatory cloud, no account lock-in, and Native Sync is manual and optional.</p>
       </div>
     </section>
 
@@ -2743,9 +3084,9 @@
     <section class="section" id="install" aria-labelledby="install-title">
       <div class="wrap">
         <header class="section-head reveal">
-          <p class="kicker">Install &amp; updates</p>
-          <h2 id="install-title">Install Nebula or update it with Gear Lever.</h2>
-          <p>Nebula v0.1.2 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags.</p>
+          <p class="kicker" data-i18n="install.kicker">Install &amp; updates</p>
+          <h2 id="install-title" data-i18n="install.title">Install Nebula or update it with Gear Lever.</h2>
+          <p data-i18n-html="install.introHtml">Nebula v0.1.5 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags. You can also self-host the Docker image or sync the desktop app with your own server.</p>
         </header>
 
         <div class="install-grid">
@@ -2753,33 +3094,33 @@
             <div class="install-head">
               <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"/></svg></span>
               <div>
-                <p class="install-overline">Direct download</p>
-                <h3 id="release-title">GitHub Releases</h3>
+                <p class="install-overline" data-i18n="install.directOverline">Direct download</p>
+                <h3 id="release-title" data-i18n="install.releaseTitle">GitHub Releases</h3>
               </div>
-              <span class="pill pill--gold">v0.1.2</span>
+              <span class="pill pill--gold">v0.1.5</span>
             </div>
-            <p>Each release is cut from a <code>v*</code> tag and ships the Linux builds plus checksums. Pick the format that fits your system:</p>
-            <ul class="asset-list" aria-label="Release assets">
-              <li><code>.AppImage</code><span>portable build</span></li>
+            <p data-i18n-html="install.releaseTextHtml">Each release is cut from a <code>v*</code> tag and ships the Linux builds plus checksums. Pick the format that fits your system:</p>
+            <ul class="asset-list" aria-label="Release assets" data-i18n-aria-label="install.assetsAria">
+              <li><code>.AppImage</code><span data-i18n="install.assetAppImage">portable build</span></li>
               <li><code>.deb</code><span>Debian / Ubuntu</span></li>
               <li><code>.rpm</code><span>Fedora / openSUSE</span></li>
-              <li><code>SHA256SUMS.txt</code><span>checksums</span></li>
+              <li><code>SHA256SUMS.txt</code><span data-i18n="install.assetChecksums">checksums</span></li>
             </ul>
-            <p class="field-label" id="chmod-label">Make the AppImage executable, then launch it</p>
+            <p class="field-label" id="chmod-label" data-i18n="install.chmodLabel">Make the AppImage executable, then launch it</p>
             <div class="code-row">
-              <code id="chmod-command">chmod +x Nebula_0.1.2_amd64.AppImage</code>
-              <button class="copy-btn" type="button" data-copy-target="chmod-command" data-copy-name="chmod command" aria-label="Copy chmod command">
+              <code id="chmod-command">chmod +x Nebula_0.1.5_amd64.AppImage</code>
+              <button class="copy-btn" type="button" data-copy-target="chmod-command" data-copy-key="chmod" aria-label="Copy chmod command" data-i18n-aria-label="copy.chmodAria">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
-                <span class="copy-label">Copy</span>
+                <span class="copy-label" data-i18n="common.copy">Copy</span>
               </button>
             </div>
             <div class="install-actions">
               <a class="btn btn--primary" href="https://github.com/guimaeduardo/nebula/releases/latest" target="_blank" rel="noopener noreferrer">
-                Open GitHub Releases
+                <span data-i18n="install.openReleases">Open GitHub Releases</span>
                 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
               </a>
-              <a class="btn btn--ghost" href="https://github.com/guimaeduardo/nebula/releases/tag/v0.1.2" target="_blank" rel="noopener noreferrer">View v0.1.2 release</a>
+              <a class="btn btn--ghost" href="https://github.com/guimaeduardo/nebula/releases/tag/v0.1.5" target="_blank" rel="noopener noreferrer" data-i18n="install.viewRelease">View v0.1.5 release</a>
             </div>
           </article>
 
@@ -2787,68 +3128,68 @@
             <div class="install-head">
               <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-panel"/></svg></span>
               <div>
-                <p class="install-overline">Automatic AppImage updates</p>
-                <h3 id="gearlever-title">Gear Lever</h3>
+                <p class="install-overline" data-i18n="install.gearOverline">Automatic AppImage updates</p>
+                <h3 id="gearlever-title" data-i18n="install.gearTitle">Gear Lever</h3>
               </div>
               <span class="pill">AppImage</span>
             </div>
-            <p>Gear Lever manages AppImages and can check GitHub Releases for newer Nebula versions. Once the AppImage is added, configure its update source with these values:</p>
+            <p data-i18n="install.gearIntro">Gear Lever manages AppImages and can check GitHub Releases for newer Nebula versions. Once the AppImage is added, configure its update source with these values:</p>
             <ol class="install-steps">
               <li>
                 <span class="step-num" aria-hidden="true">1</span>
                 <div>
-                  <strong>Install Gear Lever</strong>
-                  <p>Get it from your software center or <a href="https://gearlever.mijorus.it/" target="_blank" rel="noopener noreferrer">gearlever.mijorus.it</a>.</p>
+                  <strong data-i18n="install.gearStep1Title">Install Gear Lever</strong>
+                  <p data-i18n-html="install.gearStep1TextHtml">Get it from your software center or <a href="https://gearlever.mijorus.it/" target="_blank" rel="noopener noreferrer">gearlever.mijorus.it</a>.</p>
                 </div>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">2</span>
                 <div>
-                  <strong>Add the Nebula AppImage</strong>
-                  <p>Download <code>Nebula_0.1.2_amd64.AppImage</code> from Releases and open it with Gear Lever.</p>
+                  <strong data-i18n="install.gearStep2Title">Add the Nebula AppImage</strong>
+                  <p data-i18n-html="install.gearStep2TextHtml">Download <code>Nebula_0.1.5_amd64.AppImage</code> from Releases and open it with Gear Lever.</p>
                 </div>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">3</span>
                 <div>
-                  <strong>Configure GitHub updates</strong>
-                  <p>Open the app’s update management, choose GitHub Releases as the source, and enter these values:</p>
+                  <strong data-i18n="install.gearStep3Title">Configure GitHub updates</strong>
+                  <p data-i18n="install.gearStep3Text">Open the app’s update management, choose GitHub Releases as the source, and enter these values:</p>
                 </div>
               </li>
             </ol>
 
             <dl class="config-list">
               <div class="config-row">
-                <dt>Repository</dt>
+                <dt data-i18n="install.configRepo">Repository</dt>
                 <dd>
                   <code id="gear-repo">guimaeduardo/nebula</code>
-                  <button class="copy-btn" type="button" data-copy-target="gear-repo" data-copy-name="repository" aria-label="Copy repository">
+                  <button class="copy-btn" type="button" data-copy-target="gear-repo" data-copy-key="repo" aria-label="Copy repository" data-i18n-aria-label="copy.repoAria">
                     <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                     <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
-                    <span class="copy-label">Copy</span>
+                    <span class="copy-label" data-i18n="common.copy">Copy</span>
                   </button>
                 </dd>
               </div>
               <div class="config-row">
-                <dt>Release file</dt>
+                <dt data-i18n="install.configFile">Release file</dt>
                 <dd>
                   <code id="gear-file">Nebula_*_amd64.AppImage</code>
-                  <button class="copy-btn" type="button" data-copy-target="gear-file" data-copy-name="release file name" aria-label="Copy release file name">
+                  <button class="copy-btn" type="button" data-copy-target="gear-file" data-copy-key="releaseFile" aria-label="Copy release file name" data-i18n-aria-label="copy.fileAria">
                     <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                     <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
-                    <span class="copy-label">Copy</span>
+                    <span class="copy-label" data-i18n="common.copy">Copy</span>
                   </button>
                 </dd>
               </div>
               <div class="config-row config-row--tags">
-                <dt>Release tags</dt>
+                <dt data-i18n="install.configTags">Release tags</dt>
                 <dd>
                   <code>v*</code>
-                  <span>stable tags such as <code>v0.1.2</code>; pre-releases use <code>v*-*</code></span>
+                  <span data-i18n-html="install.configTagsTextHtml">stable tags such as <code>v0.1.5</code>; pre-releases use <code>v*-*</code></span>
                 </dd>
               </div>
             </dl>
-            <p class="install-note">Releases are published from <code>v*</code> tags. Turn on “Allow pre-releases” in Gear Lever only if you also want builds from tags such as <code>v*-*</code>.</p>
+            <p class="install-note" data-i18n-html="install.gearNoteHtml">Releases are published from <code>v*</code> tags. Turn on “Allow pre-releases” in Gear Lever only if you also want builds from tags such as <code>v*-*</code>.</p>
           </article>
         </div>
       </div>
@@ -2857,7 +3198,7 @@
 
   <footer class="site-footer">
     <div class="closing-brand">
-      <a class="closing-brand__link" href="#top" aria-label="Nebula — back to top">
+      <a class="closing-brand__link" href="#top" aria-label="Nebula — back to top" data-i18n-aria-label="footer.brandAria">
           <svg class="closing-logo" viewBox="0 0 396.85 595.276" aria-hidden="true" focusable="false">
             <defs>
               <linearGradient id="nebula-logo-v-g1" x1="68.127" y1="409.236" x2="0.965" y2="62.075" gradientUnits="userSpaceOnUse">
@@ -2901,16 +3242,16 @@
 
     <div class="wrap">
       <div class="footer-top">
-        <p class="footer-tagline">Nebula v0.1.2 · Desktop workspace</p>
-        <nav class="footer-nav" aria-label="Project links">
-          <a href="https://github.com/guimaeduardo/nebula" target="_blank" rel="noopener noreferrer">GitHub repository</a>
-          <a href="https://github.com/guimaeduardo/nebula/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-          <a href="https://github.com/guimaeduardo/nebula/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <p class="footer-tagline" data-i18n="footer.tagline">Nebula v0.1.5 · Desktop, Docker, or both</p>
+        <nav class="footer-nav" aria-label="Project links" data-i18n-aria-label="footer.navAria">
+          <a href="https://github.com/guimaeduardo/nebula" target="_blank" rel="noopener noreferrer" data-i18n="footer.github">GitHub repository</a>
+          <a href="https://github.com/guimaeduardo/nebula/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">Releases</a>
+          <a href="https://github.com/guimaeduardo/nebula/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer.issues">Issues</a>
         </nav>
       </div>
       <div class="footer-bottom">
-        <p>Notes and workspace data stay in .md and .json files on disk.</p>
-        <a href="#top">Back to top <svg class="icon" aria-hidden="true" style="display:inline-block;vertical-align:-2px;width:13px;height:13px;"><use href="#i-arrow-up"/></svg></a>
+        <p data-i18n="footer.local">Notes and workspace data stay in .md and .json files on disk.</p>
+        <a href="#top"><span data-i18n="footer.backToTop">Back to top</span> <svg class="icon" aria-hidden="true" style="display:inline-block;vertical-align:-2px;width:13px;height:13px;"><use href="#i-arrow-up"/></svg></a>
       </div>
     </div>
   </footer>
@@ -2920,19 +3261,19 @@
     <div class="lightbox__shell">
       <div class="lightbox__bar">
         <div class="lightbox__heading">
-          <p class="lightbox__eyebrow" id="lightbox-eyebrow">Workspace screenshot</p>
-          <h2 class="lightbox__title" id="lightbox-title">Preview</h2>
+          <p class="lightbox__eyebrow" id="lightbox-eyebrow" data-i18n="lightbox.workspaceEyebrow">Workspace screenshot</p>
+          <h2 class="lightbox__title" id="lightbox-title" data-i18n="lightbox.preview">Preview</h2>
         </div>
         <div class="lightbox__tools">
           <span class="lightbox__count" id="lightbox-count" aria-live="polite" aria-atomic="true"></span>
-          <button class="icon-button" id="lightbox-close" type="button" aria-label="Close preview">
+          <button class="icon-button" id="lightbox-close" type="button" aria-label="Close preview" data-i18n-aria-label="lightbox.close">
             <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
           </button>
         </div>
       </div>
 
       <div class="lightbox__stage-wrap">
-        <button class="lightbox__nav" id="lightbox-prev" type="button" aria-label="Previous image">
+        <button class="lightbox__nav" id="lightbox-prev" type="button" aria-label="Previous image" data-i18n-aria-label="lightbox.prev">
           <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
         </button>
         <figure class="lightbox__figure">
@@ -2941,12 +3282,12 @@
           </div>
           <figcaption class="lightbox__caption" id="lightbox-caption"></figcaption>
         </figure>
-        <button class="lightbox__nav" id="lightbox-next" type="button" aria-label="Next image">
+        <button class="lightbox__nav" id="lightbox-next" type="button" aria-label="Next image" data-i18n-aria-label="lightbox.next">
           <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
         </button>
       </div>
 
-      <p class="lightbox__hint"><kbd>←</kbd> <kbd>→</kbd> browse <span aria-hidden="true">·</span> <kbd>Esc</kbd> close</p>
+      <p class="lightbox__hint" data-i18n-html="lightbox.hintHtml"><kbd>←</kbd> <kbd>→</kbd> browse <span aria-hidden="true">·</span> <kbd>Esc</kbd> close</p>
     </div>
   </dialog>
 
@@ -2958,8 +3299,495 @@
 
       var root = document.documentElement;
       var THEME_KEY = 'nebula-landing-theme';
+      var LANG_KEY = 'nebula-landing-lang';
       var metaTheme = document.getElementById('meta-theme-color');
       var themeToggle = document.getElementById('appearance-toggle');
+
+      var I18N = {
+        'en': {
+          'meta.title': 'Nebula v0.1.5 — Local-first desktop workspace',
+          'meta.description': 'Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.5 adds self-hosted Docker, ZIP backups, and optional native sync to your own server.',
+          'meta.ogDescription': 'A Tauri + Svelte desktop workspace for Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and Pomodoro. Plain .md and .json files on disk, with optional self-hosted Docker, ZIP backups, and native sync.',
+          'skip': 'Skip to content',
+          'header.brandAria': 'Nebula — back to top',
+          'nav.primary': 'Primary',
+          'nav.whatsNew': 'Ways to use',
+          'nav.workspace': 'Workspace',
+          'nav.graph': 'Graph',
+          'nav.themes': 'Themes',
+          'nav.install': 'Install',
+          'nav.githubAria': 'Nebula on GitHub (opens in a new tab)',
+          'nav.language': 'Language',
+          'lang.enAria': 'Switch to English',
+          'lang.ptAria': 'Mudar para português do Brasil',
+          'header.themeAria': 'Light mode',
+          'header.themeToggle': 'Light mode',
+          'header.download': 'Download',
+          'hero.version': 'Nebula v0.1.5',
+          'hero.eyebrow': 'Desktop, Docker, or both',
+          'hero.graphCaption': 'Nebula concept graph linking Notes, Daily Note, Wikilinks, Tags, Kanban, Board, Calendar, Graph, Pomodoro, and Local Files. Hover or focus a node to highlight its direct connections, or drag a node to move it and its neighbors.',
+          'hero.title': 'A local-first desktop workspace for notes, plans, and projects.',
+          'hero.ledeHtml': 'Markdown notes, Kanban, visual canvases, calendar, graph, and Pomodoro — saved as plain <code>.md</code> and <code>.json</code> files you own and can always access. Use it desktop-only, Docker-only, or both with optional native sync.',
+          'hero.download': 'Download Nebula v0.1.5',
+          'hero.gearLever': 'Install with Gear Lever',
+          'hero.factsAria': 'Nebula at a glance',
+          'hero.factStackLabel': 'Stack',
+          'hero.factStackValue': 'Tauri + Svelte',
+          'hero.factStorageLabel': 'Storage',
+          'hero.factStorageValue': 'Markdown + JSON on disk',
+          'hero.factDeployLabel': 'Deploy',
+          'hero.factDeployValue': 'Desktop, Docker, or both',
+          'hero.factThemesLabel': 'Themes',
+          'hero.factThemesValue': 'Six built-in themes',
+          'common.inspect': 'Inspect',
+          'common.copy': 'Copy',
+          'gallery.heroTitle': 'Notes & Markdown editor',
+          'gallery.heroAria': 'Open larger preview of the Notes and Markdown editor screenshot',
+          'gallery.heroCaption': 'Each note is a plain Markdown file with live preview: write headings, lists, checklists, and formatting inline, type [[ to open wikilink autocomplete, and add #tags for organization. The Probe panel lists outgoing links, backlinks, and file tags, and the editor autosaves after a short pause.',
+          'gallery.heroAlt': 'Nebula Markdown editor showing a daily note with [[wikilinks]] and #tags, a file sidebar on the left, and a Probe panel with outgoing links, backlinks, and file tags on the right.',
+          'gallery.heroFigCaption': 'Markdown live preview with [[wikilinks]], #tags, outgoing links and backlinks in the Probe panel, and the Pomodoro timer in the sidebar.',
+          'v015.kicker': 'v0.1.5 · Ways to use Nebula',
+          'v015.title': 'Run it your way.',
+          'v015.intro': 'Nebula is local-first by design. Choose the setup that fits you: the desktop app alone, the Docker web version alone, or both together with optional Native Sync. No server is required, no cloud account is mandatory, and ZIP backups work in every mode.',
+          'v015.desktopOverline': 'No server required',
+          'v015.desktopTitle': 'Desktop Only',
+          'v015.desktopPill': 'Tauri app',
+          'v015.desktopText': 'Install the native Tauri app and keep everything on your machine in local .md and .json files. Notes, Kanban, boards, calendar, graph, Pomodoro, and ZIP backups all work offline — no server required.',
+          'v015.desktopPoint1': 'local workspace files you own',
+          'v015.desktopPoint2': 'No Docker, no account, no network required',
+          'v015.desktopPoint3': 'ZIP export/import with a native save dialog',
+          'v015.desktopLink': 'Get the desktop app',
+          'v015.dockerOverline': 'Browser only',
+          'v015.dockerTitle': 'Self-Hosted Only (Docker)',
+          'v015.dockerPill': 'Docker',
+          'v015.dockerText': 'Run Nebula as a lightweight container on your homelab, local network, or VPS and use it entirely in the browser. Your workspace stays in a persistent volume you control; no desktop app is required.',
+          'v015.dockerPoint1': 'persistent workspace volume at /workspace',
+          'v015.dockerPoint2': 'Same UI in the browser, with optional token auth',
+          'v015.dockerPoint3': 'Ready for Nginx Proxy Manager or Tailscale; ZIP backups download in the browser',
+          'v015.dockerLink': 'Self-hosting guide',
+          'v015.syncOverline': 'Both, on your terms',
+          'v015.syncTitle': 'Desktop + Server (Optional Sync)',
+          'v015.syncPill': 'Optional',
+          'v015.syncText': 'Combine the desktop app with your own Docker server and sync only when you choose from the TopBar sync button (NativeSyncDialog). Nothing runs automatically in the background.',
+          'v015.syncPoint1': 'Preview (dry-run) before changing any file',
+          'v015.syncPoint2': 'Tombstones propagate deletions',
+          'v015.syncPoint3': 'Conflicts keep both versions with .conflict-* copies',
+          'v015.syncLink': 'Native Sync details',
+          'v015.noteHtml': '<strong>Local-first in every mode:</strong> your files stay on your device and, if you use one, on your own server. ZIP backups work in all modes; no mandatory cloud, no account lock-in, and Native Sync is manual and optional.',
+          'workspace.kicker': 'Workspace modules',
+          'workspace.title': 'Graph, Kanban, visual boards, and calendar.',
+          'workspace.intro': 'Each image below is a screenshot of Nebula’s interface with example content. Notes are stored as Markdown files; projects, Kanban boards, visual canvases, and graph views are saved as JSON in the same workspace.',
+          'workspace.graphTitle': 'Graph',
+          'workspace.graphText': 'An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board.',
+          'workspace.kanbanTitle': 'Kanban',
+          'workspace.kanbanText': 'Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, <code>#tags</code>, optional colors, and links to Markdown notes.',
+          'workspace.boardTitle': 'Visual Boards',
+          'workspace.boardText': 'Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry <code>#tags</code>.',
+          'workspace.calendarTitle': 'Calendar',
+          'workspace.calendarText': 'Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date.',
+          'gallery.graphTitle': 'Graph — interactive node map',
+          'gallery.graphAria': 'Open larger preview of the Graph screenshot',
+          'gallery.graphCaption': 'An interactive map of notes, Kanban cards, and visual boards. Follow connections between nodes, filter by type or tag, toggle isolated nodes, and jump directly to the linked note, Kanban, or board.',
+          'gallery.graphAlt': 'Node graph with violet note nodes, amber Kanban card nodes, green board diamonds, and connecting edges, with Notes, Kanbans, Boards, and Tag filters above.',
+          'gallery.graphFallbackTitle': 'Graph preview unavailable.',
+          'gallery.graphFallbackText': 'The node graph still ships inside Nebula — this screenshot just isn’t in the preview folder.',
+          'gallery.kanbanTitle': 'Kanban board',
+          'gallery.kanbanAria': 'Open larger preview of the Kanban screenshot',
+          'gallery.kanbanCaption': 'Kanban boards organize work into columns such as Backlog, In Progress, In Review, and Done. Columns and cards can be moved by drag-and-drop; cards support descriptions, interactive checklists with progress counts, due dates, #tags, optional colors, and links to Markdown notes.',
+          'gallery.kanbanAlt': 'Kanban board with Backlog, In Progress, In Review, and Done columns containing colored task cards with checklists, due dates, tags, and linked notes.',
+          'gallery.boardTitle': 'Visual Boards — canvas map',
+          'gallery.boardAria': 'Open larger preview of the Visual Boards screenshot',
+          'gallery.boardCaption': 'Visual boards are fixed-size canvases for arranging notes, text, and images spatially. Blocks can be repositioned, references to notes or cards open from the board, image blocks render directly on the canvas, and labeled connectors between blocks update as items move. Blocks can also carry #tags.',
+          'gallery.boardAlt': 'Visual board canvas with note cards connected by labeled arrows and a reference image block embedded on the grid.',
+          'gallery.calendarTitle': 'Calendar — month and week view',
+          'gallery.calendarAria': 'Open larger preview of the Calendar screenshot',
+          'gallery.calendarCaption': 'Calendar aggregates dated notes, Kanban cards with due dates, and completed Pomodoro sessions in month or week view. Selecting a day opens actions to create a daily note, card, or event for that date.',
+          'gallery.calendarAlt': 'Calendar month view with dated notes, Kanban cards, and milestones across the grid and a selected-day panel offering actions to create a note, card, or event.',
+          'focus.kicker': 'Pomodoro timer',
+          'focus.title': 'A Pomodoro timer built into the sidebar.',
+          'focus.intro': 'Nebula includes a Pomodoro timer for focus sessions and breaks. It stays in the sidebar while you write notes or edit boards, and it can run on its own or be linked to a note or Kanban card.',
+          'focus.point1Title': 'Configurable focus and break sessions',
+          'focus.point1Text': 'Run Focus, Short, and Long sessions. The panel shows the remaining time, start/pause and reset controls, and the active session type.',
+          'focus.point2Title': 'Persistent sidebar access',
+          'focus.point2Text': 'The timer stays visible while notes, boards, and other workspace views are open, so starting or pausing a session does not interrupt editing.',
+          'focus.point3Title': 'Optional note and card linking',
+          'focus.point3Text': 'Run the timer standalone or link it to a note or Kanban card. Completed sessions are recorded in the linked item’s history and appear on the Calendar.',
+          'focus.figCaption': 'Pomodoro panel in its idle state: 30:00 Focus, start and reset controls, Short and Long tabs, and a task-link slot.',
+          'gallery.pomodoroTitle': 'Pomodoro timer',
+          'gallery.pomodoroAria': 'Open larger preview of the Pomodoro screenshot',
+          'gallery.pomodoroCaption': 'Pomodoro panel in its idle state: a 30:00 focus session, start and reset controls, Focus/Short/Long tabs, and a slot for linking a task.',
+          'gallery.pomodoroAlt': 'Nebula Pomodoro widget showing 30:00 on the Focus tab, with start and reset buttons, Short and Long tabs, and a No linked task row.',
+          'themes.kicker': 'Themes',
+          'themes.title': 'Six built-in color themes.',
+          'themes.intro': 'Each theme changes Nebula’s color palette through CSS custom properties while keeping the same layout and behavior. The screenshots below show the same Probe panel in all six themes; select any card to inspect it at full size.',
+          'themes.foot': 'Select any theme to open a larger preview. Use the arrow keys to move between themes, or Escape to close.',
+          'themes.void': 'Void',
+          'themes.voidAria': 'Open larger preview of the Void theme',
+          'themes.voidCaption': 'Void — the default dark theme: charcoal surfaces with a soft violet accent on links, backlinks, and tags.',
+          'themes.voidAlt': 'Void theme showing a Probe panel with outgoing links and backlinks on dark charcoal surfaces with violet accents.',
+          'themes.zenith': 'Zenith',
+          'themes.zenithAria': 'Open larger preview of the Zenith theme',
+          'themes.zenithCaption': 'Zenith — a light theme with off-white surfaces, dark text, and indigo accents on links and backlinks.',
+          'themes.zenithAlt': 'Zenith theme showing a Probe panel with outgoing links and backlinks on bright off-white surfaces with indigo accents.',
+          'themes.abyss': 'Abyss',
+          'themes.abyssAria': 'Open larger preview of the Abyss theme',
+          'themes.abyssCaption': 'Abyss — a deep navy theme with blue accents on links, backlinks, and tags.',
+          'themes.abyssAlt': 'Abyss theme showing a Probe panel with outgoing links and backlinks on deep navy surfaces with blue accents.',
+          'themes.emerald': 'Emerald',
+          'themes.emeraldAria': 'Open larger preview of the Emerald theme',
+          'themes.emeraldCaption': 'Emerald — a dark forest-green theme with mint-green accents on links, backlinks, and tags.',
+          'themes.emeraldAlt': 'Emerald theme showing a Probe panel with outgoing links and backlinks on dark forest-green surfaces with mint accents.',
+          'themes.mars': 'Mars',
+          'themes.marsAria': 'Open larger preview of the Mars theme',
+          'themes.marsCaption': 'Mars — a dark oxblood theme with coral-red accents on links, backlinks, and tags.',
+          'themes.marsAlt': 'Mars theme showing a Probe panel with outgoing links and backlinks on dark oxblood surfaces with coral-red accents.',
+          'themes.supernova': 'Supernova',
+          'themes.supernovaAria': 'Open larger preview of the Supernova theme',
+          'themes.supernovaCaption': 'Supernova — a warm parchment theme with amber accents on links, backlinks, and tags.',
+          'themes.supernovaAlt': 'Supernova theme showing a Probe panel with outgoing links and backlinks on warm cream surfaces with amber accents.',
+          'graph.nodes.notes': 'Notes',
+          'graph.nodes.daily': 'Daily Note',
+          'graph.nodes.wikilinks': 'Wikilinks',
+          'graph.nodes.tags': 'Tags',
+          'graph.nodes.localfiles': 'Local Files',
+          'graph.nodes.board': 'Board',
+          'graph.nodes.graph': 'Graph',
+          'graph.nodes.kanban': 'Kanban',
+          'graph.nodes.calendar': 'Calendar',
+          'graph.nodes.pomodoro': 'Pomodoro',
+          'graph.ariaPrefix': ' — connected to ',
+          'graph.listSeparator': ', ',
+          'graph.lastSeparator': ', and ',
+          'install.kicker': 'Install & updates',
+          'install.title': 'Install Nebula or update it with Gear Lever.',
+          'install.introHtml': 'Nebula v0.1.5 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags. You can also self-host the Docker image or sync the desktop app with your own server.',
+          'install.directOverline': 'Direct download',
+          'install.releaseTitle': 'GitHub Releases',
+          'install.releaseTextHtml': 'Each release is cut from a <code>v*</code> tag and ships the Linux builds plus checksums. Pick the format that fits your system:',
+          'install.assetsAria': 'Release assets',
+          'install.assetAppImage': 'portable build',
+          'install.assetChecksums': 'checksums',
+          'install.chmodLabel': 'Make the AppImage executable, then launch it',
+          'install.openReleases': 'Open GitHub Releases',
+          'install.viewRelease': 'View v0.1.5 release',
+          'install.gearOverline': 'Automatic AppImage updates',
+          'install.gearTitle': 'Gear Lever',
+          'install.gearIntro': 'Gear Lever manages AppImages and can check GitHub Releases for newer Nebula versions. Once the AppImage is added, configure its update source with these values:',
+          'install.gearStep1Title': 'Install Gear Lever',
+          'install.gearStep1TextHtml': 'Get it from your software center or <a href="https://gearlever.mijorus.it/" target="_blank" rel="noopener noreferrer">gearlever.mijorus.it</a>.',
+          'install.gearStep2Title': 'Add the Nebula AppImage',
+          'install.gearStep2TextHtml': 'Download <code>Nebula_0.1.5_amd64.AppImage</code> from Releases and open it with Gear Lever.',
+          'install.gearStep3Title': 'Configure GitHub updates',
+          'install.gearStep3Text': 'Open the app’s update management, choose GitHub Releases as the source, and enter these values:',
+          'install.configRepo': 'Repository',
+          'install.configFile': 'Release file',
+          'install.configTags': 'Release tags',
+          'install.configTagsTextHtml': 'stable tags such as <code>v0.1.5</code>; pre-releases use <code>v*-*</code>',
+          'install.gearNoteHtml': 'Releases are published from <code>v*</code> tags. Turn on “Allow pre-releases” in Gear Lever only if you also want builds from tags such as <code>v*-*</code>.',
+          'copy.chmodAria': 'Copy chmod command',
+          'copy.repoAria': 'Copy repository',
+          'copy.fileAria': 'Copy release file name',
+          'copy.names.chmod': 'chmod command',
+          'copy.names.repo': 'repository',
+          'copy.names.releaseFile': 'release file name',
+          'copy.copied': 'Copied',
+          'copy.copiedAria': 'Copied {name}',
+          'copy.copiedStatus': 'Copied {name} to clipboard',
+          'copy.failedStatus': 'Could not copy the {name}. Select the text and copy it manually.',
+          'footer.brandAria': 'Nebula — back to top',
+          'footer.tagline': 'Nebula v0.1.5 · Desktop, Docker, or both',
+          'footer.navAria': 'Project links',
+          'footer.github': 'GitHub repository',
+          'footer.releases': 'Releases',
+          'footer.issues': 'Issues',
+          'footer.local': 'Notes and workspace data stay in .md and .json files on disk.',
+          'footer.backToTop': 'Back to top',
+          'lightbox.workspaceEyebrow': 'Workspace screenshot',
+          'lightbox.themeEyebrow': 'Theme preview',
+          'lightbox.preview': 'Preview',
+          'lightbox.close': 'Close preview',
+          'lightbox.prev': 'Previous image',
+          'lightbox.next': 'Next image',
+          'lightbox.hintHtml': '<kbd>←</kbd> <kbd>→</kbd> browse <span aria-hidden="true">·</span> <kbd>Esc</kbd> close'
+        },
+        'pt-BR': {
+          'meta.title': 'Nebula v0.1.5 — Workspace desktop local-first',
+          'meta.description': 'O Nebula é um workspace desktop local-first criado com Tauri e Svelte. Combina notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e timer Pomodoro, com notas e dados do workspace salvos como arquivos simples em disco. A v0.1.5 adiciona Docker auto-hospedado, backups ZIP e sincronização nativa opcional com o seu próprio servidor.',
+          'meta.ogDescription': 'Um workspace desktop Tauri + Svelte para notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e Pomodoro. Arquivos .md e .json simples em disco, com Docker auto-hospedado, backups ZIP e sincronização nativa opcionais.',
+          'skip': 'Ir para o conteúdo',
+          'header.brandAria': 'Nebula — voltar ao topo',
+          'nav.primary': 'Principal',
+          'nav.whatsNew': 'Formas de usar',
+          'nav.workspace': 'Workspace',
+          'nav.graph': 'Grafo',
+          'nav.themes': 'Temas',
+          'nav.install': 'Instalar',
+          'nav.githubAria': 'Nebula no GitHub (abre em uma nova aba)',
+          'nav.language': 'Idioma',
+          'lang.enAria': 'Mudar para inglês',
+          'lang.ptAria': 'Mudar para português do Brasil',
+          'header.themeAria': 'Modo claro',
+          'header.themeToggle': 'Modo claro',
+          'header.download': 'Baixar',
+          'hero.version': 'Nebula v0.1.5',
+          'hero.eyebrow': 'Desktop, Docker ou ambos',
+          'hero.graphCaption': 'Grafo conceitual do Nebula conectando Notas, Nota diária, Wikilinks, Tags, Kanban, Quadro, Calendário, Grafo, Pomodoro e Arquivos locais. Passe o mouse ou foque um nó para destacar suas conexões diretas, ou arraste um nó para movê-lo junto com os vizinhos.',
+          'hero.title': 'Um workspace desktop local-first para notas, planos e projetos.',
+          'hero.ledeHtml': 'Notas Markdown, Kanban, canvas visuais, calendário, grafo e Pomodoro — salvos como arquivos simples <code>.md</code> e <code>.json</code> que pertencem a você e estão sempre acessíveis. Use somente no desktop, somente em Docker ou combine os dois com sincronização nativa opcional.',
+          'hero.download': 'Baixar Nebula v0.1.5',
+          'hero.gearLever': 'Instalar com Gear Lever',
+          'hero.factsAria': 'Nebula em resumo',
+          'hero.factStackLabel': 'Stack',
+          'hero.factStackValue': 'Tauri + Svelte',
+          'hero.factStorageLabel': 'Armazenamento',
+          'hero.factStorageValue': 'Markdown + JSON em disco',
+          'hero.factDeployLabel': 'Distribuição',
+          'hero.factDeployValue': 'Desktop, Docker ou ambos',
+          'hero.factThemesLabel': 'Temas',
+          'hero.factThemesValue': 'Seis temas integrados',
+          'common.inspect': 'Inspecionar',
+          'common.copy': 'Copiar',
+          'gallery.heroTitle': 'Notas e editor Markdown',
+          'gallery.heroAria': 'Abrir prévia ampliada da captura do editor de notas Markdown',
+          'gallery.heroCaption': 'Cada nota é um arquivo Markdown simples com prévia ao vivo: escreva títulos, listas, checklists e formatação inline, digite [[ para abrir o autocompletar de wikilinks e adicione #tags para organizar. O painel Probe lista links de saída, backlinks e tags do arquivo, e o editor salva automaticamente após uma breve pausa.',
+          'gallery.heroAlt': 'Editor Markdown do Nebula mostrando uma nota diária com [[wikilinks]] e #tags, barra lateral de arquivos à esquerda e painel Probe com links de saída, backlinks e tags do arquivo à direita.',
+          'gallery.heroFigCaption': 'Prévia Markdown ao vivo com [[wikilinks]], #tags, links de saída e backlinks no painel Probe, e o timer Pomodoro na barra lateral.',
+          'v015.kicker': 'v0.1.5 · Formas de usar o Nebula',
+          'v015.title': 'Use do seu jeito.',
+          'v015.intro': 'O Nebula é local-first por padrão. Escolha a configuração que combina com você: apenas o app desktop, somente a versão web em Docker ou os dois juntos com a Sincronização nativa opcional. Nenhum servidor é obrigatório, nenhuma conta na nuvem é necessária e os backups ZIP funcionam em todos os modos.',
+          'v015.desktopOverline': 'Sem servidor',
+          'v015.desktopTitle': 'Somente Desktop',
+          'v015.desktopPill': 'App Tauri',
+          'v015.desktopText': 'Instale o app nativo em Tauri e mantenha tudo na sua máquina em arquivos locais .md e .json. Notas, Kanban, quadros, calendário, grafo, Pomodoro e backups ZIP funcionam totalmente offline — sem servidor.',
+          'v015.desktopPoint1': 'arquivos locais do workspace que pertencem a você',
+          'v015.desktopPoint2': 'Sem Docker, sem conta e sem rede',
+          'v015.desktopPoint3': 'Exportação/importação ZIP com diálogo nativo de salvar',
+          'v015.desktopLink': 'Baixar o app desktop',
+          'v015.dockerOverline': 'Somente navegador',
+          'v015.dockerTitle': 'Somente Auto-hospedado (Docker)',
+          'v015.dockerPill': 'Docker',
+          'v015.dockerText': 'Rode o Nebula como um container leve em seu homelab, rede local ou VPS e use tudo pelo navegador. Seu workspace fica em um volume persistente sob seu controle; nenhum app desktop é necessário.',
+          'v015.dockerPoint1': 'volume persistente do workspace em /workspace',
+          'v015.dockerPoint2': 'A mesma interface no navegador, com autenticação opcional por token',
+          'v015.dockerPoint3': 'Pronto para Nginx Proxy Manager ou Tailscale; backups ZIP baixam pelo navegador',
+          'v015.dockerLink': 'Guia de auto-hospedagem',
+          'v015.syncOverline': 'Os dois, do seu jeito',
+          'v015.syncTitle': 'Desktop + Servidor (Sincronização opcional)',
+          'v015.syncPill': 'Opcional',
+          'v015.syncText': 'Combine o app desktop com o seu próprio servidor Docker e sincronize apenas quando quiser pelo botão de sincronização da TopBar (NativeSyncDialog). Nada roda automaticamente em segundo plano.',
+          'v015.syncPoint1': 'Prévia (dry-run) antes de alterar qualquer arquivo',
+          'v015.syncPoint2': 'Tombstones propagam exclusões',
+          'v015.syncPoint3': 'Conflitos preservam as duas versões com cópias .conflict-*',
+          'v015.syncLink': 'Detalhes da sincronização nativa',
+          'v015.noteHtml': '<strong>Local-first em todos os modos:</strong> seus arquivos ficam no seu dispositivo e, se você usar um servidor, no seu próprio servidor. Os backups ZIP funcionam em todos os modos; sem nuvem obrigatória, sem bloqueio de conta e com a Sincronização nativa manual e opcional.',
+          'workspace.kicker': 'Módulos do workspace',
+          'workspace.title': 'Grafo, Kanban, quadros visuais e calendário.',
+          'workspace.intro': 'Cada imagem abaixo é uma captura da interface do Nebula com conteúdo de exemplo. Notas são salvas como arquivos Markdown; projetos, quadros Kanban, canvas visuais e visões de grafo são salvos como JSON no mesmo workspace.',
+          'workspace.graphTitle': 'Grafo',
+          'workspace.graphText': 'Um mapa interativo de notas, cards do Kanban e quadros visuais. Acompanhe conexões entre nós, filtre por tipo ou tag, alterne nós isolados e vá direto para a nota, Kanban ou quadro vinculado.',
+          'workspace.kanbanTitle': 'Kanban',
+          'workspace.kanbanText': 'Os quadros Kanban organizam o trabalho em colunas como Backlog, Em andamento, Em revisão e Concluído. Colunas e cards podem ser movidos por arrastar e soltar; cards aceitam descrições, checklists interativos com contagem de progresso, prazos, <code>#tags</code>, cores opcionais e links para notas Markdown.',
+          'workspace.boardTitle': 'Quadros visuais',
+          'workspace.boardText': 'Quadros visuais são canvas de tamanho fixo para organizar notas, textos e imagens espacialmente. Blocos podem ser reposicionados, referências a notas ou cards abrem a partir do quadro, blocos de imagem são renderizados direto no canvas e conectores rotulados entre blocos se atualizam quando os itens se movem. Blocos também podem ter <code>#tags</code>.',
+          'workspace.calendarTitle': 'Calendário',
+          'workspace.calendarText': 'O calendário reúne notas datadas, cards do Kanban com prazos e sessões Pomodoro concluídas nas visões de mês ou semana. Selecionar um dia abre ações para criar uma nota diária, card ou evento para aquela data.',
+          'gallery.graphTitle': 'Grafo — mapa interativo de nós',
+          'gallery.graphAria': 'Abrir prévia ampliada da captura do grafo',
+          'gallery.graphCaption': 'Um mapa interativo de notas, cards do Kanban e quadros visuais. Acompanhe conexões entre nós, filtre por tipo ou tag, alterne nós isolados e vá direto para a nota, Kanban ou quadro vinculado.',
+          'gallery.graphAlt': 'Grafo de nós com nós de notas em violeta, nós de cards Kanban em âmbar, losangos de quadros em verde e arestas conectoras, com filtros de Notas, Kanbans, Quadros e Tags acima.',
+          'gallery.graphFallbackTitle': 'Prévia do grafo indisponível.',
+          'gallery.graphFallbackText': 'O grafo de nós continua incluído no Nebula — apenas esta captura não está na pasta de prévias.',
+          'gallery.kanbanTitle': 'Quadro Kanban',
+          'gallery.kanbanAria': 'Abrir prévia ampliada da captura do Kanban',
+          'gallery.kanbanCaption': 'Os quadros Kanban organizam o trabalho em colunas como Backlog, Em andamento, Em revisão e Concluído. Colunas e cards podem ser movidos por arrastar e soltar; cards aceitam descrições, checklists interativos com contagem de progresso, prazos, #tags, cores opcionais e links para notas Markdown.',
+          'gallery.kanbanAlt': 'Quadro Kanban com colunas Backlog, Em andamento, Em revisão e Concluído contendo cards coloridos com checklists, prazos, tags e notas vinculadas.',
+          'gallery.boardTitle': 'Quadros visuais — mapa em canvas',
+          'gallery.boardAria': 'Abrir prévia ampliada da captura dos quadros visuais',
+          'gallery.boardCaption': 'Quadros visuais são canvas de tamanho fixo para organizar notas, textos e imagens espacialmente. Blocos podem ser reposicionados, referências a notas ou cards abrem a partir do quadro, blocos de imagem são renderizados direto no canvas e conectores rotulados entre blocos se atualizam quando os itens se movem. Blocos também podem ter #tags.',
+          'gallery.boardAlt': 'Canvas de quadro visual com cards de notas conectados por setas rotuladas e um bloco de imagem de referência incorporado à grade.',
+          'gallery.calendarTitle': 'Calendário — visão de mês e semana',
+          'gallery.calendarAria': 'Abrir prévia ampliada da captura do calendário',
+          'gallery.calendarCaption': 'O calendário reúne notas datadas, cards do Kanban com prazos e sessões Pomodoro concluídas nas visões de mês ou semana. Selecionar um dia abre ações para criar uma nota diária, card ou evento para aquela data.',
+          'gallery.calendarAlt': 'Visão mensal do calendário com notas datadas, cards Kanban e marcos pela grade e um painel do dia selecionado com ações para criar uma nota, card ou evento.',
+          'focus.kicker': 'Timer Pomodoro',
+          'focus.title': 'Um timer Pomodoro integrado à barra lateral.',
+          'focus.intro': 'O Nebula inclui um timer Pomodoro para sessões de foco e pausas. Ele fica na barra lateral enquanto você escreve notas ou edita quadros, e pode rodar sozinho ou ser vinculado a uma nota ou card Kanban.',
+          'focus.point1Title': 'Sessões de foco e pausa configuráveis',
+          'focus.point1Text': 'Execute sessões Focus, Short e Long. O painel mostra o tempo restante, controles de iniciar/pausar e reiniciar, e o tipo de sessão ativo.',
+          'focus.point2Title': 'Acesso permanente na barra lateral',
+          'focus.point2Text': 'O timer fica visível enquanto notas, quadros e outras visões do workspace estão abertos, então iniciar ou pausar uma sessão não interrompe a edição.',
+          'focus.point3Title': 'Vinculação opcional a notas e cards',
+          'focus.point3Text': 'Rode o timer de forma independente ou vincule-o a uma nota ou card Kanban. Sessões concluídas ficam registradas no histórico do item vinculado e aparecem no calendário.',
+          'focus.figCaption': 'Painel Pomodoro em estado ocioso: 30:00 em Focus, controles de iniciar e reiniciar, abas Short e Long e um espaço para vincular uma tarefa.',
+          'gallery.pomodoroTitle': 'Timer Pomodoro',
+          'gallery.pomodoroAria': 'Abrir prévia ampliada da captura do Pomodoro',
+          'gallery.pomodoroCaption': 'Painel Pomodoro em estado ocioso: uma sessão de foco de 30:00, controles de iniciar e reiniciar, abas Focus/Short/Long e um espaço para vincular uma tarefa.',
+          'gallery.pomodoroAlt': 'Widget Pomodoro do Nebula mostrando 30:00 na aba Focus, com botões de iniciar e reiniciar, abas Short e Long e uma linha de nenhuma tarefa vinculada.',
+          'themes.kicker': 'Temas',
+          'themes.title': 'Seis temas de cor integrados.',
+          'themes.intro': 'Cada tema altera a paleta do Nebula por meio de propriedades CSS personalizadas, mantendo o mesmo layout e comportamento. As capturas abaixo mostram o mesmo painel Probe nos seis temas; selecione qualquer card para inspecioná-lo em tamanho real.',
+          'themes.foot': 'Selecione qualquer tema para abrir uma prévia ampliada. Use as setas do teclado para navegar entre os temas ou Escape para fechar.',
+          'themes.void': 'Vácuo',
+          'themes.voidAria': 'Abrir prévia ampliada do tema Vácuo',
+          'themes.voidCaption': 'Vácuo — o tema escuro padrão: superfícies em carvão com um leve destaque violeta em links, backlinks e tags.',
+          'themes.voidAlt': 'Tema Vácuo mostrando um painel Probe com links de saída e backlinks em superfícies escuras de carvão com destaques violeta.',
+          'themes.zenith': 'Zenite',
+          'themes.zenithAria': 'Abrir prévia ampliada do tema Zenite',
+          'themes.zenithCaption': 'Zenite — um tema claro com superfícies quase brancas, texto escuro e destaques índigo em links e backlinks.',
+          'themes.zenithAlt': 'Tema Zenite mostrando um painel Probe com links de saída e backlinks em superfícies claras quase brancas com destaques índigo.',
+          'themes.abyss': 'Abismo',
+          'themes.abyssAria': 'Abrir prévia ampliada do tema Abismo',
+          'themes.abyssCaption': 'Abismo — um tema azul-marinho profundo com destaques azuis em links, backlinks e tags.',
+          'themes.abyssAlt': 'Tema Abismo mostrando um painel Probe com links de saída e backlinks em superfícies azul-marinho profundas com destaques azuis.',
+          'themes.emerald': 'Esmeralda',
+          'themes.emeraldAria': 'Abrir prévia ampliada do tema Esmeralda',
+          'themes.emeraldCaption': 'Esmeralda — um tema verde-floresta escuro com destaques verde-menta em links, backlinks e tags.',
+          'themes.emeraldAlt': 'Tema Esmeralda mostrando um painel Probe com links de saída e backlinks em superfícies verde-floresta escuras com destaques menta.',
+          'themes.mars': 'Marte',
+          'themes.marsAria': 'Abrir prévia ampliada do tema Marte',
+          'themes.marsCaption': 'Marte — um tema vinho escuro com destaques vermelho-coral em links, backlinks e tags.',
+          'themes.marsAlt': 'Tema Marte mostrando um painel Probe com links de saída e backlinks em superfícies vinho escuras com destaques vermelho-coral.',
+          'themes.supernova': 'Supernova',
+          'themes.supernovaAria': 'Abrir prévia ampliada do tema Supernova',
+          'themes.supernovaCaption': 'Supernova — um tema pergaminho quente com destaques âmbar em links, backlinks e tags.',
+          'themes.supernovaAlt': 'Tema Supernova mostrando um painel Probe com links de saída e backlinks em superfícies creme quentes com destaques âmbar.',
+          'graph.nodes.notes': 'Notas',
+          'graph.nodes.daily': 'Nota diária',
+          'graph.nodes.wikilinks': 'Wikilinks',
+          'graph.nodes.tags': 'Tags',
+          'graph.nodes.localfiles': 'Arquivos locais',
+          'graph.nodes.board': 'Quadro',
+          'graph.nodes.graph': 'Grafo',
+          'graph.nodes.kanban': 'Kanban',
+          'graph.nodes.calendar': 'Calendário',
+          'graph.nodes.pomodoro': 'Pomodoro',
+          'graph.ariaPrefix': ' — conectado a ',
+          'graph.listSeparator': ', ',
+          'graph.lastSeparator': ' e ',
+          'install.kicker': 'Instalação e atualizações',
+          'install.title': 'Instale o Nebula ou atualize com o Gear Lever.',
+          'install.introHtml': 'O Nebula v0.1.5 é publicado no GitHub Releases do repositório <strong>guimaeduardo/nebula</strong>. Baixe um pacote Linux diretamente ou adicione o AppImage ao Gear Lever para verificar versões mais recentes pelas tags <code>v*</code> do repositório. Você também pode auto-hospedar a imagem Docker ou sincronizar o app desktop com o seu próprio servidor.',
+          'install.directOverline': 'Download direto',
+          'install.releaseTitle': 'Releases do GitHub',
+          'install.releaseTextHtml': 'Cada versão é criada a partir de uma tag <code>v*</code> e inclui os builds Linux mais checksums. Escolha o formato adequado ao seu sistema:',
+          'install.assetsAria': 'Arquivos da versão',
+          'install.assetAppImage': 'build portátil',
+          'install.assetChecksums': 'checksums',
+          'install.chmodLabel': 'Torne o AppImage executável e depois inicie-o',
+          'install.openReleases': 'Abrir Releases do GitHub',
+          'install.viewRelease': 'Ver versão v0.1.5',
+          'install.gearOverline': 'Atualizações automáticas do AppImage',
+          'install.gearTitle': 'Gear Lever',
+          'install.gearIntro': 'O Gear Lever gerencia AppImages e pode verificar GitHub Releases em busca de novas versões do Nebula. Depois de adicionar o AppImage, configure a fonte de atualização com estes valores:',
+          'install.gearStep1Title': 'Instale o Gear Lever',
+          'install.gearStep1TextHtml': 'Obtenha-o na sua central de aplicativos ou em <a href="https://gearlever.mijorus.it/" target="_blank" rel="noopener noreferrer">gearlever.mijorus.it</a>.',
+          'install.gearStep2Title': 'Adicione o AppImage do Nebula',
+          'install.gearStep2TextHtml': 'Baixe <code>Nebula_0.1.5_amd64.AppImage</code> em Releases e abra-o com o Gear Lever.',
+          'install.gearStep3Title': 'Configure as atualizações do GitHub',
+          'install.gearStep3Text': 'Abra o gerenciamento de atualizações do app, escolha GitHub Releases como fonte e insira estes valores:',
+          'install.configRepo': 'Repositório',
+          'install.configFile': 'Arquivo da versão',
+          'install.configTags': 'Tags de versão',
+          'install.configTagsTextHtml': 'tags estáveis como <code>v0.1.5</code>; pré-releases usam <code>v*-*</code>',
+          'install.gearNoteHtml': 'As versões são publicadas a partir de tags <code>v*</code>. Ative “Permitir pré-releases” no Gear Lever apenas se também quiser builds de tags como <code>v*-*</code>.',
+          'copy.chmodAria': 'Copiar comando chmod',
+          'copy.repoAria': 'Copiar repositório',
+          'copy.fileAria': 'Copiar nome do arquivo da versão',
+          'copy.names.chmod': 'comando chmod',
+          'copy.names.repo': 'repositório',
+          'copy.names.releaseFile': 'nome do arquivo da versão',
+          'copy.copied': 'Copiado',
+          'copy.copiedAria': '{name} copiado',
+          'copy.copiedStatus': '{name} copiado para a área de transferência',
+          'copy.failedStatus': 'Não foi possível copiar {name}. Selecione o texto e copie manualmente.',
+          'footer.brandAria': 'Nebula — voltar ao topo',
+          'footer.tagline': 'Nebula v0.1.5 · Desktop, Docker ou ambos',
+          'footer.navAria': 'Links do projeto',
+          'footer.github': 'Repositório no GitHub',
+          'footer.releases': 'Releases',
+          'footer.issues': 'Issues',
+          'footer.local': 'Notas e dados do workspace ficam em arquivos .md e .json no disco.',
+          'footer.backToTop': 'Voltar ao topo',
+          'lightbox.workspaceEyebrow': 'Captura do workspace',
+          'lightbox.themeEyebrow': 'Prévia do tema',
+          'lightbox.preview': 'Prévia',
+          'lightbox.close': 'Fechar prévia',
+          'lightbox.prev': 'Imagem anterior',
+          'lightbox.next': 'Próxima imagem',
+          'lightbox.hintHtml': '<kbd>←</kbd> <kbd>→</kbd> navegar <span aria-hidden="true">·</span> <kbd>Esc</kbd> fechar'
+        }
+      };
+
+      var currentLang = root.lang === 'pt-BR' || root.dataset.lang === 'pt-BR' ? 'pt-BR' : 'en';
+      var languageListeners = [];
+
+      function translate(key, vars) {
+        var catalog = I18N[currentLang] || I18N.en;
+        var value = catalog[key];
+        if (typeof value !== 'string') {
+          value = I18N.en[key];
+        }
+        if (typeof value !== 'string') {
+          return key;
+        }
+        if (vars) {
+          Object.keys(vars).forEach(function (name) {
+            value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), String(vars[name]));
+          });
+        }
+        return value;
+      }
+
+      function onLanguageChange(listener) {
+        languageListeners.push(listener);
+      }
+
+      function applyLanguage(lang, persist) {
+        var next = lang === 'pt-BR' ? 'pt-BR' : 'en';
+        currentLang = next;
+        root.lang = next;
+        root.dataset.lang = next;
+
+        Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+          el.textContent = translate(el.getAttribute('data-i18n'));
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-html]'), function (el) {
+          el.innerHTML = translate(el.getAttribute('data-i18n-html'));
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('*'), function (el) {
+          if (!el.attributes) {
+            return;
+          }
+          Array.prototype.forEach.call(el.attributes, function (attr) {
+            if (attr.name.indexOf('data-i18n-') !== 0 || attr.name === 'data-i18n-html') {
+              return;
+            }
+            var target = attr.name.slice('data-i18n-'.length);
+            el.setAttribute(target, translate(attr.value));
+          });
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('[data-lang-option]'), function (button) {
+          button.setAttribute('aria-pressed', String(button.getAttribute('data-lang-option') === next));
+        });
+
+        if (persist) {
+          try {
+            localStorage.setItem(LANG_KEY, next);
+          } catch (error) {}
+        }
+
+        languageListeners.forEach(function (listener) {
+          try {
+            listener(next);
+          } catch (error) {}
+        });
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-lang-option]'), function (button) {
+        button.addEventListener('click', function () {
+          applyLanguage(button.getAttribute('data-lang-option'), true);
+        });
+      });
 
       /* Appearance toggle */
       function applyTheme(theme, persist) {
@@ -3034,16 +3862,16 @@
         }
 
         var NODE_DEFS = [
-          { id: 'notes', label: 'Notes', kind: 'gold', r: 5.6, wide: [190, 64, 17], compact: [180, 30, -11] },
-          { id: 'daily', label: 'Daily Note', kind: 'cream', r: 4.4, wide: [88, 30, -11], compact: [40, 30, -11] },
-          { id: 'wikilinks', label: 'Wikilinks', kind: 'violet', r: 4.6, wide: [302, 28, -11], compact: [112, 30, -11] },
-          { id: 'tags', label: 'Tags', kind: 'violet', r: 4.4, wide: [346, 102, 16], compact: [110, 69, 16] },
-          { id: 'localfiles', label: 'Local Files', kind: 'cream', r: 4.6, wide: [80, 102, 16], compact: [42, 69, 16] },
-          { id: 'board', label: 'Board', kind: 'violet', r: 4.8, wide: [528, 30, -11], compact: [252, 30, -11] },
-          { id: 'graph', label: 'Graph', kind: 'violet', r: 5.6, wide: [432, 65, 17], compact: [180, 69, 16] },
-          { id: 'kanban', label: 'Kanban', kind: 'gold', r: 5.4, wide: [616, 64, 17], compact: [250, 69, 16] },
-          { id: 'calendar', label: 'Calendar', kind: 'cream', r: 4.5, wide: [696, 30, -11], compact: [318, 30, -11] },
-          { id: 'pomodoro', label: 'Pomodoro', kind: 'gold', r: 4.5, wide: [520, 102, 16], compact: [316, 69, 16] }
+          { id: 'notes', labelKey: 'graph.nodes.notes', kind: 'gold', r: 5.6, wide: [190, 64, 17], compact: [180, 30, -11] },
+          { id: 'daily', labelKey: 'graph.nodes.daily', kind: 'cream', r: 4.4, wide: [88, 30, -11], compact: [40, 30, -11] },
+          { id: 'wikilinks', labelKey: 'graph.nodes.wikilinks', kind: 'violet', r: 4.6, wide: [302, 28, -11], compact: [112, 30, -11] },
+          { id: 'tags', labelKey: 'graph.nodes.tags', kind: 'violet', r: 4.4, wide: [346, 102, 16], compact: [110, 69, 16] },
+          { id: 'localfiles', labelKey: 'graph.nodes.localfiles', kind: 'cream', r: 4.6, wide: [80, 102, 16], compact: [42, 69, 16] },
+          { id: 'board', labelKey: 'graph.nodes.board', kind: 'violet', r: 4.8, wide: [528, 30, -11], compact: [252, 30, -11] },
+          { id: 'graph', labelKey: 'graph.nodes.graph', kind: 'violet', r: 5.6, wide: [432, 65, 17], compact: [180, 69, 16] },
+          { id: 'kanban', labelKey: 'graph.nodes.kanban', kind: 'gold', r: 5.4, wide: [616, 64, 17], compact: [250, 69, 16] },
+          { id: 'calendar', labelKey: 'graph.nodes.calendar', kind: 'cream', r: 4.5, wide: [696, 30, -11], compact: [318, 30, -11] },
+          { id: 'pomodoro', labelKey: 'graph.nodes.pomodoro', kind: 'gold', r: 4.5, wide: [520, 102, 16], compact: [316, 69, 16] }
         ];
 
         var EDGE_DEFS = [
@@ -3073,7 +3901,7 @@
 
         var labelById = {};
         NODE_DEFS.forEach(function (def) {
-          labelById[def.id] = def.label;
+          labelById[def.id] = translate(def.labelKey);
         });
 
         function joinLabels(ids) {
@@ -3083,7 +3911,7 @@
           if (labels.length < 2) {
             return labels.join('');
           }
-          return labels.slice(0, -1).join(', ') + ', and ' + labels[labels.length - 1];
+          return labels.slice(0, -1).join(translate('graph.listSeparator')) + translate('graph.lastSeparator') + labels[labels.length - 1];
         }
 
         var edgesLayer = svgEl('g', 'graph-edges', { 'aria-hidden': 'true' });
@@ -3092,18 +3920,19 @@
         svg.appendChild(nodesLayer);
 
         var nodes = NODE_DEFS.map(function (def) {
+          var labelText = labelById[def.id];
           var group = svgEl('g', 'graph-node graph-node--' + def.kind, {
             'data-node': def.id,
             tabindex: '0',
             role: 'img',
-            'aria-label': def.label + ' — connected to ' + joinLabels(adjacency[def.id])
+            'aria-label': labelText + translate('graph.ariaPrefix') + joinLabels(adjacency[def.id])
           });
           var hit = svgEl('circle', 'graph-hit', { r: '14' });
           var halo = svgEl('circle', 'graph-halo', { r: '12' });
           var focus = svgEl('circle', 'graph-focus', { r: '9.5' });
           var dot = svgEl('circle', 'graph-dot', { r: String(def.r) });
           var label = svgEl('text', 'graph-label', { 'aria-hidden': 'true' });
-          label.textContent = def.label;
+          label.textContent = labelText;
           group.appendChild(hit);
           group.appendChild(halo);
           group.appendChild(focus);
@@ -3112,7 +3941,7 @@
           nodesLayer.appendChild(group);
           return {
             id: def.id,
-            label: def.label,
+            label: labelText,
             def: def,
             group: group,
             labelEl: label,
@@ -3125,6 +3954,20 @@
             dy: 0
           };
         });
+
+        function refreshGraphLabels() {
+          NODE_DEFS.forEach(function (def) {
+            labelById[def.id] = translate(def.labelKey);
+          });
+          nodes.forEach(function (node) {
+            node.label = labelById[node.id];
+            node.labelEl.textContent = node.label;
+            node.group.setAttribute('aria-label', node.label + translate('graph.ariaPrefix') + joinLabels(adjacency[node.id]));
+          });
+          layout();
+        }
+
+        onLanguageChange(refreshGraphLabels);
 
         var nodeById = {};
         nodes.forEach(function (node) {
@@ -3584,9 +4427,24 @@
 
       Array.prototype.forEach.call(document.querySelectorAll('.copy-btn[data-copy-target]'), function (button) {
         var label = button.querySelector('.copy-label');
-        var name = button.dataset.copyName || 'value';
-        var initialLabel = label ? label.textContent : 'Copy';
-        var initialAria = button.getAttribute('aria-label') || ('Copy ' + name);
+        var copyKey = button.dataset.copyKey;
+        var fallbackName = button.dataset.copyName || 'value';
+        var ariaKey = button.getAttribute('data-i18n-aria-label');
+
+        function copyName() {
+          return copyKey ? translate('copy.names.' + copyKey) : fallbackName;
+        }
+
+        onLanguageChange(function () {
+          if (!button.classList.contains('is-copied')) {
+            return;
+          }
+          var name = copyName();
+          button.setAttribute('aria-label', translate('copy.copiedAria', { name: name }));
+          if (label) {
+            label.textContent = translate('copy.copied');
+          }
+        });
 
         button.addEventListener('click', function () {
           var target = document.getElementById(button.dataset.copyTarget);
@@ -3595,19 +4453,20 @@
           }
           var text = target.textContent.trim();
           var pending = copyText(text);
+          var name = copyName();
 
           pending.then(function (ok) {
             if (!ok) {
-              announceCopy('Could not copy the ' + name + '. Select the text and copy it manually.');
+              announceCopy(translate('copy.failedStatus', { name: name }));
               return;
             }
 
             button.classList.add('is-copied');
-            button.setAttribute('aria-label', 'Copied ' + name);
+            button.setAttribute('aria-label', translate('copy.copiedAria', { name: name }));
             if (label) {
-              label.textContent = 'Copied';
+              label.textContent = translate('copy.copied');
             }
-            announceCopy('Copied ' + name + ' to clipboard');
+            announceCopy(translate('copy.copiedStatus', { name: name }));
 
             var existing = copyTimers.get(button);
             if (existing) {
@@ -3615,9 +4474,9 @@
             }
             copyTimers.set(button, window.setTimeout(function () {
               button.classList.remove('is-copied');
-              button.setAttribute('aria-label', initialAria);
+              button.setAttribute('aria-label', ariaKey ? translate(ariaKey) : button.getAttribute('aria-label'));
               if (label) {
-                label.textContent = initialLabel;
+                label.textContent = translate('common.copy');
               }
               if (copyStatus) {
                 copyStatus.textContent = '';
@@ -3695,7 +4554,7 @@
           stage.style.setProperty('--stage-surface', item.surface);
           stage.style.setProperty('--stage-glow', item.glow);
 
-          eyebrowEl.textContent = activeGallery === 'themes' ? 'Theme preview' : 'Workspace screenshot';
+          eyebrowEl.textContent = activeGallery === 'themes' ? translate('lightbox.themeEyebrow') : translate('lightbox.workspaceEyebrow');
           titleEl.textContent = item.title;
           captionEl.textContent = item.caption;
           image.src = item.src;
@@ -3824,6 +4683,8 @@
           lastTrigger = null;
         });
       }
+
+      applyLanguage(currentLang, false);
     })();
   </script>
 </body>
