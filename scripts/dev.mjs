@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pnpmInvocation } from './pnpm.mjs';
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const useColor = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
@@ -126,8 +127,8 @@ function shutdown(exitCode) {
 
 function spawnService(service) {
   const env = { ...process.env, FORCE_COLOR: useColor ? '1' : '0' };
-  const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
-  const child = spawn(pnpmCommand, service.args, {
+  const invocation = pnpmInvocation(service.args);
+  const child = spawn(invocation.command, invocation.args, {
     cwd: rootDirectory,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

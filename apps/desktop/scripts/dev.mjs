@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
+import { pnpmInvocation } from '../../../scripts/pnpm.mjs';
 import { buildSidecar, repositoryRoot } from './build-sidecar.mjs';
 
 await buildSidecar({ ifNeeded: true });
 
-const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const uiDevInvocation = pnpmInvocation(['--filter', '@nebula/ui', 'dev']);
 
-const child = spawn(pnpmCommand, ['--filter', '@nebula/ui', 'dev'], {
+const child = spawn(uiDevInvocation.command, uiDevInvocation.args, {
   cwd: repositoryRoot,
   env: process.env,
   stdio: 'inherit'

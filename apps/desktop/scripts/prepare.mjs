@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { pnpmInvocation } from '../../../scripts/pnpm.mjs';
 import { buildSidecar, repositoryRoot } from './build-sidecar.mjs';
 
-const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const uiBuildInvocation = pnpmInvocation(['build']);
 
 console.log('[desktop] Gerando a SPA existente (packages/ui/build)…');
-const uiBuild = spawnSync(pnpmCommand, ['build'], {
+const uiBuild = spawnSync(uiBuildInvocation.command, uiBuildInvocation.args, {
   cwd: repositoryRoot,
   env: process.env,
   stdio: 'inherit'
