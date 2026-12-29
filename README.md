@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://guimaeduardo.github.io/nebula/">
-    <img src="https://img.shields.io/badge/Website-Nebula_v0.1.5-31B5EB?style=for-the-badge&labelColor=0c0b11&logoColor=white" alt="Nebula website — v0.1.5" />
+    <img src="https://img.shields.io/badge/Website-Nebula_v0.1.6-31B5EB?style=for-the-badge&labelColor=0c0b11&logoColor=white" alt="Nebula website — v0.1.6" />
   </a>
 </p>
 
@@ -24,7 +24,7 @@
 
 ## What is Nebula?
 
-Nebula v0.1.5 is a security-focused, local-first workspace for personal and professional organization and planning. It is straightforward and distraction-free, giving you the tools you need to manage your work and ideas without unnecessary clutter — while keeping your notes and workspace data as plain `.md` and `.json` files on disk. You can use the desktop app on its own, run the Docker web version on its own, or combine both with optional Native Sync — Docker is never required.
+Nebula v0.1.6 is a security-focused, local-first workspace for personal and professional organization and planning. It is straightforward and distraction-free, giving you the tools you need to manage your work and ideas without unnecessary clutter — while keeping your notes and workspace data as plain `.md` and `.json` files on disk. You can use the desktop app on its own, run the Docker web version on its own, or combine both with optional Native Sync — Docker is never required.
 
 ## Features
 
@@ -47,7 +47,7 @@ Nebula v0.1.5 is a security-focused, local-first workspace for personal and prof
 
 ## Getting Started
 
-1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page, or open the [v0.1.5 release](https://github.com/guimaeduardo/nebula/releases/tag/v0.1.5).
+1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page, or open the [v0.1.6 release](https://github.com/guimaeduardo/nebula/releases/tag/v0.1.6).
 2. Download the package for your Linux system (`.AppImage`, `.deb`, or `.rpm`).
 3. Run the app and start organizing.
 
@@ -55,7 +55,7 @@ Nebula v0.1.5 is a security-focused, local-first workspace for personal and prof
 
 ## Optional Self-Hosting (Docker)
 
-Docker self-hosting is completely optional and independent of the desktop app. If you prefer a browser-only workspace, Nebula can run as a Docker web server on a home server, local network, or VPS behind Nginx Proxy Manager, Tailscale, or another private TLS proxy. The image is published to GHCR (`ghcr.io/guimaeduardo/nebula:0.1.5`, plus `0.1` and `latest` tags) and mounts an ordinary workspace directory as a persistent volume.
+Docker self-hosting is completely optional and independent of the desktop app. If you prefer a browser-only workspace, Nebula can run as a Docker web server on a home server, local network, or VPS behind Nginx Proxy Manager, Tailscale, or another private TLS proxy. The image is published to GHCR (`ghcr.io/guimaeduardo/nebula:0.1.6`, plus `0.1` and `latest` tags) and mounts an ordinary workspace directory as a persistent volume.
 
 Quick start from the repository's `deploy/` directory:
 
@@ -80,7 +80,7 @@ docker compose --env-file .env ps
 Edit `deploy/.env` before starting:
 
 ```dotenv
-NEBULA_VERSION=0.1.5
+NEBULA_VERSION=0.1.6
 PUID=1000
 PGID=1000
 NEBULA_WORKSPACE=/srv/nebula/workspace
@@ -115,7 +115,7 @@ The **Backup** dialog in the TopBar exports the workspace as `nebula-backup-YYYY
 
 ## Optional Native Sync (Desktop ↔ Server)
 
-Native sync is **optional, manual, and explicit** — there is no automatic background sync in v0.1.5, and you only need it if you choose to combine the desktop app with your own server. It is available only in the Tauri desktop app; the Docker/web server is the sync endpoint.
+Native sync is **optional, manual, and explicit** — there is no automatic background sync in v0.1.6, and you only need it if you choose to combine the desktop app with your own server. It is available only in the Tauri desktop app; the Docker/web server is the sync endpoint.
 
 1. Set `NEBULA_SYNC_TOKEN` in your Docker server's `deploy/.env` and restart the container. If it is empty, `/api/sync/*` returns `503`.
 2. In the Nebula desktop app, click the TopBar sync button to open `NativeSyncDialog`.

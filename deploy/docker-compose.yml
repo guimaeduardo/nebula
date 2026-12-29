@@ -1,6 +1,6 @@
 services:
   nebula:
-    image: ghcr.io/guimaeduardo/nebula:${NEBULA_VERSION:-0.1.5}
+    image: ghcr.io/guimaeduardo/nebula:${NEBULA_VERSION:-0.1.6}
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
