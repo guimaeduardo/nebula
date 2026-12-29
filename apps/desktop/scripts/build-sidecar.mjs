@@ -139,22 +139,177 @@ function run(command, args) {
   }
 }
 
-function validateNodeRuntime(candidate) {
-  let version;
-  try {
-    version = execFileSync(candidate, ['--version'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe']
-    }).trim();
-  } catch {
-    return false;
+function normalizeCommandOutput(value) {
+  if (typeof value === 'string') {
+    return value.trim();
   }
-  if (version !== process.version) {
+  if (Buffer.isBuffer(value)) {
+    return value.toString('utf8').trim();
+  }
+  return '';
+}
+
+function describeProbeFailure(probe) {
+  const parts = [];
+  if (probe.error) {
+    parts.push(`erro: ${probe.error}`);
+  }
+  if (probe.code !== undefined) {
+    parts.push(`code: ${String(probe.code)}`);
+  }
+  if (probe.status !== undefined && probe.status !== null) {
+    parts.push(`exit: ${String(probe.status)}`);
+  }
+  if (probe.signal) {
+    parts.push(`signal: ${String(probe.signal)}`);
+  }
+  if (probe.stdout) {
+    parts.push(`stdout: ${JSON.stringify(probe.stdout)}`);
+  }
+  if (probe.stderr) {
+    parts.push(`stderr: ${JSON.stringify(probe.stderr)}`);
+  }
+  return parts.join(', ') || 'sem detalhes';
+}
+
+function probeNodeRuntime(candidate) {
+  try {
+    const stdout = execFileSync(candidate, ['--version'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 30_000,
+      windowsHide: true
+    }).trim();
+    return { ok: true, version: stdout };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+      code: error?.code,
+      status: error?.status,
+      signal: error?.signal,
+      stdout: normalizeCommandOutput(error?.stdout),
+      stderr: normalizeCommandOutput(error?.stderr)
+    };
+  }
+}
+
+function assertMatchingNodeVersion(candidate, probe) {
+  if (!probe.ok) {
     throw new Error(
-      `O Node usado no sidecar deve ser exatamente ${process.version}; "${candidate}" é ${version}.`
+      `Não foi possível executar o Node em "${candidate}": ${describeProbeFailure(probe)}`
+    );
+  }
+  if (probe.version !== process.version) {
+    throw new Error(
+      `O Node usado no sidecar deve ser exatamente ${process.version}; "${candidate}" é ${probe.version}.`
     );
   }
   return true;
+}
+
+async function verifyNodeRuntime(candidate) {
+  const attempts = process.platform === 'win32' ? 3 : 1;
+  let probe = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    probe = probeNodeRuntime(candidate);
+    const transientFailure =
+      !probe.ok &&
+      ['UNKNOWN', 'EACCES', 'EPERM', 'EBUSY', 'ETIMEDOUT'].includes(String(probe.code));
+    if (probe.ok || !transientFailure || attempt === attempts) {
+      return assertMatchingNodeVersion(candidate, probe);
+    }
+    console.warn(
+      `[desktop] Falha transitória ao executar ${path.basename(candidate)} ` +
+        `(${describeProbeFailure(probe)}); tentando novamente (${attempt + 1}/${attempts})…`
+    );
+    await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+  }
+  return assertMatchingNodeVersion(candidate, probe);
+}
+
+async function listDirectory(directory) {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const listing = entries
+      .slice(0, 30)
+      .map((entry) => `${entry.name}${entry.isDirectory() ? '/' : ''}`)
+      .join(', ');
+    return listing || '(vazio)';
+  } catch (error) {
+    return `(não foi possível listar: ${error instanceof Error ? error.message : String(error)})`;
+  }
+}
+
+async function assertNodeBinaryExtracted(candidate, cacheDirectory, distribution) {
+  try {
+    const info = await stat(candidate);
+    if (!info.isFile() || info.size === 0) {
+      throw new Error(
+        `o caminho não é um arquivo regular não vazio (${info.isFile() ? `${info.size} bytes` : 'não é arquivo'})`
+      );
+    }
+  } catch (error) {
+    const distributionDirectory = path.join(cacheDirectory, distribution);
+    const rootListing = await listDirectory(cacheDirectory);
+    const distributionListing = await listDirectory(distributionDirectory);
+    throw new Error(
+      `O runtime Node não foi encontrado após a extração em "${candidate}" ` +
+        `(${error instanceof Error ? error.message : String(error)}). ` +
+        `Conteúdo de "${cacheDirectory}": [${rootListing}]. ` +
+        `Conteúdo de "${distributionDirectory}": [${distributionListing}].`,
+      { cause: error }
+    );
+  }
+}
+
+async function extractNodeRuntimeArchive({
+  isWindows,
+  archivePath,
+  cacheDirectory,
+  distribution,
+  nodeBinary
+}) {
+  if (!isWindows) {
+    run('tar', ['-xJf', archivePath, '-C', cacheDirectory, `${distribution}/bin/node`]);
+    return;
+  }
+
+  let tarFailure = null;
+  try {
+    run('tar.exe', ['-xf', archivePath, '-C', cacheDirectory, `${distribution}/node.exe`]);
+    const info = await stat(nodeBinary);
+    if (info.isFile() && info.size > 0) {
+      return;
+    }
+    tarFailure = new Error('tar.exe terminou sem extrair node.exe');
+  } catch (error) {
+    tarFailure = error;
+  }
+
+  console.warn(
+    `[desktop] tar.exe não extraiu o Node no Windows ` +
+      `(${tarFailure instanceof Error ? tarFailure.message : String(tarFailure)}); usando Expand-Archive…`
+  );
+
+  const escapedArchive = archivePath.replace(/'/g, "''");
+  const escapedDestination = cacheDirectory.replace(/'/g, "''");
+  try {
+    run('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `Expand-Archive -LiteralPath '${escapedArchive}' -DestinationPath '${escapedDestination}' -Force`
+    ]);
+  } catch (error) {
+    const tarDetail = tarFailure instanceof Error ? tarFailure.message : String(tarFailure);
+    const expandDetail = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Falha ao extrair ${path.basename(archivePath)} no Windows. ` +
+        `tar.exe: ${tarDetail} | Expand-Archive: ${expandDetail}`,
+      { cause: error }
+    );
+  }
 }
 
 async function findSigntool() {
@@ -230,8 +385,11 @@ async function resolveSealedNodeRuntime() {
   const configured = process.env.NEBULA_DESKTOP_NODE_BINARY?.trim();
   if (configured) {
     const candidate = path.resolve(configured);
-    if (!validateNodeRuntime(candidate)) {
-      throw new Error(`NEBULA_DESKTOP_NODE_BINARY não é executável: ${candidate}`);
+    try {
+      await verifyNodeRuntime(candidate);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`NEBULA_DESKTOP_NODE_BINARY inválido: ${detail}`, { cause: error });
     }
     return candidate;
   }
@@ -252,9 +410,17 @@ async function resolveSealedNodeRuntime() {
     : path.join(cacheDirectory, distribution, 'bin', 'node');
 
   try {
-    await stat(nodeBinary);
-    if (validateNodeRuntime(nodeBinary)) {
-      return nodeBinary;
+    const cachedInfo = await stat(nodeBinary);
+    if (cachedInfo.isFile()) {
+      try {
+        await verifyNodeRuntime(nodeBinary);
+        return nodeBinary;
+      } catch (error) {
+        console.warn(
+          `[desktop] Runtime Node em cache inválido; será baixado novamente: ` +
+            `${error instanceof Error ? error.message : String(error)}`
+        );
+      }
     }
   } catch {
     // Cache ausente ou incompleto: baixa novamente.
@@ -290,27 +456,35 @@ async function resolveSealedNodeRuntime() {
   await rm(cacheDirectory, { recursive: true, force: true });
   await mkdir(cacheDirectory, { recursive: true });
   const archivePath = path.join(cacheDirectory, archiveName);
+  let runtimeReady = false;
   try {
     await writeFile(archivePath, archiveBytes);
-    if (isWindows) {
-      const escapedArchive = archivePath.replace(/'/g, "''");
-      const escapedDestination = cacheDirectory.replace(/'/g, "''");
-      run('powershell.exe', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `Expand-Archive -LiteralPath '${escapedArchive}' -DestinationPath '${escapedDestination}' -Force`
-      ]);
-    } else {
-      run('tar', ['-xJf', archivePath, '-C', cacheDirectory, `${distribution}/bin/node`]);
+    console.log(`[desktop] Extraindo Node oficial ${archiveName}…`);
+    await extractNodeRuntimeArchive({
+      isWindows,
+      archivePath,
+      cacheDirectory,
+      distribution,
+      nodeBinary
+    });
+    await assertNodeBinaryExtracted(nodeBinary, cacheDirectory, distribution);
+    try {
+      await verifyNodeRuntime(nodeBinary);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `O Node oficial baixado não pôde ser executado em "${nodeBinary}": ${detail}`,
+        { cause: error }
+      );
     }
+    runtimeReady = true;
   } finally {
     await rm(archivePath, { force: true });
+    if (!runtimeReady) {
+      await rm(cacheDirectory, { recursive: true, force: true });
+    }
   }
 
-  if (!validateNodeRuntime(nodeBinary)) {
-    throw new Error('O Node oficial baixado não pôde ser executado.');
-  }
   return nodeBinary;
 }
 
