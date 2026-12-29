@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="meta.title">Nebula v0.1.6 — Local-first desktop workspace</title>
-  <meta name="description" content="Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.5 adds self-hosted Docker, ZIP backups, and optional native sync to your own server." data-i18n-content="meta.description">
+  <meta name="description" content="Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.6 adds self-hosted Docker, ZIP backups, and optional native sync to your own server." data-i18n-content="meta.description">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" id="meta-theme-color" content="#0c0b11">
   <meta property="og:type" content="website">
@@ -3086,7 +3086,7 @@
         <header class="section-head reveal">
           <p class="kicker" data-i18n="install.kicker">Install &amp; updates</p>
           <h2 id="install-title" data-i18n="install.title">Install Nebula or update it with Gear Lever.</h2>
-          <p data-i18n-html="install.introHtml">Nebula v0.1.6 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags. You can also self-host the Docker image or sync the desktop app with your own server.</p>
+          <p data-i18n-html="install.introHtml">Nebula v0.1.6 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux or Windows package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags. You can also self-host the Docker image or sync the desktop app with your own server.</p>
         </header>
 
         <div class="install-grid">
@@ -3099,12 +3099,14 @@
               </div>
               <span class="pill pill--gold">v0.1.6</span>
             </div>
-            <p data-i18n-html="install.releaseTextHtml">Each release is cut from a <code>v*</code> tag and ships the Linux builds plus checksums. Pick the format that fits your system:</p>
+            <p data-i18n-html="install.releaseTextHtml">Each release is cut from a <code>v*</code> tag and ships the Linux and Windows builds plus checksums. Pick the format that fits your system:</p>
             <ul class="asset-list" aria-label="Release assets" data-i18n-aria-label="install.assetsAria">
               <li><code>.AppImage</code><span data-i18n="install.assetAppImage">portable build</span></li>
               <li><code>.deb</code><span>Debian / Ubuntu</span></li>
               <li><code>.rpm</code><span>Fedora / openSUSE</span></li>
+              <li><code>.exe</code><span data-i18n="install.assetWindows">Windows NSIS installer</span></li>
               <li><code>SHA256SUMS.txt</code><span data-i18n="install.assetChecksums">checksums</span></li>
+              <li><code>SHA256SUMS-windows.txt</code><span data-i18n="install.assetWindowsChecksums">Windows checksums</span></li>
             </ul>
             <p class="field-label" id="chmod-label" data-i18n="install.chmodLabel">Make the AppImage executable, then launch it</p>
             <div class="code-row">
@@ -3115,6 +3117,7 @@
                 <span class="copy-label" data-i18n="common.copy">Copy</span>
               </button>
             </div>
+            <p class="install-note" data-i18n-html="install.windowsNoteHtml"><strong>Windows:</strong> run the NSIS installer (<code>Nebula_&lt;version&gt;_x64-setup.exe</code>) and verify it against <code>SHA256SUMS-windows.txt</code>. Builds are currently unsigned, so SmartScreen may show “Windows protected your PC”; choose <strong>More info → Run anyway</strong> only if the checksum matches and the file came from the official GitHub Releases page. The desktop workspace is stored in <code>%APPDATA%\com.guimaeduardo.nebula\workspace</code> on Windows and <code>~/.local/share/com.guimaeduardo.nebula/workspace</code> on Linux.</p>
             <div class="install-actions">
               <a class="btn btn--primary" href="https://github.com/guimaeduardo/nebula/releases/latest" target="_blank" rel="noopener noreferrer">
                 <span data-i18n="install.openReleases">Open GitHub Releases</span>
@@ -3460,14 +3463,17 @@
           'graph.lastSeparator': ', and ',
           'install.kicker': 'Install & updates',
           'install.title': 'Install Nebula or update it with Gear Lever.',
-          'install.introHtml': 'Nebula v0.1.6 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags. You can also self-host the Docker image or sync the desktop app with your own server.',
+          'install.introHtml': 'Nebula v0.1.6 is published on GitHub Releases from the <strong>guimaeduardo/nebula</strong> repository. Download a Linux or Windows package directly, or add the AppImage to Gear Lever to check for newer releases from the repository’s <code>v*</code> tags. You can also self-host the Docker image or sync the desktop app with your own server.',
           'install.directOverline': 'Direct download',
           'install.releaseTitle': 'GitHub Releases',
-          'install.releaseTextHtml': 'Each release is cut from a <code>v*</code> tag and ships the Linux builds plus checksums. Pick the format that fits your system:',
+          'install.releaseTextHtml': 'Each release is cut from a <code>v*</code> tag and ships the Linux and Windows builds plus checksums. Pick the format that fits your system:',
           'install.assetsAria': 'Release assets',
           'install.assetAppImage': 'portable build',
+          'install.assetWindows': 'Windows NSIS installer',
           'install.assetChecksums': 'checksums',
+          'install.assetWindowsChecksums': 'Windows checksums',
           'install.chmodLabel': 'Make the AppImage executable, then launch it',
+          'install.windowsNoteHtml': '<strong>Windows:</strong> run the NSIS installer (<code>Nebula_&lt;version&gt;_x64-setup.exe</code>) and verify it against <code>SHA256SUMS-windows.txt</code>. Builds are currently unsigned, so SmartScreen may show “Windows protected your PC”; choose <strong>More info → Run anyway</strong> only if the checksum matches and the file came from the official GitHub Releases page. The desktop workspace is stored in <code>%APPDATA%\\com.guimaeduardo.nebula\\workspace</code> on Windows and <code>~/.local/share/com.guimaeduardo.nebula/workspace</code> on Linux.',
           'install.openReleases': 'Open GitHub Releases',
           'install.viewRelease': 'View v0.1.6 release',
           'install.gearOverline': 'Automatic AppImage updates',
@@ -3512,7 +3518,7 @@
         },
         'pt-BR': {
           'meta.title': 'Nebula v0.1.6 — Workspace desktop local-first',
-          'meta.description': 'O Nebula é um workspace desktop local-first criado com Tauri e Svelte. Combina notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e timer Pomodoro, com notas e dados do workspace salvos como arquivos simples em disco. A v0.1.5 adiciona Docker auto-hospedado, backups ZIP e sincronização nativa opcional com o seu próprio servidor.',
+          'meta.description': 'O Nebula é um workspace desktop local-first criado com Tauri e Svelte. Combina notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e timer Pomodoro, com notas e dados do workspace salvos como arquivos simples em disco. A v0.1.6 adiciona Docker auto-hospedado, backups ZIP e sincronização nativa opcional com o seu próprio servidor.',
           'meta.ogDescription': 'Um workspace desktop Tauri + Svelte para notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e Pomodoro. Arquivos .md e .json simples em disco, com Docker auto-hospedado, backups ZIP e sincronização nativa opcionais.',
           'skip': 'Ir para o conteúdo',
           'header.brandAria': 'Nebula — voltar ao topo',
@@ -3666,14 +3672,17 @@
           'graph.lastSeparator': ' e ',
           'install.kicker': 'Instalação e atualizações',
           'install.title': 'Instale o Nebula ou atualize com o Gear Lever.',
-          'install.introHtml': 'O Nebula v0.1.6 é publicado no GitHub Releases do repositório <strong>guimaeduardo/nebula</strong>. Baixe um pacote Linux diretamente ou adicione o AppImage ao Gear Lever para verificar versões mais recentes pelas tags <code>v*</code> do repositório. Você também pode auto-hospedar a imagem Docker ou sincronizar o app desktop com o seu próprio servidor.',
+          'install.introHtml': 'O Nebula v0.1.6 é publicado no GitHub Releases do repositório <strong>guimaeduardo/nebula</strong>. Baixe um pacote Linux ou Windows diretamente ou adicione o AppImage ao Gear Lever para verificar versões mais recentes pelas tags <code>v*</code> do repositório. Você também pode auto-hospedar a imagem Docker ou sincronizar o app desktop com o seu próprio servidor.',
           'install.directOverline': 'Download direto',
           'install.releaseTitle': 'Releases do GitHub',
-          'install.releaseTextHtml': 'Cada versão é criada a partir de uma tag <code>v*</code> e inclui os builds Linux mais checksums. Escolha o formato adequado ao seu sistema:',
+          'install.releaseTextHtml': 'Cada versão é criada a partir de uma tag <code>v*</code> e inclui os builds Linux e Windows mais checksums. Escolha o formato adequado ao seu sistema:',
           'install.assetsAria': 'Arquivos da versão',
           'install.assetAppImage': 'build portátil',
+          'install.assetWindows': 'Instalador NSIS do Windows',
           'install.assetChecksums': 'checksums',
+          'install.assetWindowsChecksums': 'checksums do Windows',
           'install.chmodLabel': 'Torne o AppImage executável e depois inicie-o',
+          'install.windowsNoteHtml': '<strong>Windows:</strong> execute o instalador NSIS (<code>Nebula_&lt;versão&gt;_x64-setup.exe</code>) e confira o arquivo com <code>SHA256SUMS-windows.txt</code>. Os builds ainda não são assinados, então o SmartScreen pode exibir “O Windows protegeu seu PC”; escolha <strong>Mais informações → Executar assim mesmo</strong> apenas se o checksum conferir e o arquivo tiver vindo da página oficial de Releases do GitHub. O workspace desktop fica em <code>%APPDATA%\\com.guimaeduardo.nebula\\workspace</code> no Windows e em <code>~/.local/share/com.guimaeduardo.nebula/workspace</code> no Linux.',
           'install.openReleases': 'Abrir Releases do GitHub',
           'install.viewRelease': 'Ver versão v0.1.6',
           'install.gearOverline': 'Atualizações automáticas do AppImage',

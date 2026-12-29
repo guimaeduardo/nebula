@@ -13,7 +13,7 @@
   <a href="https://github.com/guimaeduardo/nebula/releases/latest">Download</a> •
   <a href="#what-is-nebula">What is Nebula?</a> •
   <a href="#features">Features</a> •
-  <a href="#whats-new-in-v015">What's new</a> •
+  <a href="#whats-new-in-v016">What's new</a> •
   <a href="#optional-self-hosting-docker">Self-Hosting (Optional)</a> •
   <a href="#backup">Backup</a> •
   <a href="#native-sync">Native Sync (Optional)</a> •
@@ -39,8 +39,9 @@ Nebula v0.1.6 is a security-focused, local-first workspace for personal and prof
 - **Portable ZIP Backups** — Export and import your workspace from the app, in every mode.
 - **Optional Native Sync** — Manually sync the desktop app with your own server, explicitly and on demand.
 
-## What's new in v0.1.5
+## What's new in v0.1.6
 
+- **Windows desktop build** — The Tauri desktop app now ships a Windows x64 NSIS installer alongside the Linux packages.
 - **Choose your mode** — Use the desktop app alone, the Docker web server alone, or both together with optional Native Sync.
 - **Backup (ZIP)** — Export a portable ZIP of your notes and workspace JSON, then import it with Merge or Replace.
 - **Native Sync (Desktop ↔ Server)** — Manually sync the Tauri desktop app with your own Docker server, with dry-run previews, tombstone deletion propagation, and conflict copies.
@@ -48,10 +49,15 @@ Nebula v0.1.6 is a security-focused, local-first workspace for personal and prof
 ## Getting Started
 
 1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page, or open the [v0.1.6 release](https://github.com/guimaeduardo/nebula/releases/tag/v0.1.6).
-2. Download the package for your Linux system (`.AppImage`, `.deb`, or `.rpm`).
-3. Run the app and start organizing.
+2. Download the package for your system:
+   - **Linux** — `.AppImage`, `.deb`, or `.rpm`, with SHA-256 checksums in `SHA256SUMS.txt`.
+   - **Windows (x64)** — the NSIS installer (for example `Nebula_0.1.6_x64-setup.exe`), with its SHA-256 checksum in `SHA256SUMS-windows.txt`.
+3. Run the app or installer and start organizing.
 
-*(If you use the `.AppImage`, make sure it is marked as executable before launching it. The desktop app is fully standalone — Docker self-hosting and Native Sync are optional.)*
+- If you use the `.AppImage`, make sure it is marked as executable before launching it.
+- **Windows SmartScreen notice:** Windows builds are currently unsigned, so Microsoft Defender SmartScreen may show “Windows protected your PC” when you run the installer. Verify the installer hash against `SHA256SUMS-windows.txt`, then choose **More info → Run anyway** only if you downloaded it from the official GitHub Releases page.
+- **Desktop workspace location:** on Linux the workspace lives in `$XDG_DATA_HOME/com.guimaeduardo.nebula/workspace` (normally `~/.local/share/com.guimaeduardo.nebula/workspace`); on Windows it lives in `%APPDATA%\com.guimaeduardo.nebula\workspace` (normally `C:\Users\<you>\AppData\Roaming\com.guimaeduardo.nebula\workspace`). Notes and workspace JSON remain plain `.md` and `.json` files in that directory.
+- The desktop app is fully standalone — Docker self-hosting and Native Sync are optional.
 
 ## Optional Self-Hosting (Docker)
 

@@ -15,10 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  validate:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
@@ -26,15 +24,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'pnpm'
-          cache-dependency-path: pnpm-lock.yaml
 
       - name: Validate release tag and manifest versions
         shell: bash
@@ -63,6 +56,26 @@ jobs:
             echo "::error::Tag v$expected does not exactly match all manifest versions."
             exit 1
           fi
+
+  release:
+    needs: validate
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -144,36 +157,16 @@ jobs:
           )
           ls -lh dist-release
 
-      - name: Detect prerelease
-        id: meta
-        if: github.event_name == 'push'
-        run: |
-          if [[ "$RELEASE_TAG" == v*-* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Publish GitHub Release
-        if: github.event_name == 'push'
-        uses: softprops/action-gh-release@v2
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          prerelease: ${{ steps.meta.outputs.prerelease }}
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-          overwrite_files: true
-          files: |
-            dist-release/*.AppImage
-            dist-release/*.deb
-            dist-release/*.rpm
-            dist-release/SHA256SUMS.txt
+          name: linux-release
+          path: dist-release/*
+          if-no-files-found: error
 
   windows:
-    needs: release
+    needs: validate
     runs-on: windows-latest
-    permissions:
-      contents: write
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
@@ -250,15 +243,75 @@ jobs:
           Get-Content -LiteralPath 'dist-release-win/SHA256SUMS-windows.txt'
           Get-ChildItem -LiteralPath dist-release-win | Format-Table Name, Length
 
-      - name: Publish Windows release assets
-        if: github.event_name == 'push'
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist-release-win/*
+          if-no-files-found: error
+
+  publish:
+    needs: [release, windows]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+
+    steps:
+      - name: Download Linux release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-release
+          path: dist-release
+
+      - name: Download Windows release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: dist-release-win
+
+      - name: Verify aggregated release artifacts and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -lh dist-release dist-release-win
+
+          (
+            cd dist-release
+            sha256sum -c SHA256SUMS.txt
+          )
+
+          # PowerShell writes CRLF on Windows; normalize before verifying so
+          # sha256sum can validate the published checksum file on Linux too.
+          sed -i 's/\r$//' dist-release-win/SHA256SUMS-windows.txt
+          (
+            cd dist-release-win
+            sha256sum -c SHA256SUMS-windows.txt
+          )
+
+      - name: Detect prerelease
+        id: meta
+        run: |
+          if [[ "$RELEASE_TAG" == v*-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: false
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          generate_release_notes: true
           fail_on_unmatched_files: true
           overwrite_files: true
           files: |
+            dist-release/*.AppImage
+            dist-release/*.deb
+            dist-release/*.rpm
+            dist-release/SHA256SUMS.txt
             dist-release-win/*.exe
             dist-release-win/SHA256SUMS-windows.txt

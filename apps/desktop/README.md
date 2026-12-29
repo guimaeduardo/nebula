@@ -1,4 +1,4 @@
-# Nebula Desktop (Linux / Tauri v2)
+# Nebula Desktop (Linux / Windows · Tauri v2)
 
 Invólucro desktop do Nebula. A UI continua sendo o build estático de
 `packages/ui` (`packages/ui/build`); a persistência usa o mesmo servidor Node
@@ -11,6 +11,7 @@ Rust.
 | --- | --- |
 | `pnpm desktop:dev` | Gera o sidecar se necessário e abre o Tauri apontando para o Vite em `http://localhost:5173` |
 | `pnpm desktop:build` | Gera a SPA, o sidecar e os pacotes Linux (`appimage`, `deb`, `rpm`) |
+| `pnpm --filter @nebula/desktop tauri build --bundles nsis` | Gera o instalador NSIS no Windows |
 | `pnpm desktop:sidecar` | Gera somente o executável do sidecar em `apps/desktop/src-tauri/binaries` |
 | `pnpm desktop:smoke` | Testa o sidecar isoladamente: autenticação, CORS, escrita e persistência em disco |
 
@@ -49,14 +50,25 @@ Além de Node.js `>= 22.17` e pnpm `>= 12`:
 - Para executar um AppImage em sistemas sem FUSE embutido: `libfuse2` ou
   `./Nebula_*.AppImage --appimage-extract-and-run`.
 
+No Windows 10/11 x64:
+
+- Rust stable com o toolchain MSVC (`x86_64-pc-windows-msvc`) e Visual Studio
+  Build Tools com a carga de trabalho C++.
+- WebView2 Runtime (já incluído nas versões atuais do Windows).
+- O instalador NSIS é gerado pelo Tauri sem dependências extras; o workflow de
+  release usa `pnpm --filter @nebula/desktop tauri build --bundles nsis`.
+
 A compilação cruzada do sidecar não é suportada: gere os pacotes na arquitetura
 de destino.
 
 ## Dados e integridade
 
-- O workspace desktop fica em `$XDG_DATA_HOME/com.guimaeduardo.nebula/workspace`
-  (normalmente `~/.local/share/com.guimaeduardo.nebula/workspace`), fora do
-  WebView. Notas continuam em `.md` e projetos/kanban/board em `.json`.
+- O workspace desktop fica fora do WebView:
+  - Linux: `$XDG_DATA_HOME/com.guimaeduardo.nebula/workspace` (normalmente
+    `~/.local/share/com.guimaeduardo.nebula/workspace`).
+  - Windows: `%APPDATA%\com.guimaeduardo.nebula\workspace` (normalmente
+    `C:\Users\<usuário>\AppData\Roaming\com.guimaeduardo.nebula\workspace`).
+  Notas continuam em `.md` e projetos/kanban/board em `.json`.
 - O Rust inicia o sidecar em `127.0.0.1` com porta efêmera, token aleatório por
   execução e allowlist de origens do Tauri. O token fica apenas em memória.
 - O frontend não recebe permissões de shell, filesystem ou HTTP amplo. A
@@ -74,8 +86,28 @@ de destino.
 
 Os artefatos ficam em `apps/desktop/src-tauri/target/release/bundle/`:
 
+Linux:
+
 - `appimage/Nebula_<versão>_amd64.AppImage`
 - `deb/Nebula_<versão>_amd64.deb`
 - `rpm/Nebula-<versão>-1.x86_64.rpm`
+- `SHA256SUMS.txt` (gerado no workflow de release com os checksums dos pacotes Linux)
+
+Windows:
+
+- `nsis/Nebula_<versão>_x64-setup.exe` (instalador NSIS x64)
+- `SHA256SUMS-windows.txt` (gerado no workflow de release com o checksum SHA-256 do instalador)
 
 Os nomes podem variar conforme arquitetura e versão.
+
+## Instalação no Windows
+
+1. Baixe `Nebula_<versão>_x64-setup.exe` em GitHub Releases.
+2. Compare o SHA-256 do arquivo com `SHA256SUMS-windows.txt` (por exemplo,
+   `Get-FileHash .\Nebula_<versão>_x64-setup.exe -Algorithm SHA256`).
+3. Execute o instalador NSIS.
+
+Os builds Windows ainda não são assinados digitalmente. Por isso, o Microsoft
+Defender SmartScreen pode exibir o aviso “Windows protected your PC” (ou
+“O Windows protegeu seu PC”). Confira o checksum e só escolha **More info →
+Run anyway** se o instalador veio da página oficial de Releases do GitHub.
