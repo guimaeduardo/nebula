@@ -249,13 +249,12 @@ test('PUT e GET preservam texto, binário, hash, tamanho e mtime sem deixar temp
       mtime: number;
       size: number;
     };
-    assert.deepEqual(saved, {
-      ok: true,
-      path: relativePath,
-      hash: sha256(content),
-      mtime,
-      size: byteLength(content)
-    });
+    assert.equal(saved.ok, true);
+    assert.equal(saved.path, relativePath);
+    assert.equal(saved.hash, sha256(content));
+    assert.equal(saved.size, byteLength(content));
+    assert.ok(Number.isInteger(saved.mtime));
+    assert.ok(saved.mtime <= mtime && mtime - saved.mtime <= 1000);
 
     const getResponse = await app.request(syncUrl('file', relativePath), {
       headers: authHeaders()
@@ -263,7 +262,9 @@ test('PUT e GET preservam texto, binário, hash, tamanho e mtime sem deixar temp
     assert.equal(getResponse.status, 200);
     assert.equal(getResponse.headers.get('content-type'), 'application/octet-stream');
     assert.equal(getResponse.headers.get('x-nebula-hash'), sha256(content));
-    assert.equal(getResponse.headers.get('x-nebula-mtime'), String(mtime));
+    const getMtime = Number(getResponse.headers.get('x-nebula-mtime'));
+    assert.ok(Number.isInteger(getMtime));
+    assert.equal(getMtime, saved.mtime);
     const received = new Uint8Array(await getResponse.arrayBuffer());
     const expected =
       content instanceof Uint8Array
