@@ -4,6 +4,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { FileStore } from './file-store';
 import { SyncJournal } from './sync-journal';
+import { SyncTokenStore, syncTokenStorePath } from './sync-tokens/store';
 
 const DEFAULT_PORT = 8787;
 const DEFAULT_HOST = '127.0.0.1';
@@ -128,6 +129,18 @@ async function main(): Promise<void> {
   const uiDirectory = webMode ? resolveUiDirectory() : undefined;
   const authToken = webMode ? process.env.NEBULA_AUTH_TOKEN?.trim() || undefined : undefined;
   const syncToken = webMode ? process.env.NEBULA_SYNC_TOKEN?.trim() || undefined : undefined;
+  const trustedProxies = (process.env.NEBULA_TRUSTED_PROXIES ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const tokenStore = webMode
+    ? await SyncTokenStore.open(syncTokenStorePath(store.workspaceRoot))
+    : null;
+  if (tokenStore !== null && !tokenStore.isAvailable) {
+    console.warn(
+      '[server] Aviso: o arquivo de tokens de sync está inválido ou ilegível; tokens armazenados foram desativados.'
+    );
+  }
 
   const app = createApp({
     store,
@@ -137,6 +150,8 @@ async function main(): Promise<void> {
     ...(uiDirectory === undefined ? {} : { uiDirectory }),
     ...(authToken === undefined ? {} : { authToken }),
     ...(syncToken === undefined ? {} : { syncToken }),
+    ...(tokenStore === null ? {} : { tokenStore }),
+    ...(trustedProxies.length === 0 ? {} : { trustedProxies }),
     ...(desktopAccess === null
       ? {}
       : {

@@ -93,12 +93,14 @@ NEBULA_WORKSPACE=/srv/nebula/workspace
 NEBULA_WORKSPACE_LABEL=Nebula
 NEBULA_AUTH_TOKEN=
 NEBULA_SYNC_TOKEN=
+NEBULA_TRUSTED_PROXIES=
 NEBULA_PROXY_NETWORK=nebula-proxy
 ```
 
 - `NEBULA_WORKSPACE` is bind-mounted to `/workspace` inside the container. This persistent volume holds all notes, boards, calendar data, graph files, attachments, `settings.json`, and server sync metadata under `.nebula/`. It must be readable and writable by `PUID:PGID`.
-- `NEBULA_AUTH_TOKEN` is optional. Leave it empty only when access is already restricted to a trusted LAN, Tailscale, or an authenticating reverse proxy.
-- `NEBULA_SYNC_TOKEN` is optional and enables native sync on `/api/sync/*` with `Authorization: Bearer <token>` or `X-Nebula-Token`. When empty, native sync stays disabled (`503`). Use a long random value, for example from `openssl rand -hex 32`.
+- `NEBULA_AUTH_TOKEN` is optional for the workspace API. Leave it empty only when access is already restricted to a trusted LAN, Tailscale, or an authenticating reverse proxy. Managing sync tokens from **Settings → Sync Tokens** also requires this token; without it the management endpoints fail closed with `403`. Use a long random value, for example from `openssl rand -hex 32`.
+- `NEBULA_SYNC_TOKEN` is an optional static token that enables native sync on `/api/sync/*` with `Authorization: Bearer <token>` or `X-Nebula-Token`. It remains supported alongside tokens created in the UI. When neither source has an active token, native sync returns `503`.
+- `NEBULA_TRUSTED_PROXIES` is an optional comma-separated list of proxy IPs or IPv4 CIDRs. Only connections from these proxies may supply `X-Forwarded-For` for rate limiting.
 - The container listens on `0.0.0.0:8787` internally and intentionally publishes no host port. Point your reverse proxy at `nebula:8787` on the shared proxy network; the filesystem is read-only except for `/workspace` and `/tmp`.
 - `PUID` and `PGID` must match the owner of the host workspace directory. Do not run as root or point Desktop and the Docker server at the same live directory.
 
@@ -123,10 +125,12 @@ The **Backup** dialog in the TopBar exports the workspace as `nebula-backup-YYYY
 
 Native sync is **optional, manual, and explicit** — there is no automatic background sync in v0.1.6, and you only need it if you choose to combine the desktop app with your own server. It is available only in the Tauri desktop app; the Docker/web server is the sync endpoint.
 
-1. Set `NEBULA_SYNC_TOKEN` in your Docker server's `deploy/.env` and restart the container. If it is empty, `/api/sync/*` returns `503`.
+1. Set `NEBULA_AUTH_TOKEN` in your Docker server's `deploy/.env` and restart it, then open **Settings → Sync Tokens** in the web UI and create a labelled token. Copy the value when it is revealed; it is shown only once. A static `NEBULA_SYNC_TOKEN` still works if you prefer environment-managed credentials.
 2. In the Nebula desktop app, click the TopBar sync button to open `NativeSyncDialog`.
-3. Enter your server URL (LAN, `.home`, Tailscale, or HTTPS reverse proxy) and the matching sync token, then save the configuration. The token is stored on the device outside the workspace files and is never written to logs or shown in errors.
+3. Enter your server URL (LAN, `.home`, Tailscale, or HTTPS reverse proxy) and the token, then save the configuration. The token is stored on the device outside the workspace files and is never written to logs or shown in errors.
 4. Use **Test connection**, **Preview (dry-run)**, or **Sync now**. Preview calculates the plan without changing any files; Sync now applies it inside the workspace lock.
+
+Tokens created in the UI are stored as SHA-256 hashes and metadata in `.nebula/sync-tokens.json`; the raw value is never persisted or shown again. Revoking a token takes effect immediately. Failed authentication and sync requests are rate-limited in memory, and authenticated sync requests have a separate per-token limit. Use HTTPS or Tailscale when entering tokens over a network.
 
 Sync handles deletions with tombstones stored in the server workspace `.nebula/` metadata, so deletes propagate instead of resurrecting files. When both sides changed the same file, both versions are preserved: the incoming version is written as a `.conflict-*` copy next to the original (for example `note.conflict-YYYYMMDD-HHMMSS.md`), and nothing is deleted automatically. Review conflicts manually before removing either copy. Do not run multiple Nebula server processes against the same workspace.
 

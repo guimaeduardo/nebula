@@ -1,7 +1,10 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { resolveClientKey } from '../client-key';
+import { RATE_LIMIT_RULES, RateLimiter } from '../rate-limit';
+import { SyncTokenAuthenticator } from '../sync-tokens/authenticator';
+import type { SyncTokenStore } from '../sync-tokens/store';
 import { NativeSyncError, invalidRequest } from './errors';
 import {
   NativeSyncService,
@@ -14,32 +17,15 @@ import { TombstoneStore } from './tombstones';
 import { WorkspaceFs } from './workspace-fs';
 
 const DELETE_BODY_LIMIT = 16 * 1024;
-const BEARER_PATTERN = /^Bearer[ \t]+(.+)$/i;
 
 export interface NativeSyncAppOptions {
   workspaceRoot: string;
-  token?: string;
+  /** NEBULA_SYNC_TOKEN legado; validado em conjunto com os tokens com hash. */
+  staticToken?: string;
+  tokenStore?: SyncTokenStore;
+  rateLimiter?: RateLimiter;
+  trustedProxies?: readonly string[];
   now?: () => number;
-}
-
-function digestToken(token: string): Buffer {
-  return createHash('sha256').update(token, 'utf8').digest();
-}
-
-function tokenMatches(supplied: string, expectedDigest: Buffer): boolean {
-  return timingSafeEqual(digestToken(supplied), expectedDigest);
-}
-
-function hasValidSyncToken(
-  authorization: string | undefined,
-  explicitToken: string | undefined,
-  expectedDigest: Buffer
-): boolean {
-  const bearer = authorization === undefined ? null : BEARER_PATTERN.exec(authorization);
-  if (bearer !== null && tokenMatches(bearer[1] ?? '', expectedDigest)) {
-    return true;
-  }
-  return explicitToken !== undefined && tokenMatches(explicitToken, expectedDigest);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,14 +34,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function createNativeSyncApp(options: NativeSyncAppOptions): Hono {
   const app = new Hono();
-  const expectedToken = options.token?.trim() ?? '';
-  const expectedDigest = digestToken(expectedToken);
+  const now = options.now ?? Date.now;
+  const limiter = options.rateLimiter ?? new RateLimiter(now);
+  const authenticator = new SyncTokenAuthenticator(options.staticToken, options.tokenStore ?? null);
+  const trustedProxies = options.trustedProxies ?? [];
   const fs = WorkspaceFs.fromRoot(options.workspaceRoot);
   const tombstones = new TombstoneStore(fs);
-  const service = new NativeSyncService(fs, tombstones, options.now);
+  const service = new NativeSyncService(fs, tombstones, now);
 
   app.use('*', async (context, next) => {
-    if (expectedToken.length === 0) {
+    const nowMs = now();
+    const clientKey = resolveClientKey(context, trustedProxies);
+    const failureKey = `sync-auth-failure:${clientKey}`;
+    const blocked = limiter.peek(failureKey, RATE_LIMIT_RULES.syncAuthFailure);
+    if (!blocked.allowed) {
+      context.header('Retry-After', String(blocked.retryAfterSeconds));
+      return context.json(
+        { error: 'rate_limited', message: 'Muitas tentativas de sync. Aguarde antes de tentar novamente.' },
+        429
+      );
+    }
+
+    if (!authenticator.hasAnyActiveToken(nowMs)) {
       return context.json(
         {
           error: 'sync_disabled',
@@ -64,18 +64,35 @@ export function createNativeSyncApp(options: NativeSyncAppOptions): Hono {
         503
       );
     }
-    if (
-      !hasValidSyncToken(
-        context.req.header('Authorization'),
-        context.req.header('X-Nebula-Token'),
-        expectedDigest
-      )
-    ) {
+
+    const match = authenticator.authenticate(
+      context.req.header('Authorization'),
+      context.req.header('X-Nebula-Token'),
+      nowMs
+    );
+    if (match === null) {
+      limiter.consume(failureKey, RATE_LIMIT_RULES.syncAuthFailure);
       context.header('WWW-Authenticate', 'Bearer');
       return context.json(
         { error: 'unauthorized', message: 'Token de sync ausente ou inválido.' },
         401
       );
+    }
+
+    const requestLimit = limiter.consume(
+      `sync-request:${match.fingerprint}`,
+      RATE_LIMIT_RULES.syncRequest
+    );
+    if (!requestLimit.allowed) {
+      context.header('Retry-After', String(requestLimit.retryAfterSeconds));
+      return context.json(
+        { error: 'rate_limited', message: 'Limite de requisições de sync atingido. Aguarde e tente novamente.' },
+        429
+      );
+    }
+
+    if (match.kind === 'stored' && match.id !== null) {
+      options.tokenStore?.recordUsage(match.id, nowMs);
     }
     await next();
   });

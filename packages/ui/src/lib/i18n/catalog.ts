@@ -716,9 +716,9 @@ export const ptBR = {
     serverUrlHint:
       'Use o endereço da LAN, um host .home ou o endereço Tailscale/HTTPS do servidor Docker.',
     tokenLabel: 'Token de sync',
-    tokenPlaceholder: 'NEBULA_SYNC_TOKEN',
+    tokenPlaceholder: 'nbs_… ou NEBULA_SYNC_TOKEN',
     tokenHint:
-      'O token fica somente neste dispositivo, fora dos arquivos do workspace. Ele nunca é enviado a logs nem exibido em erros.',
+      'Crie um token em Configurações → Tokens de sync ou use o token estático do servidor. Ele fica somente neste dispositivo, fora dos arquivos do workspace, e nunca é enviado a logs nem exibido em erros.',
     showToken: 'Mostrar token',
     hideToken: 'Ocultar token',
     save: 'Salvar configuração',
@@ -757,9 +757,9 @@ export const ptBR = {
     durationValue: (milliseconds: string) => `${milliseconds} ms`,
     conflictPair: (original: string, copy: string) => `${original} → ${copy}`,
     errorUnauthorized:
-      'Token de sync ausente ou inválido. Confira o token configurado e o valor de NEBULA_SYNC_TOKEN no servidor.',
+      'Token de sync ausente ou inválido. Confira o token configurado ou crie um novo em Configurações → Tokens de sync.',
     errorUnavailable:
-      'O sync nativo está desativado ou indisponível no servidor. Defina NEBULA_SYNC_TOKEN no ambiente do servidor Docker e reinicie o serviço.',
+      'O sync nativo está desativado ou indisponível no servidor. Crie um token em Configurações → Tokens de sync ou defina NEBULA_SYNC_TOKEN no servidor.',
     errorLocked:
       'Já existe uma sincronização em andamento neste workspace. Aguarde e tente novamente.',
     errorState:
@@ -768,6 +768,57 @@ export const ptBR = {
       'Não foi possível alcançar o servidor de sync. Verifique a URL, a rede local, o sufixo .home ou o acesso Tailscale/HTTPS.',
     errorConfig: 'A configuração do sync é inválida. Confira a URL HTTP(S) e o token.',
     errorGeneric: 'Não foi possível concluir a operação de sincronização.'
+  },
+  settings: {
+    title: 'Configurações',
+    open: 'Abrir configurações',
+    navLabel: 'Seções das configurações',
+    syncTokens: {
+      nav: 'Tokens de sync',
+      title: 'Tokens de sync',
+      intro:
+        'Crie tokens manuais para conectar o aplicativo desktop a este servidor. Copie o valor uma única vez e cole-o no diálogo de sincronização.',
+      staticToken:
+        'O token definido em NEBULA_SYNC_TOKEN também está ativo. Ele é gerenciado apenas pelo ambiente do servidor e não pode ser revogado aqui.',
+      loading: 'Carregando tokens…',
+      loadError: 'Não foi possível carregar os tokens de sync.',
+      adminUnavailable:
+        'A gestão de tokens está bloqueada. Configure NEBULA_AUTH_TOKEN no servidor e autentique-se como administrador.',
+      adminRequired:
+        'Autenticação administrativa necessária. Informe as credenciais do servidor para gerenciar tokens.',
+      rateLimited: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.',
+      serviceUnavailable: 'O armazenamento de tokens está indisponível no servidor.',
+      createTitle: 'Criar token',
+      label: 'Rótulo',
+      labelPlaceholder: 'Ex.: Notebook pessoal',
+      labelHint: 'Use um nome para identificar o dispositivo que receberá o token.',
+      create: 'Criar token',
+      creating: 'Criando…',
+      createError: 'Não foi possível criar o token.',
+      revealTitle: 'Copie o token agora',
+      revealText:
+        'Este valor será exibido apenas uma vez. Guarde-o em local seguro e cole-o no diálogo de sincronização do aplicativo desktop.',
+      copy: 'Copiar token',
+      copied: 'Token copiado.',
+      copyError: 'Não foi possível copiar automaticamente. Selecione o valor e copie manualmente.',
+      dismissReveal: 'Já guardei o token',
+      listTitle: 'Tokens criados',
+      listHint: 'Por segurança, apenas o prefixo de cada token é exibido.',
+      empty: 'Nenhum token criado por aqui ainda.',
+      created: 'Criado em',
+      lastUsed: 'Último uso',
+      never: 'Nunca usado',
+      expires: 'Expira em',
+      expired: 'Expirado',
+      noExpiry: 'Sem expiração',
+      revoke: 'Revogar',
+      revoking: 'Revogando…',
+      revokeConfirmTitle: 'Revogar token de sync?',
+      revokeConfirmMessage: (label: string) =>
+        `O token “${label}” deixará de funcionar imediatamente. O dispositivo que o utiliza precisará de um novo token.`,
+      revokeConfirmAction: 'Revogar token',
+      revokeError: 'Não foi possível revogar o token.'
+    }
   },
   language: {
     label: 'Idioma',
@@ -1502,9 +1553,9 @@ const en: Catalog = {
     serverUrlHint:
       'Use the LAN address, a .home host or the Docker server Tailscale/HTTPS address.',
     tokenLabel: 'Sync token',
-    tokenPlaceholder: 'NEBULA_SYNC_TOKEN',
+    tokenPlaceholder: 'nbs_… or NEBULA_SYNC_TOKEN',
     tokenHint:
-      'The token stays only on this device, outside the workspace files. It is never written to logs or shown in errors.',
+      'Create a token in Settings → Sync Tokens or use the server static token. It stays only on this device, outside workspace files, and is never written to logs or shown in errors.',
     showToken: 'Show token',
     hideToken: 'Hide token',
     save: 'Save configuration',
@@ -1543,9 +1594,9 @@ const en: Catalog = {
     durationValue: (milliseconds: string) => `${milliseconds} ms`,
     conflictPair: (original: string, copy: string) => `${original} → ${copy}`,
     errorUnauthorized:
-      'Sync token missing or invalid. Check the configured token and the server NEBULA_SYNC_TOKEN value.',
+      'Sync token missing or invalid. Check the configured token or create a new one in Settings → Sync Tokens.',
     errorUnavailable:
-      'Native sync is disabled or unavailable on the server. Set NEBULA_SYNC_TOKEN in the Docker server environment and restart the service.',
+      'Native sync is disabled or unavailable on the server. Create a token in Settings → Sync Tokens or set NEBULA_SYNC_TOKEN on the server.',
     errorLocked: 'A sync is already running for this workspace. Wait and try again.',
     errorState:
       'The local sync state is invalid or corrupted and was not overwritten. Back up the workspace .nebula folder before fixing it.',
@@ -1553,6 +1604,57 @@ const en: Catalog = {
       'Could not reach the sync server. Check the URL, local network, .home suffix or Tailscale/HTTPS access.',
     errorConfig: 'The sync configuration is invalid. Check the HTTP(S) URL and token.',
     errorGeneric: 'Could not complete the sync operation.'
+  },
+  settings: {
+    title: 'Settings',
+    open: 'Open settings',
+    navLabel: 'Settings sections',
+    syncTokens: {
+      nav: 'Sync Tokens',
+      title: 'Sync Tokens',
+      intro:
+        'Create manual tokens to connect the desktop app to this server. Copy the value once and paste it into the sync dialog.',
+      staticToken:
+        'The token set in NEBULA_SYNC_TOKEN is also active. It is managed only by the server environment and cannot be revoked here.',
+      loading: 'Loading tokens…',
+      loadError: 'Could not load sync tokens.',
+      adminUnavailable:
+        'Token management is locked. Set NEBULA_AUTH_TOKEN on the server and authenticate as an administrator.',
+      adminRequired:
+        'Administrator authentication is required. Enter the server credentials to manage tokens.',
+      rateLimited: 'Too many attempts. Wait a few minutes before trying again.',
+      serviceUnavailable: 'Token storage is unavailable on the server.',
+      createTitle: 'Create token',
+      label: 'Label',
+      labelPlaceholder: 'E.g. Personal laptop',
+      labelHint: 'Use a name to identify the device that will receive the token.',
+      create: 'Create token',
+      creating: 'Creating…',
+      createError: 'Could not create the token.',
+      revealTitle: 'Copy the token now',
+      revealText:
+        'This value is shown only once. Store it safely and paste it into the desktop app sync dialog.',
+      copy: 'Copy token',
+      copied: 'Token copied.',
+      copyError: 'Could not copy automatically. Select the value and copy it manually.',
+      dismissReveal: 'I have saved the token',
+      listTitle: 'Created tokens',
+      listHint: 'For security, only each token prefix is shown.',
+      empty: 'No tokens have been created here yet.',
+      created: 'Created',
+      lastUsed: 'Last used',
+      never: 'Never used',
+      expires: 'Expires',
+      expired: 'Expired',
+      noExpiry: 'No expiry',
+      revoke: 'Revoke',
+      revoking: 'Revoking…',
+      revokeConfirmTitle: 'Revoke sync token?',
+      revokeConfirmMessage: (label: string) =>
+        `The token “${label}” will stop working immediately. The device using it will need a new token.`,
+      revokeConfirmAction: 'Revoke token',
+      revokeError: 'Could not revoke the token.'
+    }
   },
   language: {
     label: 'Language',

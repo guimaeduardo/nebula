@@ -4,12 +4,15 @@ import {
   type ApiErrorBody,
   type BackupImportMode,
   type BackupImportSummary,
+  type CreateSyncTokenRequest,
+  type CreateSyncTokenResponse,
   type HealthResponse,
   type ListFilesResponse,
   type ReadFileResponse,
   type RenameFileRequest,
   type StorageEntry,
   type StorageErrorCode,
+  type SyncTokenListResponse,
   type WriteFileRequest
 } from '@nebula/shared';
 import { StorageError, type BackupDownload, type StorageAdapter } from './StorageAdapter';
@@ -204,6 +207,26 @@ export class LocalAdapter implements StorageAdapter {
     );
   }
 
+  listSyncTokens(): Promise<SyncTokenListResponse> {
+    return this.request<SyncTokenListResponse>(`${this.baseUrl}/sync/tokens`, { method: 'GET' });
+  }
+
+  createSyncToken(input: CreateSyncTokenRequest): Promise<CreateSyncTokenResponse> {
+    return this.request<CreateSyncTokenResponse>(`${this.baseUrl}/sync/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input)
+    });
+  }
+
+  revokeSyncToken(id: string): Promise<void> {
+    return this.request<void>(
+      `${this.baseUrl}/sync/tokens/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      true
+    );
+  }
+
   private buildUrl(endpoint: Endpoint, query: Record<string, string>): string {
     return `${this.baseUrl}${endpoint}?${new URLSearchParams(query).toString()}`;
   }
@@ -258,15 +281,21 @@ async function toStorageError(response: Response): Promise<StorageError> {
   const fallbackCode: StorageErrorCode =
     response.status === 401
       ? 'unauthorized'
-      : response.status === 404
-        ? 'not_found'
-        : response.status === 409
-          ? 'conflict'
-          : response.status === 413
-            ? 'payload_too_large'
-            : response.status === 400
-              ? 'invalid_request'
-              : 'internal';
+      : response.status === 403
+        ? 'forbidden'
+        : response.status === 404
+          ? 'not_found'
+          : response.status === 409
+            ? 'conflict'
+            : response.status === 413
+              ? 'payload_too_large'
+              : response.status === 429
+                ? 'rate_limited'
+                : response.status === 503
+                  ? 'unavailable'
+                  : response.status === 400
+                    ? 'invalid_request'
+                    : 'internal';
   const fallback = new StorageError(
     fallbackCode,
     `O servidor local respondeu com erro ${response.status}.`

@@ -49,6 +49,15 @@ export {
   type WriteFileRequest
 } from './storage';
 export {
+  SYNC_TOKEN_LABEL_MAX_LENGTH,
+  SYNC_TOKEN_MAX_COUNT,
+  SYNC_TOKEN_PREFIX_LENGTH,
+  type CreateSyncTokenRequest,
+  type CreateSyncTokenResponse,
+  type SyncTokenListResponse,
+  type SyncTokenMetadata
+} from './syncTokens';
+export {
   createArtifactId,
   isValidSlug,
   slugify

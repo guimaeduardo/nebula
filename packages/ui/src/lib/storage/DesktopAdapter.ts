@@ -1,8 +1,11 @@
 import type {
   BackupImportMode,
   BackupImportSummary,
+  CreateSyncTokenRequest,
+  CreateSyncTokenResponse,
   HealthResponse,
-  StorageEntry
+  StorageEntry,
+  SyncTokenListResponse
 } from '@nebula/shared';
 import { LocalAdapter } from './LocalAdapter';
 import { StorageError, type BackupDownload, type StorageAdapter } from './StorageAdapter';
@@ -81,6 +84,24 @@ export class DesktopAdapter implements StorageAdapter {
 
   importBackup(archive: ArrayBuffer, mode: BackupImportMode): Promise<BackupImportSummary> {
     return this.withDelegate((adapter) => adapter.importBackup(archive, mode));
+  }
+
+  listSyncTokens(): Promise<SyncTokenListResponse> {
+    return Promise.reject(
+      new StorageError('unavailable', 'A gestão de tokens de sync está disponível apenas na UI web.')
+    );
+  }
+
+  createSyncToken(_input: CreateSyncTokenRequest): Promise<CreateSyncTokenResponse> {
+    return Promise.reject(
+      new StorageError('unavailable', 'A gestão de tokens de sync está disponível apenas na UI web.')
+    );
+  }
+
+  revokeSyncToken(_id: string): Promise<void> {
+    return Promise.reject(
+      new StorageError('unavailable', 'A gestão de tokens de sync está disponível apenas na UI web.')
+    );
   }
 
   private async withDelegate<T>(operation: (adapter: LocalAdapter) => Promise<T>): Promise<T> {

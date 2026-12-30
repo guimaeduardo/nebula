@@ -1,4 +1,3 @@
-import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -15,12 +14,17 @@ import {
   type ServerMode,
   type WriteFileRequest
 } from '@nebula/shared';
+import { hasValidBearerToken, hasValidWebAuthorization } from './auth';
 import { createWorkspaceBackup, restoreWorkspaceBackup } from './backup';
+import { resolveClientKey } from './client-key';
 import { WorkspaceError } from './errors';
 import type { FileStore } from './file-store';
 import { createNativeSyncApp } from './native-sync/routes';
+import { RATE_LIMIT_RULES, RateLimiter } from './rate-limit';
 import { createStaticUiHandler } from './static-ui';
 import type { SyncJournal } from './sync-journal';
+import { createSyncTokenAdminApp } from './sync-tokens/routes';
+import type { SyncTokenStore } from './sync-tokens/store';
 
 const MAX_TEXT_REQUEST_BYTES = 16 * 1024 * 1024;
 const MAX_RENAME_REQUEST_BYTES = 16 * 1024;
@@ -41,40 +45,15 @@ export interface AppOptions {
   allowedOrigins?: readonly string[];
   /** Modo web: token opcional aceito como Bearer ou senha HTTP Basic. */
   authToken?: string;
-  /** Token do sync nativo; ausente mantém as rotas /api/sync/* desabilitadas (503). */
+  /** Token estático legado do sync nativo; continua aceito junto aos hashes. */
   syncToken?: string;
-}
-
-function constantTimeEqual(supplied: string, expected: string): boolean {
-  const suppliedBytes = Buffer.from(supplied, 'utf8');
-  const expectedBytes = Buffer.from(expected, 'utf8');
-  return (
-    suppliedBytes.length === expectedBytes.length &&
-    timingSafeEqual(suppliedBytes, expectedBytes)
-  );
-}
-
-function hasValidBearerToken(header: string | undefined, expectedToken: string): boolean {
-  const match = header === undefined ? null : /^Bearer[ \t]+(.+)$/i.exec(header);
-  return match !== null && constantTimeEqual(match[1] ?? '', expectedToken);
-}
-
-function hasValidBasicToken(header: string | undefined, expectedToken: string): boolean {
-  const match = header === undefined ? null : /^Basic[ \t]+([A-Za-z0-9+/]+={0,2})$/i.exec(header);
-  if (match === null) {
-    return false;
-  }
-  const decoded = Buffer.from(match[1] ?? '', 'base64').toString('utf8');
-  const separator = decoded.indexOf(':');
-  if (separator === -1) {
-    return false;
-  }
-  // Qualquer usuário é aceito; o token é a senha.
-  return constantTimeEqual(decoded.slice(separator + 1), expectedToken);
-}
-
-function hasValidWebAuthorization(header: string | undefined, expectedToken: string): boolean {
-  return hasValidBearerToken(header, expectedToken) || hasValidBasicToken(header, expectedToken);
+  /** Store de tokens com hash; ausente desabilita apenas os tokens armazenados. */
+  tokenStore?: SyncTokenStore;
+  /** Limitador compartilhado entre admin e sync (injetável em testes). */
+  rateLimiter?: RateLimiter;
+  /** Proxies confiáveis para resolver o IP usado no rate limiting. */
+  trustedProxies?: readonly string[];
+  now?: () => number;
 }
 
 function setAllowedOriginHeaders(context: Context, origin: string | undefined): void {
@@ -119,9 +98,14 @@ export function createApp({
   accessToken,
   allowedOrigins = [],
   authToken,
-  syncToken
+  syncToken,
+  tokenStore,
+  rateLimiter,
+  trustedProxies = [],
+  now
 }: AppOptions): Hono {
   const app = new Hono();
+  const limiter = rateLimiter ?? new RateLimiter(now);
   const desktopToken = accessToken?.trim() ?? '';
   const desktopMode = desktopToken.length > 0;
   const serverMode: ServerMode = mode ?? (desktopMode ? 'desktop' : 'web');
@@ -142,7 +126,7 @@ export function createApp({
         ? error
         : new WorkspaceError('internal', 'Erro interno no servidor local.', { cause: error });
 
-    if (workspaceError.status >= 500) {
+    if (workspaceError.status >= 500 && workspaceError.code !== 'unavailable') {
       console.error('[server] erro interno:', workspaceError.cause ?? workspaceError);
     }
 
@@ -187,7 +171,18 @@ export function createApp({
         return context.body(null, 204);
       }
 
+      const clientKey = resolveClientKey(context);
+      const failureKey = `desktop-auth-failure:${clientKey}`;
+      const blocked = limiter.peek(failureKey, RATE_LIMIT_RULES.adminAuthFailure);
+      if (!blocked.allowed) {
+        context.header('Retry-After', String(blocked.retryAfterSeconds));
+        const body: ApiErrorBody = {
+          error: { code: 'rate_limited', message: 'Muitas tentativas. Aguarde para tentar novamente.' }
+        };
+        return context.json(body, 429);
+      }
       if (!hasValidBearerToken(context.req.header('Authorization'), desktopToken)) {
+        limiter.consume(failureKey, RATE_LIMIT_RULES.adminAuthFailure);
         context.header('WWW-Authenticate', 'Bearer');
         const body: ApiErrorBody = {
           error: {
@@ -210,7 +205,18 @@ export function createApp({
         await next();
         return;
       }
+      const clientKey = resolveClientKey(context, trustedProxies);
+      const failureKey = `admin-auth-failure:${clientKey}`;
+      const blocked = limiter.peek(failureKey, RATE_LIMIT_RULES.adminAuthFailure);
+      if (!blocked.allowed) {
+        context.header('Retry-After', String(blocked.retryAfterSeconds));
+        const body: ApiErrorBody = {
+          error: { code: 'rate_limited', message: 'Muitas tentativas. Aguarde para tentar novamente.' }
+        };
+        return context.json(body, 429);
+      }
       if (!hasValidWebAuthorization(context.req.header('Authorization'), webToken)) {
+        limiter.consume(failureKey, RATE_LIMIT_RULES.adminAuthFailure);
         context.header('WWW-Authenticate', 'Basic realm="Nebula", charset="UTF-8"');
         const body: ApiErrorBody = {
           error: {
@@ -400,11 +406,27 @@ export function createApp({
   });
 
   if (!desktopMode) {
+    if (tokenStore !== undefined) {
+      app.route(
+        '/api/sync/tokens',
+        createSyncTokenAdminApp({
+          ...(webToken.length === 0 ? {} : { adminToken: webToken }),
+          store: tokenStore,
+          staticTokenConfigured: (syncToken?.trim() ?? '').length > 0,
+          rateLimiter: limiter,
+          trustedProxies
+        })
+      );
+    }
     app.route(
       '/api/sync',
       createNativeSyncApp({
         workspaceRoot: store.workspaceRoot,
-        ...(syncToken === undefined ? {} : { token: syncToken })
+        ...(syncToken === undefined ? {} : { staticToken: syncToken }),
+        ...(tokenStore === undefined ? {} : { tokenStore }),
+        rateLimiter: limiter,
+        trustedProxies,
+        ...(now === undefined ? {} : { now })
       })
     );
   }

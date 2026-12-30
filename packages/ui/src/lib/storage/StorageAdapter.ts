@@ -1,9 +1,12 @@
 import type {
   BackupImportMode,
   BackupImportSummary,
+  CreateSyncTokenRequest,
+  CreateSyncTokenResponse,
   HealthResponse,
   StorageEntry,
-  StorageErrorCode
+  StorageErrorCode,
+  SyncTokenListResponse
 } from '@nebula/shared';
 
 export interface BackupDownload {
@@ -39,6 +42,12 @@ export interface StorageAdapter {
   exportBackup(): Promise<BackupDownload>;
   /** Envia um ZIP de backup validado pelo servidor no modo indicado. */
   importBackup(archive: ArrayBuffer, mode: BackupImportMode): Promise<BackupImportSummary>;
+  /** Lista metadados mascarados dos tokens de sync (somente UI web autenticada). */
+  listSyncTokens(): Promise<SyncTokenListResponse>;
+  /** Cria um token; o valor bruto só aparece nesta resposta. */
+  createSyncToken(input: CreateSyncTokenRequest): Promise<CreateSyncTokenResponse>;
+  /** Revoga imediatamente um token de sync pelo identificador. */
+  revokeSyncToken(id: string): Promise<void>;
 }
 
 export class StorageError extends Error {

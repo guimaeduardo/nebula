@@ -38,7 +38,7 @@ The server binds to `0.0.0.0:8787` inside the container. Publish it only through
    chmod 600 .env
    ```
 
-   At minimum, confirm `NEBULA_WORKSPACE`, `PUID`, `PGID`, and `NEBULA_PROXY_NETWORK`. Set `NEBULA_AUTH_TOKEN` if the proxy does not already enforce authentication.
+   At minimum, confirm `NEBULA_WORKSPACE`, `PUID`, `PGID`, and `NEBULA_PROXY_NETWORK`. Set `NEBULA_AUTH_TOKEN` if the proxy does not already enforce authentication, or if you want to manage sync tokens in **Settings → Sync Tokens**. Optionally set `NEBULA_TRUSTED_PROXIES` to the proxy IP/CIDR so rate limiting can distinguish clients through `X-Forwarded-For`.
 
 4. Pull the published image and start the service:
 
@@ -59,7 +59,7 @@ The Compose file intentionally has no `ports:` section. The service is reachable
 - The container runs as numeric UID/GID `1000:1000` by default. Compose overrides this with `${PUID:-1000}:${PGID:-1000}`.
 - There is no root entrypoint and no runtime `chown`/`chmod` step. The image never changes ownership of mounted files.
 - The root filesystem is read-only. `/workspace` is the persistent writable volume and `/tmp` is a temporary in-memory filesystem.
-- Sync metadata is written by the server to `/workspace/.nebula/`. It is not user content and is hidden from the file API. It is included automatically when the workspace is backed up.
+- Sync metadata is written by the server to `/workspace/.nebula/`. It is not user content and is hidden from the file API. Hashed sync tokens and their metadata live in `/workspace/.nebula/sync-tokens.json`, so they survive container recreation with the workspace volume and are excluded from workspace ZIP exports.
 - `/api/health` is public, returns only status/mode/workspace label, and is used by the container healthcheck.
 
 ## UID/GID and workspace ownership
@@ -123,7 +123,7 @@ The following move unchanged:
 
 Browser-local state does not migrate and is not required. In particular, `localStorage['nebula.theme']` is only a pre-render theme cache; the authoritative theme, language, active project and Pomodoro preferences are in workspace `settings.json`. Sidebar state is transient.
 
-Do not point Desktop and the Docker server at the same live directory and write from both. After migration, the server is the single writer. The Tauri desktop app supports optional, manual native sync to the server from the TopBar sync dialog when `NEBULA_SYNC_TOKEN` is configured; Automatic background sync and Android sync are not part of v0.1.6, and sync is not required for this migration.
+Do not point Desktop and the Docker server at the same live directory and write from both. After migration, the server is the single writer. The Tauri desktop app supports optional, manual native sync to the server from the TopBar sync dialog using a token created in **Settings → Sync Tokens** or the static `NEBULA_SYNC_TOKEN`; automatic background sync and Android sync are not part of v0.1.6, and sync is not required for this migration.
 
 ## Authentication and reverse proxy
 
@@ -139,6 +139,14 @@ When set:
 - Use a long random value, for example `openssl rand -hex 32`, and put it in `deploy/.env` with owner-only permissions.
 
 Browser Basic credentials and bearer tokens are not written to the workspace. The token must never be baked into the frontend build or passed in a URL query string.
+
+### Sync token management
+
+**Settings → Sync Tokens** creates manual tokens for native sync. The raw token is returned only once; only its SHA-256 hash, prefix, label and usage timestamps are stored in `.nebula/sync-tokens.json`. Revoking a token removes it immediately, and a static `NEBULA_SYNC_TOKEN` remains supported alongside stored tokens.
+
+Management endpoints require `NEBULA_AUTH_TOKEN` and never accept a sync token as administrator credentials. If `NEBULA_AUTH_TOKEN` is empty, management fails closed with `403` even when Nginx Proxy Manager or another proxy authenticates the browser. To use this panel with outer proxy authentication, configure `NEBULA_AUTH_TOKEN` as well (which may add a second browser prompt).
+
+Failed administrative and sync authentication attempts are rate-limited per client, and authenticated sync traffic has a separate per-token limit. Counters live in server memory and reset when the container restarts. Behind a reverse proxy, set `NEBULA_TRUSTED_PROXIES` to the proxy's container IP or network CIDR, for example `172.18.0.0/16`; do not trust a broader range than the proxy network. Without it, all proxied clients share the proxy's rate-limit bucket. Use HTTPS or Tailscale so tokens are not sent in clear text.
 
 ### Nginx Proxy Manager
 

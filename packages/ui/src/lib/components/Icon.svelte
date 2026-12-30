@@ -28,6 +28,7 @@
     | 'x'
     | 'link'
     | 'check'
+    | 'copy'
     | 'refresh'
     | 'rotate-ccw'
     | 'warning'
@@ -145,6 +146,9 @@
     <path d="M13.5 10.5a4.5 4.5 0 0 0-6.4-.4l-2.4 2.4a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4" />
   {:else if name === 'check'}
     <path d="m5 12.5 4.5 4.5L19 7" />
+  {:else if name === 'copy'}
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
   {:else if name === 'refresh'}
     <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
     <path d="M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16" />

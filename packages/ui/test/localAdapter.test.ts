@@ -143,3 +143,50 @@ test('LocalAdapter exporta e importa backup usando o token e a rota correta', as
     }
   ]);
 });
+
+test('LocalAdapter gerencia tokens de sync apenas pelas rotas administrativas', async () => {
+  const calls: { url: string; method: string; body: string | null }[] = [];
+  const metadata = {
+    id: '0123456789abcdef0123456789abcdef',
+    label: 'Notebook',
+    prefix: 'nbs_12345678',
+    createdAt: '2026-12-30T12:00:00.000Z',
+    lastUsedAt: null,
+    expiresAt: null
+  };
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? 'GET';
+    calls.push({ url, method, body: typeof init?.body === 'string' ? init.body : null });
+    if (method === 'DELETE') {
+      return new Response(null, { status: 204 });
+    }
+    if (method === 'POST') {
+      return new Response(JSON.stringify({ token: 'nbs_segredo', syncToken: metadata }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    return new Response(
+      JSON.stringify({ tokens: [metadata], staticTokenConfigured: true }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  const adapter = new LocalAdapter('/api', { fetch: fakeFetch });
+  const list = await adapter.listSyncTokens();
+  const created = await adapter.createSyncToken({ label: 'Notebook' });
+  await adapter.revokeSyncToken(metadata.id);
+
+  assert.equal(list.staticTokenConfigured, true);
+  assert.equal(created.token, 'nbs_segredo');
+  assert.deepEqual(calls, [
+    { url: '/api/sync/tokens', method: 'GET', body: null },
+    {
+      url: '/api/sync/tokens',
+      method: 'POST',
+      body: JSON.stringify({ label: 'Notebook' })
+    },
+    { url: `/api/sync/tokens/${metadata.id}`, method: 'DELETE', body: null }
+  ]);
+});

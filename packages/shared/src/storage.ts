@@ -33,8 +33,10 @@ export const STORAGE_ERROR_CODES = [
   'invalid_request',
   'not_found',
   'conflict',
+  'forbidden',
   'unauthorized',
   'payload_too_large',
+  'rate_limited',
   'internal',
   'unavailable',
   'invalid_json'

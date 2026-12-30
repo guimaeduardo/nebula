@@ -14,6 +14,7 @@
     onToggleRight: () => void;
     onOpenSearch: () => void;
     onOpenBackup: () => void;
+    onOpenSettings: () => void;
     onOpenSync: () => void;
   }
 
@@ -24,6 +25,7 @@
     onToggleRight,
     onOpenSearch,
     onOpenBackup,
+    onOpenSettings,
     onOpenSync
   }: Props = $props();
 
@@ -78,6 +80,7 @@
   );
 
   const syncAvailable = $derived(isTauriRuntime() && backupAvailable);
+  const settingsAvailable = $derived(!isTauriRuntime() && backupAvailable);
 
   const showThemeSelector = $derived(
     workspace.phase === 'ready' || workspace.phase === 'picker'
@@ -149,6 +152,18 @@
         onclick={onOpenSync}
       >
         <Icon name="refresh" />
+      </button>
+    {/if}
+
+    {#if settingsAvailable}
+      <button
+        type="button"
+        class="icon-button"
+        title={t.settings.open}
+        aria-label={t.settings.open}
+        onclick={onOpenSettings}
+      >
+        <Icon name="sliders" />
       </button>
     {/if}
 
