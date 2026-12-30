@@ -41,9 +41,9 @@ Nebula v0.1.9 is a security-focused, local-first workspace for personal and prof
 
 ## What's new in v0.1.9
 
-- **First-run admin setup** — Fresh self-hosted installs create an administrator account directly in the web UI. Credentials are stored as a salted scrypt hash in `.nebula/admin.json`.
-- **Web session login** — A native dark/Nord login screen replaces browser Basic Auth popups. Sessions use `HttpOnly; SameSite=Lax` cookies and a Sign out action is available in Settings.
-- **Optional token override** — `NEBULA_AUTH_TOKEN` remains available as a Bearer override for automation and recovery, but is no longer required for fresh installs. Sync-token management continues to reject `nbs_*` tokens as administrator credentials.
+- **Unified durable tombstones** — Web/API deletions, project deletions, rename sources, and native sync now share the same tombstone store in `.nebula/`, so deletions propagate consistently and re-creating a file cancels its tombstone.
+- **Content-based deletion reconciliation** — Desktop sync compares file hashes against the sync base instead of relying on timestamps: unchanged synced files are deleted locally, while unsynced edits and local-only notes are preserved and uploaded.
+- **Legacy-safe behavior** — Missing remote files without a tombstone are skipped with the sync base intact; files deleted by older servers remain local until deleted again from the web UI or desktop.
 
 ## Getting Started
 

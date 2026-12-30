@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="meta.title">Nebula v0.1.9 — Local-first desktop workspace</title>
-  <meta name="description" content="Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.9 adds first-run admin setup and web session login, alongside secure Sync Token management, self-hosted Docker, ZIP backups, and optional native sync to your own server." data-i18n-content="meta.description">
+  <meta name="description" content="Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.9 adds unified durable tombstones for web/native sync and content-based deletion reconciliation, alongside first-run admin setup, web session login, secure Sync Token management, self-hosted Docker, ZIP backups, and optional native sync to your own server." data-i18n-content="meta.description">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" id="meta-theme-color" content="#0c0b11">
   <meta property="og:type" content="website">
@@ -3045,7 +3045,7 @@
             <p data-i18n="v015.dockerText">Run Nebula as a lightweight container on your homelab, local network, or VPS and use it entirely in the browser. Your workspace stays in a persistent volume you control; no desktop app is required.</p>
             <ul class="pillar-list">
               <li><code>NEBULA_WORKSPACE</code><span data-i18n="v015.dockerPoint1">persistent workspace volume at /workspace</span></li>
-              <li><span data-i18n="v015.dockerPoint2">Same UI in the browser, with optional token auth</span></li>
+              <li><span data-i18n="v015.dockerPoint2">Same UI in the browser, secured by first-run admin login and sessions</span></li>
               <li><span data-i18n="v015.dockerPoint3">Ready for Nginx Proxy Manager or Tailscale; ZIP backups download in the browser</span></li>
             </ul>
             <a class="pillar-link" href="https://github.com/guimaeduardo/nebula/blob/master/docs/self-hosting.md" target="_blank" rel="noopener noreferrer">
@@ -3309,7 +3309,7 @@
       var I18N = {
         'en': {
           'meta.title': 'Nebula v0.1.9 — Local-first desktop workspace',
-          'meta.description': 'Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.9 adds first-run admin setup and web session login, alongside secure Sync Token management, self-hosted Docker, ZIP backups, and optional native sync to your own server.',
+          'meta.description': 'Nebula is a local-first desktop workspace built with Tauri and Svelte. It combines Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and a Pomodoro timer, with notes and workspace data stored as plain files on disk. v0.1.9 adds unified durable tombstones for web/native sync and content-based deletion reconciliation, alongside first-run admin setup, web session login, secure Sync Token management, self-hosted Docker, ZIP backups, and optional native sync to your own server.',
           'meta.ogDescription': 'A Tauri + Svelte desktop workspace for Markdown notes, Kanban boards, visual canvases, a calendar, a node graph, and Pomodoro. Plain .md and .json files on disk, with optional self-hosted Docker, ZIP backups, and native sync.',
           'skip': 'Skip to content',
           'header.brandAria': 'Nebula — back to top',
@@ -3365,7 +3365,7 @@
           'v015.dockerPill': 'Docker',
           'v015.dockerText': 'Run Nebula as a lightweight container on your homelab, local network, or VPS and use it entirely in the browser. Your workspace stays in a persistent volume you control; no desktop app is required.',
           'v015.dockerPoint1': 'persistent workspace volume at /workspace',
-          'v015.dockerPoint2': 'Same UI in the browser, with optional token auth',
+          'v015.dockerPoint2': 'Same UI in the browser, secured by first-run admin login and sessions',
           'v015.dockerPoint3': 'Ready for Nginx Proxy Manager or Tailscale; ZIP backups download in the browser',
           'v015.dockerLink': 'Self-hosting guide',
           'v015.syncOverline': 'Both, on your terms',
@@ -3518,7 +3518,7 @@
         },
         'pt-BR': {
           'meta.title': 'Nebula v0.1.9 — Workspace desktop local-first',
-          'meta.description': 'O Nebula é um workspace desktop local-first criado com Tauri e Svelte. Combina notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e timer Pomodoro, com notas e dados do workspace salvos como arquivos simples em disco. A v0.1.9 adiciona configuração inicial de administrador e login por sessão na web, além de gerenciamento seguro de tokens de sincronização, Docker auto-hospedado, backups ZIP e sincronização nativa opcional com o seu próprio servidor.',
+          'meta.description': 'O Nebula é um workspace desktop local-first criado com Tauri e Svelte. Combina notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e timer Pomodoro, com notas e dados do workspace salvos como arquivos simples em disco. A v0.1.9 adiciona tombstones duráveis unificados para sincronização web/nativa e reconciliação de exclusões baseada em conteúdo, além de configuração inicial de administrador, login por sessão na web, gerenciamento seguro de tokens de sincronização, Docker auto-hospedado, backups ZIP e sincronização nativa opcional com o seu próprio servidor.',
           'meta.ogDescription': 'Um workspace desktop Tauri + Svelte para notas Markdown, quadros Kanban, canvas visuais, calendário, grafo de nós e Pomodoro. Arquivos .md e .json simples em disco, com Docker auto-hospedado, backups ZIP e sincronização nativa opcionais.',
           'skip': 'Ir para o conteúdo',
           'header.brandAria': 'Nebula — voltar ao topo',
@@ -3574,7 +3574,7 @@
           'v015.dockerPill': 'Docker',
           'v015.dockerText': 'Rode o Nebula como um container leve em seu homelab, rede local ou VPS e use tudo pelo navegador. Seu workspace fica em um volume persistente sob seu controle; nenhum app desktop é necessário.',
           'v015.dockerPoint1': 'volume persistente do workspace em /workspace',
-          'v015.dockerPoint2': 'A mesma interface no navegador, com autenticação opcional por token',
+          'v015.dockerPoint2': 'A mesma interface no navegador, protegida por login de administrador inicial e sessões',
           'v015.dockerPoint3': 'Pronto para Nginx Proxy Manager ou Tailscale; backups ZIP baixam pelo navegador',
           'v015.dockerLink': 'Guia de auto-hospedagem',
           'v015.syncOverline': 'Os dois, do seu jeito',
