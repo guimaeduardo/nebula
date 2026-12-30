@@ -123,7 +123,7 @@ The following move unchanged:
 
 Browser-local state does not migrate and is not required. In particular, `localStorage['nebula.theme']` is only a pre-render theme cache; the authoritative theme, language, active project and Pomodoro preferences are in workspace `settings.json`. Sidebar state is transient.
 
-Do not point Desktop and the Docker server at the same live directory and write from both. After migration, the server is the single writer. The Tauri desktop app supports optional, manual native sync to the server from the TopBar sync dialog using a token created in **Settings → Sync Tokens** or the static `NEBULA_SYNC_TOKEN`; automatic background sync and Android sync are not part of v0.1.7, and sync is not required for this migration.
+Do not point Desktop and the Docker server at the same live directory and write from both. After migration, the server is the single writer. The Tauri desktop app supports optional, manual native sync to the server from the TopBar sync dialog using a token created in **Settings → Sync Tokens** or the static `NEBULA_SYNC_TOKEN`; automatic background sync and Android sync are not part of v0.1.8, and sync is not required for this migration.
 
 ## Authentication and reverse proxy
 
@@ -177,7 +177,7 @@ Images are published as:
 
 ```text
 ghcr.io/guimaeduardo/nebula:latest
-ghcr.io/guimaeduardo/nebula:0.1.7
+ghcr.io/guimaeduardo/nebula:0.1.8
 ghcr.io/guimaeduardo/nebula:0.1
 ```
 
@@ -186,7 +186,7 @@ An exact `X.Y.Z` tag identifies that release, `X.Y` moves to the newest compatib
 Pin `NEBULA_VERSION` in `deploy/.env` for reproducible deployments:
 
 ```dotenv
-NEBULA_VERSION=0.1.7
+NEBULA_VERSION=0.1.8
 ```
 
 To update:
@@ -194,7 +194,7 @@ To update:
 1. Change `NEBULA_VERSION` to the desired published version. Check available tags on the GitHub Container Registry package page or run:
 
    ```bash
-   docker pull ghcr.io/guimaeduardo/nebula:0.1.7
+   docker pull ghcr.io/guimaeduardo/nebula:0.1.8
    ```
 
 2. Pull and recreate only the Nebula service:

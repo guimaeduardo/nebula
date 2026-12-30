@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://guimaeduardo.github.io/nebula/">
-    <img src="https://img.shields.io/badge/Website-Nebula_v0.1.7-31B5EB?style=for-the-badge&labelColor=0c0b11&logoColor=white" alt="Nebula website — v0.1.7" />
+    <img src="https://img.shields.io/badge/Website-Nebula_v0.1.8-31B5EB?style=for-the-badge&labelColor=0c0b11&logoColor=white" alt="Nebula website — v0.1.8" />
   </a>
 </p>
 
@@ -13,7 +13,7 @@
   <a href="https://github.com/guimaeduardo/nebula/releases/latest">Download</a> •
   <a href="#what-is-nebula">What is Nebula?</a> •
   <a href="#features">Features</a> •
-  <a href="#whats-new-in-v017">What's new</a> •
+  <a href="#whats-new-in-v018">What's new</a> •
   <a href="#optional-self-hosting-docker">Self-Hosting (Optional)</a> •
   <a href="#backup">Backup</a> •
   <a href="#native-sync">Native Sync (Optional)</a> •
@@ -24,7 +24,7 @@
 
 ## What is Nebula?
 
-Nebula v0.1.7 is a security-focused, local-first workspace for personal and professional organization and planning. It is straightforward and distraction-free, giving you the tools you need to manage your work and ideas without unnecessary clutter — while keeping your notes and workspace data as plain `.md` and `.json` files on disk. You can use the desktop app on its own, run the Docker web version on its own, or combine both with optional Native Sync — Docker is never required.
+Nebula v0.1.8 is a security-focused, local-first workspace for personal and professional organization and planning. It is straightforward and distraction-free, giving you the tools you need to manage your work and ideas without unnecessary clutter — while keeping your notes and workspace data as plain `.md` and `.json` files on disk. You can use the desktop app on its own, run the Docker web version on its own, or combine both with optional Native Sync — Docker is never required.
 
 ## Features
 
@@ -39,18 +39,18 @@ Nebula v0.1.7 is a security-focused, local-first workspace for personal and prof
 - **Portable ZIP Backups** — Export and import your workspace from the app, in every mode.
 - **Optional Native Sync** — Manually sync the desktop app with your own server, explicitly and on demand.
 
-## What's new in v0.1.7
+## What's new in v0.1.8
 
-- **Secure Sync Tokens** — Create, copy once, and revoke sync tokens from **Settings → Sync Tokens**. Only cryptographic hashes and metadata are stored on the server, and the static `NEBULA_SYNC_TOKEN` remains supported.
-- **Admin-protected management** — First-run admin setup and web sessions protect Settings, and token management never accepts a sync token as administrator credentials. `NEBULA_AUTH_TOKEN` remains an optional Bearer override for automation and recovery.
-- **Rate limiting** — Failed authentication attempts and sync traffic are rate-limited, with a separate per-token limit for authenticated sync requests.
+- **First-run admin setup** — Fresh self-hosted installs create an administrator account directly in the web UI. Credentials are stored as a salted scrypt hash in `.nebula/admin.json`.
+- **Web session login** — A native dark/Nord login screen replaces browser Basic Auth popups. Sessions use `HttpOnly; SameSite=Lax` cookies and a Sign out action is available in Settings.
+- **Optional token override** — `NEBULA_AUTH_TOKEN` remains available as a Bearer override for automation and recovery, but is no longer required for fresh installs. Sync-token management continues to reject `nbs_*` tokens as administrator credentials.
 
 ## Getting Started
 
-1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page, or open the [v0.1.7 release](https://github.com/guimaeduardo/nebula/releases/tag/v0.1.7).
+1. Go to the [Releases](https://github.com/guimaeduardo/nebula/releases/latest) page, or open the [v0.1.8 release](https://github.com/guimaeduardo/nebula/releases/tag/v0.1.8).
 2. Download the package for your system:
    - **Linux** — `.AppImage`, `.deb`, or `.rpm`, with SHA-256 checksums in `SHA256SUMS.txt`.
-   - **Windows (x64)** — the NSIS installer (for example `Nebula_0.1.7_x64-setup.exe`), with its SHA-256 checksum in `SHA256SUMS-windows.txt`.
+   - **Windows (x64)** — the NSIS installer (for example `Nebula_0.1.8_x64-setup.exe`), with its SHA-256 checksum in `SHA256SUMS-windows.txt`.
 3. Run the app or installer and start organizing.
 
 - If you use the `.AppImage`, make sure it is marked as executable before launching it.
@@ -60,7 +60,7 @@ Nebula v0.1.7 is a security-focused, local-first workspace for personal and prof
 
 ## Optional Self-Hosting (Docker)
 
-Docker self-hosting is completely optional and independent of the desktop app. If you prefer a browser-only workspace, Nebula can run as a Docker web server on a home server, local network, or VPS behind Nginx Proxy Manager, Tailscale, or another private TLS proxy. The image is published to GHCR (`ghcr.io/guimaeduardo/nebula:0.1.7`, plus `0.1` and `latest` tags) and mounts an ordinary workspace directory as a persistent volume.
+Docker self-hosting is completely optional and independent of the desktop app. If you prefer a browser-only workspace, Nebula can run as a Docker web server on a home server, local network, or VPS behind Nginx Proxy Manager, Tailscale, or another private TLS proxy. The image is published to GHCR (`ghcr.io/guimaeduardo/nebula:0.1.8`, plus `0.1` and `latest` tags) and mounts an ordinary workspace directory as a persistent volume.
 
 Quick start from the repository's `deploy/` directory:
 
@@ -85,7 +85,7 @@ docker compose --env-file .env ps
 Edit `deploy/.env` before starting:
 
 ```dotenv
-NEBULA_VERSION=0.1.7
+NEBULA_VERSION=0.1.8
 PUID=1000
 PGID=1000
 NEBULA_WORKSPACE=/srv/nebula/workspace
@@ -123,7 +123,7 @@ The **Backup** dialog in the TopBar exports the workspace as `nebula-backup-YYYY
 
 ## Optional Native Sync (Desktop ↔ Server)
 
-Native sync is **optional, manual, and explicit** — there is no automatic background sync in v0.1.7, and you only need it if you choose to combine the desktop app with your own server. It is available only in the Tauri desktop app; the Docker/web server is the sync endpoint.
+Native sync is **optional, manual, and explicit** — there is no automatic background sync in v0.1.8, and you only need it if you choose to combine the desktop app with your own server. It is available only in the Tauri desktop app; the Docker/web server is the sync endpoint.
 
 1. Open the web UI, create the administrator account on first run, then sign in and open **Settings → Sync Tokens** to create a labelled token. Copy the value when it is revealed; it is shown only once. A static `NEBULA_SYNC_TOKEN` still works if you prefer environment-managed credentials.
 2. In the Nebula desktop app, click the TopBar sync button to open `NativeSyncDialog`.
