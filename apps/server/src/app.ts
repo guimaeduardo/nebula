@@ -14,11 +14,15 @@ import {
   type ServerMode,
   type WriteFileRequest
 } from '@nebula/shared';
-import { hasValidBearerToken, hasValidWebAuthorization } from './auth';
+import { AdminCredentialStore } from './admin-credentials';
+import { hasValidBearerToken } from './auth';
+import { createAuthApp } from './auth/routes';
+import { AuthService } from './auth-service';
 import { createWorkspaceBackup, restoreWorkspaceBackup } from './backup';
 import { resolveClientKey } from './client-key';
 import { WorkspaceError } from './errors';
 import type { FileStore } from './file-store';
+import { hasAllowedOrigin } from './http-security';
 import { createNativeSyncApp } from './native-sync/routes';
 import { RATE_LIMIT_RULES, RateLimiter } from './rate-limit';
 import { createStaticUiHandler } from './static-ui';
@@ -43,8 +47,10 @@ export interface AppOptions {
   accessToken?: string;
   /** Origens de navegador permitidas no modo desktop (ex.: tauri://localhost). */
   allowedOrigins?: readonly string[];
-  /** Modo web: token opcional aceito como Bearer ou senha HTTP Basic. */
+  /** Override opcional (NEBULA_AUTH_TOKEN) aceito como Bearer em automação/recuperação. */
   authToken?: string;
+  /** Credenciais administrativas persistentes; ausente usa um store vazio em memória. */
+  adminStore?: AdminCredentialStore;
   /** Token estático legado do sync nativo; continua aceito junto aos hashes. */
   syncToken?: string;
   /** Store de tokens com hash; ausente desabilita apenas os tokens armazenados. */
@@ -98,6 +104,7 @@ export function createApp({
   accessToken,
   allowedOrigins = [],
   authToken,
+  adminStore,
   syncToken,
   tokenStore,
   rateLimiter,
@@ -109,7 +116,11 @@ export function createApp({
   const desktopToken = accessToken?.trim() ?? '';
   const desktopMode = desktopToken.length > 0;
   const serverMode: ServerMode = mode ?? (desktopMode ? 'desktop' : 'web');
-  const webToken = desktopMode ? '' : authToken?.trim() ?? '';
+  const auth = new AuthService({
+    store: adminStore ?? AdminCredentialStore.inMemory(now),
+    ...(authToken === undefined ? {} : { overrideToken: authToken }),
+    ...(now === undefined ? {} : { now })
+  });
   const publicWorkspaceLabel = resolvePublicWorkspaceLabel(workspaceLabel, store.workspaceRoot);
   const allowedOriginSet = new Set(allowedOrigins.map((origin) => origin.trim()).filter(Boolean));
 
@@ -195,15 +206,25 @@ export function createApp({
 
       await next();
     });
-  } else if (webToken.length > 0) {
+  } else {
     app.use('/api/*', async (context, next) => {
+      const path = context.req.path;
       if (
-        context.req.path === '/api/health' ||
-        context.req.path === '/api/sync' ||
-        context.req.path.startsWith('/api/sync/')
+        path === '/api/health' ||
+        path === '/api/auth' ||
+        path.startsWith('/api/auth/') ||
+        path === '/api/sync' ||
+        path.startsWith('/api/sync/')
       ) {
         await next();
         return;
+      }
+      const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(context.req.method);
+      if (mutation && !hasAllowedOrigin(context, trustedProxies)) {
+        const body: ApiErrorBody = {
+          error: { code: 'forbidden', message: 'Origem não permitida para alterar o workspace.' }
+        };
+        return context.json(body, 403);
       }
       const clientKey = resolveClientKey(context, trustedProxies);
       const failureKey = `admin-auth-failure:${clientKey}`;
@@ -215,19 +236,25 @@ export function createApp({
         };
         return context.json(body, 429);
       }
-      if (!hasValidWebAuthorization(context.req.header('Authorization'), webToken)) {
+      if (auth.authenticate(context) === null) {
         limiter.consume(failureKey, RATE_LIMIT_RULES.adminAuthFailure);
-        context.header('WWW-Authenticate', 'Basic realm="Nebula", charset="UTF-8"');
         const body: ApiErrorBody = {
           error: {
             code: 'unauthorized',
-            message: 'Autenticação necessária para acessar o workspace do Nebula.'
+            message: 'Sessão administrativa ausente ou inválida. Entre para continuar.'
           }
         };
         return context.json(body, 401);
       }
       await next();
     });
+  }
+
+  if (!desktopMode) {
+    app.route(
+      '/api/auth',
+      createAuthApp({ auth, rateLimiter: limiter, trustedProxies })
+    );
   }
 
   app.get('/api/health', (context) => {
@@ -410,7 +437,7 @@ export function createApp({
       app.route(
         '/api/sync/tokens',
         createSyncTokenAdminApp({
-          ...(webToken.length === 0 ? {} : { adminToken: webToken }),
+          auth,
           store: tokenStore,
           staticTokenConfigured: (syncToken?.trim() ?? '').length > 0,
           rateLimiter: limiter,

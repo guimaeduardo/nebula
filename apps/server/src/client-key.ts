@@ -91,6 +91,20 @@ function isTrusted(address: string, proxies: readonly ParsedProxy[]): boolean {
   return false;
 }
 
+export function isTrustedProxyRequest(
+  context: Context,
+  trustedProxies: readonly string[] = []
+): boolean {
+  const remote = remoteAddress(context);
+  if (remote === null) {
+    return false;
+  }
+  const proxies = trustedProxies
+    .map(parseTrustedProxy)
+    .filter((proxy): proxy is ParsedProxy => proxy !== null);
+  return isTrusted(normalizeAddress(remote), proxies);
+}
+
 function remoteAddress(context: Context): string | null {
   try {
     const address = getConnInfo(context).remote.address;

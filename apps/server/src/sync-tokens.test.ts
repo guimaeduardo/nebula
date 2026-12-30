@@ -120,7 +120,7 @@ function sha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-test('gestão de tokens falha fechada quando NEBULA_AUTH_TOKEN não está configurado', async (t) => {
+test('gestão de tokens falha fechada sem sessão ou override configurado', async (t) => {
   const { app } = await createFixture(t, { syncToken: 'legacy-token' });
   const list = await app.request('/api/sync/tokens');
   const create = await app.request('/api/sync/tokens', {
@@ -132,27 +132,28 @@ test('gestão de tokens falha fechada quando NEBULA_AUTH_TOKEN não está config
     method: 'DELETE'
   });
 
-  assert.equal(list.status, 403);
-  assert.equal(create.status, 403);
-  assert.equal(revoke.status, 403);
-  assert.equal(((await list.json()) as { error: { code: string } }).error.code, 'forbidden');
+  assert.equal(list.status, 401);
+  assert.equal(create.status, 401);
+  assert.equal(revoke.status, 401);
+  assert.equal(list.headers.get('WWW-Authenticate'), null);
+  assert.equal(((await list.json()) as { error: { code: string } }).error.code, 'unauthorized');
 });
 
-test('exige credencial administrativa e nunca aceita um token de sync nelas', async (t) => {
+test('exige sessão ou Bearer de override e nunca aceita um token de sync nelas', async (t) => {
   const admin = 'admin-secret';
   const { app } = await createFixture(t, { authToken: admin });
 
   const missing = await app.request('/api/sync/tokens');
   assert.equal(missing.status, 401);
-  assert.match(missing.headers.get('WWW-Authenticate') ?? '', /^Basic realm="Nebula Admin"/);
+  assert.equal(missing.headers.get('WWW-Authenticate'), null);
 
   const invalid = await app.request('/api/sync/tokens', {
-    headers: basicAdminHeaders('errada')
+    headers: adminHeaders('errada')
   });
   assert.equal(invalid.status, 401);
 
   const basic = await app.request('/api/sync/tokens', { headers: basicAdminHeaders(admin) });
-  assert.equal(basic.status, 200);
+  assert.equal(basic.status, 401);
   const bearer = await listTokens(app, admin);
   assert.equal(bearer.status, 200);
 

@@ -2,7 +2,9 @@
   import '#lib/themes/themes.css';
   import '../app.css';
   import type { LayoutProps } from './$types';
-  import { createStorageAdapter, setStorageAdapter } from '#lib/storage/index.ts';
+  import { AuthController } from '#lib/auth/AuthController.svelte.ts';
+  import { setAuthController } from '#lib/auth/context.ts';
+  import { createStorageAdapter, isTauriRuntime, setStorageAdapter } from '#lib/storage/index.ts';
   import { initTheme } from '#lib/themes/theme.svelte.ts';
   import { WorkspaceController } from '#lib/workspace/workspace.svelte.ts';
   import { setWorkspaceController } from '#lib/workspace/context.ts';
@@ -14,7 +16,17 @@
   setStorageAdapter(storage);
   const workspace = new WorkspaceController(storage);
   setWorkspaceController(workspace);
-  void workspace.boot();
+  const auth = new AuthController(storage, {
+    onReady: () => void workspace.boot(),
+    onLoggedOut: () => window.location.reload()
+  });
+  setAuthController(auth);
+  if (isTauriRuntime()) {
+    auth.phase = 'ready';
+    void workspace.boot();
+  } else {
+    void auth.init();
+  }
 </script>
 
 <svelte:head>

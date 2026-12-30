@@ -48,6 +48,13 @@ export {
   type SyncTombstone,
   type WriteFileRequest
 } from './storage';
+export type {
+  AuthMode,
+  AuthSessionResponse,
+  AuthStatusResponse,
+  LoginRequest,
+  SetupAdminRequest
+} from './auth';
 export {
   SYNC_TOKEN_LABEL_MAX_LENGTH,
   SYNC_TOKEN_MAX_COUNT,

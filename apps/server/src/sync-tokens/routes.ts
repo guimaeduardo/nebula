@@ -2,9 +2,10 @@ import type { ApiErrorBody, CreateSyncTokenResponse } from '@nebula/shared';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { digestSecret, hasValidWebAuthorization } from '../auth';
+import type { AuthService } from '../auth-service';
 import { resolveClientKey } from '../client-key';
 import { WorkspaceError } from '../errors';
+import { hasAllowedOrigin } from '../http-security';
 import { RATE_LIMIT_RULES, type RateLimiter } from '../rate-limit';
 import { SyncTokenStoreError, type SyncTokenStore } from './store';
 
@@ -12,8 +13,8 @@ const CREATE_BODY_LIMIT = 4096;
 const TOKEN_ID_PATTERN = /^[a-f0-9]{32}$/;
 
 export interface SyncTokenAdminAppOptions {
-  /** NEBULA_AUTH_TOKEN: única credencial administrativa aceita nestas rotas. */
-  adminToken?: string;
+  /** Sessão administrativa ou Bearer de override; tokens nbs_* nunca são aceitos aqui. */
+  auth: AuthService;
   store: SyncTokenStore;
   staticTokenConfigured: boolean;
   rateLimiter: RateLimiter;
@@ -30,20 +31,6 @@ function rateLimited(context: Context, retryAfterSeconds: number): Response {
     errorBody('rate_limited', 'Muitas tentativas. Aguarde antes de tentar novamente.'),
     429
   );
-}
-
-function hasSameOrigin(context: Context): boolean {
-  const origin = context.req.header('Origin');
-  if (origin === undefined || origin === '') {
-    return true;
-  }
-  try {
-    // Atrás de um proxy que termina TLS, o servidor vê http:// enquanto o
-    // navegador envia Origin https://. O host precisa coincidir; o esquema não.
-    return new URL(origin).host.toLowerCase() === new URL(context.req.url).host.toLowerCase();
-  } catch {
-    return false;
-  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -73,23 +60,9 @@ function mapStoreError(error: unknown): never {
  */
 export function createSyncTokenAdminApp(options: SyncTokenAdminAppOptions): Hono {
   const app = new Hono();
-  const adminToken = options.adminToken?.trim() ?? '';
-  const adminFingerprint = adminToken.length > 0
-    ? digestSecret(adminToken).toString('hex')
-    : '';
   const trustedProxies = options.trustedProxies ?? [];
 
   app.use('*', async (context, next) => {
-    if (adminToken.length === 0) {
-      return context.json(
-        errorBody(
-          'forbidden',
-          'A gestão de tokens exige NEBULA_AUTH_TOKEN configurado no servidor.'
-        ),
-        403
-      );
-    }
-
     const clientKey = resolveClientKey(context, trustedProxies);
     const failureKey = `admin-auth-failure:${clientKey}`;
     const blocked = options.rateLimiter.peek(failureKey, RATE_LIMIT_RULES.adminAuthFailure);
@@ -97,17 +70,17 @@ export function createSyncTokenAdminApp(options: SyncTokenAdminAppOptions): Hono
       return rateLimited(context, blocked.retryAfterSeconds);
     }
 
-    if (!hasValidWebAuthorization(context.req.header('Authorization'), adminToken)) {
+    const principal = options.auth.authenticate(context);
+    if (principal === null) {
       options.rateLimiter.consume(failureKey, RATE_LIMIT_RULES.adminAuthFailure);
-      context.header('WWW-Authenticate', 'Basic realm="Nebula Admin", charset="UTF-8"');
       return context.json(
-        errorBody('unauthorized', 'Credenciais administrativas ausentes ou inválidas.'),
+        errorBody('unauthorized', 'Sessão administrativa ausente ou inválida.'),
         401
       );
     }
 
     const requestLimit = options.rateLimiter.consume(
-      `admin-request:${adminFingerprint}`,
+      `admin-request:${principal.key}`,
       RATE_LIMIT_RULES.adminRequest
     );
     if (!requestLimit.allowed) {
@@ -115,14 +88,14 @@ export function createSyncTokenAdminApp(options: SyncTokenAdminAppOptions): Hono
     }
 
     if (context.req.method !== 'GET' && context.req.method !== 'HEAD') {
-      if (!hasSameOrigin(context)) {
+      if (!hasAllowedOrigin(context, trustedProxies)) {
         return context.json(
           errorBody('forbidden', 'Origem não permitida para alterar tokens de sync.'),
           403
         );
       }
       const mutationLimit = options.rateLimiter.consume(
-        `admin-mutation:${adminFingerprint}`,
+        `admin-mutation:${principal.key}`,
         RATE_LIMIT_RULES.adminMutation
       );
       if (!mutationLimit.allowed) {

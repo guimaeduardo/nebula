@@ -42,7 +42,7 @@ Nebula v0.1.7 is a security-focused, local-first workspace for personal and prof
 ## What's new in v0.1.7
 
 - **Secure Sync Tokens** — Create, copy once, and revoke sync tokens from **Settings → Sync Tokens**. Only cryptographic hashes and metadata are stored on the server, and the static `NEBULA_SYNC_TOKEN` remains supported.
-- **Admin-protected management** — Token management requires `NEBULA_AUTH_TOKEN`, fails closed when it is not configured, and never accepts a sync token as administrator credentials.
+- **Admin-protected management** — First-run admin setup and web sessions protect Settings, and token management never accepts a sync token as administrator credentials. `NEBULA_AUTH_TOKEN` remains an optional Bearer override for automation and recovery.
 - **Rate limiting** — Failed authentication attempts and sync traffic are rate-limited, with a separate per-token limit for authenticated sync requests.
 
 ## Getting Started
@@ -97,7 +97,8 @@ NEBULA_PROXY_NETWORK=nebula-proxy
 ```
 
 - `NEBULA_WORKSPACE` is bind-mounted to `/workspace` inside the container. This persistent volume holds all notes, boards, calendar data, graph files, attachments, `settings.json`, and server sync metadata under `.nebula/`. It must be readable and writable by `PUID:PGID`.
-- `NEBULA_AUTH_TOKEN` is optional for the workspace API. Leave it empty only when access is already restricted to a trusted LAN, Tailscale, or an authenticating reverse proxy. Managing sync tokens from **Settings → Sync Tokens** also requires this token; without it the management endpoints fail closed with `403`. Use a long random value, for example from `openssl rand -hex 32`.
+- On first run, open the web UI and create the administrator account. Nebula stores its scrypt hash in `.nebula/admin.json` and keeps browser sessions in memory, so restarting the server requires signing in again.
+- `NEBULA_AUTH_TOKEN` is an optional Bearer override for automation and recovery; it is never required for a fresh install. When it is the only credential configured, the web UI explains that access is managed by the token. Use a long random value, for example from `openssl rand -hex 32`.
 - `NEBULA_SYNC_TOKEN` is an optional static token that enables native sync on `/api/sync/*` with `Authorization: Bearer <token>` or `X-Nebula-Token`. It remains supported alongside tokens created in the UI. When neither source has an active token, native sync returns `503`.
 - `NEBULA_TRUSTED_PROXIES` is an optional comma-separated list of proxy IPs or IPv4 CIDRs. Only connections from these proxies may supply `X-Forwarded-For` for rate limiting.
 - The container listens on `0.0.0.0:8787` internally and intentionally publishes no host port. Point your reverse proxy at `nebula:8787` on the shared proxy network; the filesystem is read-only except for `/workspace` and `/tmp`.
@@ -124,7 +125,7 @@ The **Backup** dialog in the TopBar exports the workspace as `nebula-backup-YYYY
 
 Native sync is **optional, manual, and explicit** — there is no automatic background sync in v0.1.7, and you only need it if you choose to combine the desktop app with your own server. It is available only in the Tauri desktop app; the Docker/web server is the sync endpoint.
 
-1. Set `NEBULA_AUTH_TOKEN` in your Docker server's `deploy/.env` and restart it, then open **Settings → Sync Tokens** in the web UI and create a labelled token. Copy the value when it is revealed; it is shown only once. A static `NEBULA_SYNC_TOKEN` still works if you prefer environment-managed credentials.
+1. Open the web UI, create the administrator account on first run, then sign in and open **Settings → Sync Tokens** to create a labelled token. Copy the value when it is revealed; it is shown only once. A static `NEBULA_SYNC_TOKEN` still works if you prefer environment-managed credentials.
 2. In the Nebula desktop app, click the TopBar sync button to open `NativeSyncDialog`.
 3. Enter your server URL (LAN, `.home`, Tailscale, or HTTPS reverse proxy) and the token, then save the configuration. The token is stored on the device outside the workspace files and is never written to logs or shown in errors.
 4. Use **Test connection**, **Preview (dry-run)**, or **Sync now**. Preview calculates the plan without changing any files; Sync now applies it inside the workspace lock.

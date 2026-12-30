@@ -38,7 +38,7 @@ The server binds to `0.0.0.0:8787` inside the container. Publish it only through
    chmod 600 .env
    ```
 
-   At minimum, confirm `NEBULA_WORKSPACE`, `PUID`, `PGID`, and `NEBULA_PROXY_NETWORK`. Set `NEBULA_AUTH_TOKEN` if the proxy does not already enforce authentication, or if you want to manage sync tokens in **Settings → Sync Tokens**. Optionally set `NEBULA_TRUSTED_PROXIES` to the proxy IP/CIDR so rate limiting can distinguish clients through `X-Forwarded-For`.
+   At minimum, confirm `NEBULA_WORKSPACE`, `PUID`, `PGID`, and `NEBULA_PROXY_NETWORK`. The first visit to the web UI creates the administrator account; `NEBULA_AUTH_TOKEN` is not required. Optionally set `NEBULA_TRUSTED_PROXIES` to the proxy IP/CIDR so rate limiting can distinguish clients through `X-Forwarded-For`.
 
 4. Pull the published image and start the service:
 
@@ -127,24 +127,19 @@ Do not point Desktop and the Docker server at the same live directory and write 
 
 ## Authentication and reverse proxy
 
-### Application token
+### First-run admin and sessions
 
-Leave `NEBULA_AUTH_TOKEN` empty to disable application-level authentication. This is appropriate only when access is already restricted to a trusted LAN, Tailscale, or an authenticating reverse proxy.
+A fresh web install requires no environment secret. The first visit shows **Create Admin Account**; the account is stored in `.nebula/admin.json` as a scrypt hash, never as plain text. Login creates an `HttpOnly; SameSite=Lax` session cookie, marked `Secure` over HTTPS or when `X-Forwarded-Proto: https` reaches the server. Sessions live in memory and are cleared by signing out or restarting the container.
 
-When set:
+`NEBULA_AUTH_TOKEN` is an optional Bearer override for automation and recovery. When it is configured without a local account, the web UI explains that token-managed access is active; creating the first account then requires sending that Bearer token to `/api/auth/setup` (or removing the override and restarting). The override is never needed for a fresh install and never replaces the stored admin password.
 
-- Native/API clients can send `Authorization: Bearer <token>`.
-- Browsers receive an HTTP Basic challenge and use any username with the token as the password.
-- `/api/health` remains unauthenticated for healthchecks.
-- Use a long random value, for example `openssl rand -hex 32`, and put it in `deploy/.env` with owner-only permissions.
-
-Browser Basic credentials and bearer tokens are not written to the workspace. The token must never be baked into the frontend build or passed in a URL query string.
+`/api/health` and `/api/auth/status` remain unauthenticated. Protected routes return `401` without a browser Basic Auth challenge. The token must never be baked into the frontend build or passed in a URL query string.
 
 ### Sync token management
 
 **Settings → Sync Tokens** creates manual tokens for native sync. The raw token is returned only once; only its SHA-256 hash, prefix, label and usage timestamps are stored in `.nebula/sync-tokens.json`. Revoking a token removes it immediately, and a static `NEBULA_SYNC_TOKEN` remains supported alongside stored tokens.
 
-Management endpoints require `NEBULA_AUTH_TOKEN` and never accept a sync token as administrator credentials. If `NEBULA_AUTH_TOKEN` is empty, management fails closed with `403` even when Nginx Proxy Manager or another proxy authenticates the browser. To use this panel with outer proxy authentication, configure `NEBULA_AUTH_TOKEN` as well (which may add a second browser prompt).
+Management endpoints accept the admin session cookie or the `NEBULA_AUTH_TOKEN` Bearer override and never accept a sync token as administrator credentials. Origin validation compares the public host, so reverse proxies such as `http://nebula.home` work without a special `/api/` Nginx location block. Failed login, setup and token-management authentication attempts are rate-limited.
 
 Failed administrative and sync authentication attempts are rate-limited per client, and authenticated sync traffic has a separate per-token limit. Counters live in server memory and reset when the container restarts. Behind a reverse proxy, set `NEBULA_TRUSTED_PROXIES` to the proxy's container IP or network CIDR, for example `172.18.0.0/16`; do not trust a broader range than the proxy network. Without it, all proxied clients share the proxy's rate-limit bucket. Use HTTPS or Tailscale so tokens are not sent in clear text.
 
@@ -174,7 +169,7 @@ Nebula already sends the correct cache policy:
 
 Do not enable NPM Proxy Cache for this host, and do not override those headers with a blanket cache rule. If custom Nginx configuration is added, keep API responses out of any cache and preserve the immutable header on `/_app/immutable/`.
 
-NPM Basic Auth Access Lists can be used as an outer layer. If NPM already authenticates every request, enabling `NEBULA_AUTH_TOKEN` as well will normally cause a second browser login prompt; choose the layer that matches how you access the server.
+NPM Basic Auth Access Lists can be used as an outer layer, in addition to Nebula’s own first-run admin account and session login. With NPM Basic Auth enabled, expect the proxy prompt followed by Nebula’s login screen; choose the layers that match how you access the server.
 
 ## Updates from GHCR
 

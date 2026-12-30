@@ -144,6 +144,49 @@ test('LocalAdapter exporta e importa backup usando o token e a rota correta', as
   ]);
 });
 
+test('LocalAdapter usa as rotas de autenticação web sem armazenar senha', async () => {
+  const calls: { url: string; method: string; body: string | null }[] = [];
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? 'GET';
+    calls.push({ url, method, body: typeof init?.body === 'string' ? init.body : null });
+    if (url.endsWith('/auth/status')) {
+      return new Response(
+        JSON.stringify({ setupRequired: false, authenticated: true, authMode: 'session' }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.endsWith('/auth/logout')) {
+      return new Response(null, { status: 204 });
+    }
+    return new Response(JSON.stringify({ authenticated: true, username: 'admin' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  }) as typeof fetch;
+
+  const adapter = new LocalAdapter('/api', { fetch: fakeFetch });
+  assert.equal((await adapter.getAuthStatus()).authMode, 'session');
+  await adapter.setupAdmin('admin', 'senha-forte-123');
+  await adapter.loginAdmin('admin', 'senha-forte-123');
+  await adapter.logoutAdmin();
+
+  assert.deepEqual(calls, [
+    { url: '/api/auth/status', method: 'GET', body: null },
+    {
+      url: '/api/auth/setup',
+      method: 'POST',
+      body: JSON.stringify({ username: 'admin', password: 'senha-forte-123' })
+    },
+    {
+      url: '/api/auth/login',
+      method: 'POST',
+      body: JSON.stringify({ username: 'admin', password: 'senha-forte-123' })
+    },
+    { url: '/api/auth/logout', method: 'POST', body: null }
+  ]);
+});
+
 test('LocalAdapter gerencia tokens de sync apenas pelas rotas administrativas', async () => {
   const calls: { url: string; method: string; body: string | null }[] = [];
   const metadata = {

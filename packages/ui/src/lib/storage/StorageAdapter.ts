@@ -1,4 +1,6 @@
 import type {
+  AuthSessionResponse,
+  AuthStatusResponse,
   BackupImportMode,
   BackupImportSummary,
   CreateSyncTokenRequest,
@@ -42,6 +44,14 @@ export interface StorageAdapter {
   exportBackup(): Promise<BackupDownload>;
   /** Envia um ZIP de backup validado pelo servidor no modo indicado. */
   importBackup(archive: ArrayBuffer, mode: BackupImportMode): Promise<BackupImportSummary>;
+  /** Consulta o estado de autenticação web (setup, login por sessão ou override). */
+  getAuthStatus(): Promise<AuthStatusResponse>;
+  /** Cria a primeira conta administrativa; só funciona quando o setup está aberto. */
+  setupAdmin(username: string, password: string): Promise<AuthSessionResponse>;
+  /** Inicia uma sessão administrativa via cookie HttpOnly. */
+  loginAdmin(username: string, password: string): Promise<AuthSessionResponse>;
+  /** Encerra a sessão administrativa atual. */
+  logoutAdmin(): Promise<void>;
   /** Lista metadados mascarados dos tokens de sync (somente UI web autenticada). */
   listSyncTokens(): Promise<SyncTokenListResponse>;
   /** Cria um token; o valor bruto só aparece nesta resposta. */

@@ -15,6 +15,7 @@ import {
 import { createApp } from './app';
 import { FileStore } from './file-store';
 import { SyncJournal, type SyncJournalOptions } from './sync-journal';
+import { appWithDefaultBearer } from './test-helpers';
 
 interface Fixture {
   app: Hono;
@@ -27,6 +28,7 @@ interface FixtureOptions extends SyncJournalOptions {
   accessToken?: string;
   allowedOrigins?: string[];
   authToken?: string;
+  autoAuth?: boolean;
   workspaceLabel?: string;
   uiDirectory?: string;
 }
@@ -51,15 +53,18 @@ async function createFixture(
     await rm(base, { recursive: true, force: true });
   });
 
-  const app = createApp({
+  const autoAuth = options.accessToken === undefined && options.autoAuth !== false;
+  const authToken = options.authToken ?? (autoAuth ? 'test-web-override' : undefined);
+  const baseApp = createApp({
     store,
     journal,
     workspaceLabel: options.workspaceLabel ?? 'workspace',
     ...(options.accessToken === undefined ? {} : { accessToken: options.accessToken }),
     ...(options.allowedOrigins === undefined ? {} : { allowedOrigins: options.allowedOrigins }),
-    ...(options.authToken === undefined ? {} : { authToken: options.authToken }),
+    ...(authToken === undefined ? {} : { authToken }),
     ...(options.uiDirectory === undefined ? {} : { uiDirectory: options.uiDirectory })
   });
+  const app = autoAuth && authToken !== undefined ? appWithDefaultBearer(baseApp, authToken) : baseApp;
 
   return { app, workspace, outside, journal };
 }
@@ -757,9 +762,12 @@ test('modo desktop mantém a validação de caminhos e não cria fallback sem to
 });
 
 
-test('modo web aceita Bearer e Basic, mantém health público e não expõe caminhos', async (t) => {
+test('modo web aceita Bearer de override, rejeita Basic e mantém health público', async (t) => {
   const token = 'token-web-de-teste-1234567890';
-  const { app, workspace } = await createFixture(t, { authToken: token });
+  const { app, workspace } = await createFixture(t, {
+    authToken: token,
+    autoAuth: false
+  });
 
   const health = await app.request('/api/health');
   assert.equal(health.status, 200);
@@ -770,33 +778,35 @@ test('modo web aceita Bearer e Basic, mantém health público e não expõe cami
 
   const missing = await app.request(listUrl());
   assert.equal(missing.status, 401);
-  assert.match(missing.headers.get('www-authenticate') ?? '', /^Basic /);
+  assert.equal(missing.headers.get('www-authenticate'), null);
   assert.equal((await readJson<ApiErrorBody>(missing)).error.code, 'unauthorized');
+
+  const statusUnauthenticated = await app.request('/api/auth/status');
+  assert.equal(statusUnauthenticated.status, 200);
+  assert.deepEqual(await statusUnauthenticated.json(), {
+    setupRequired: true,
+    authenticated: false,
+    authMode: 'token'
+  });
+  const statusBearer = await app.request('/api/auth/status', {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  assert.equal(((await statusBearer.json()) as { authenticated: boolean }).authenticated, true);
 
   const bearer = await app.request(listUrl(), {
     headers: { Authorization: `Bearer ${token}` }
   });
   assert.equal(bearer.status, 200);
 
-  const basic = await app.request(listUrl(), {
-    headers: { Authorization: `Basic ${Buffer.from(`qualquer-usuario:${token}`).toString('base64')}` }
-  });
-  assert.equal(basic.status, 200);
-
-  const emptyUser = await app.request(listUrl(), {
-    headers: { Authorization: `Basic ${Buffer.from(`:${token}`).toString('base64')}` }
-  });
-  assert.equal(emptyUser.status, 200);
-
   for (const authorization of [
     'Bearer token-errado',
-    `Basic ${Buffer.from(`usuario:senha-errada`).toString('base64')}`,
-    'Basic sem-dois-pontos',
+    `Basic ${Buffer.from(`qualquer-usuario:${token}`).toString('base64')}`,
     'Basic !!!',
     'Digest abc'
   ]) {
     const response = await app.request(listUrl(), { headers: { Authorization: authorization } });
     assert.equal(response.status, 401, `esperava 401 para "${authorization}"`);
+    assert.equal(response.headers.get('www-authenticate'), null);
   }
 
   const unknown = await app.request('/api/rota-inexistente');
@@ -902,7 +912,7 @@ test('limita o tamanho de escritas de texto e reserva .nebula', async (t) => {
 test('exporta e importa backup por rotas autenticadas com merge e replace', async (t) => {
   const token = 'segredo-backup';
   const auth = { Authorization: `Bearer ${token}` };
-  const { app } = await createFixture(t, { authToken: token });
+  const { app } = await createFixture(t, { authToken: token, autoAuth: false });
   const notePath = 'projetos/alfa/notas/ideia.md';
 
   assert.equal((await putFileWithHeaders(app, notePath, '# Ideia original\n', auth)).status, 204);

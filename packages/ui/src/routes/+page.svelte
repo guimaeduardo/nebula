@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AppShell from '#lib/components/layout/AppShell.svelte';
+  import AuthGate from '#lib/auth/AuthGate.svelte';
 </script>
 
-<AppShell />
+<AuthGate />

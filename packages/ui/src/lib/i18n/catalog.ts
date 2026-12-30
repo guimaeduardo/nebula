@@ -769,9 +769,50 @@ export const ptBR = {
     errorConfig: 'A configuração do sync é inválida. Confira a URL HTTP(S) e o token.',
     errorGeneric: 'Não foi possível concluir a operação de sincronização.'
   },
+  auth: {
+    checking: 'Verificando acesso…',
+    eyebrow: 'Acesso administrativo',
+    setupTitle: 'Criar conta administrativa',
+    setupText:
+      'Este servidor ainda não tem uma conta administrativa. Crie a primeira conta para acessar o workspace e gerenciar os tokens de sincronização.',
+    loginTitle: 'Entrar no Nebula',
+    loginText: 'Entre com a conta administrativa deste servidor para abrir o workspace.',
+    tokenTitle: 'Acesso gerenciado por NEBULA_AUTH_TOKEN',
+    tokenManaged:
+      'NEBULA_AUTH_TOKEN está controlando o acesso a este servidor. O navegador não cria uma sessão local enquanto esse override estiver ativo.',
+    tokenSetupHint:
+      'Para criar a primeira conta administrativa, envie o token como Authorization: Bearer para POST /api/auth/setup ou remova NEBULA_AUTH_TOKEN do ambiente e reinicie o servidor.',
+    unavailableTitle: 'Autenticação indisponível',
+    unavailableText: 'Não foi possível consultar o estado de acesso do servidor.',
+    credentialsInvalidFile:
+      'O arquivo admin.json está inválido ou ilegível. Use NEBULA_AUTH_TOKEN como Bearer para recuperar o acesso ou restaure o arquivo.',
+    username: 'Usuário',
+    password: 'Senha',
+    confirmPassword: 'Confirmar senha',
+    showPassword: 'Mostrar senha',
+    hidePassword: 'Ocultar senha',
+    passwordHint: 'Use pelo menos 8 caracteres.',
+    passwordMismatch: 'As senhas informadas não coincidem.',
+    setupAction: 'Criar conta administrativa',
+    creating: 'Criando conta…',
+    loginAction: 'Entrar',
+    signingIn: 'Entrando…',
+    invalidCredentials: 'Usuário ou senha inválidos.',
+    rateLimited: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.',
+    setupProtected:
+      'A criação da conta está protegida por NEBULA_AUTH_TOKEN. Envie o token como Bearer ou remova o override do servidor.',
+    alreadyConfigured: 'A conta administrativa já foi configurada. Entre com suas credenciais.',
+    setupNotComplete: 'Ainda não existe conta administrativa. Recarregue a página para continuar a configuração.',
+    serviceUnavailable: 'O serviço de autenticação está indisponível no momento.',
+    invalidInput: 'Revise o usuário e a senha informados.',
+    genericError: 'Não foi possível concluir a autenticação.'
+  },
   settings: {
     title: 'Configurações',
     open: 'Abrir configurações',
+    signOut: 'Sair',
+    signingOut: 'Saindo…',
+    signOutError: 'Não foi possível salvar as alterações pendentes. Nada foi desconectado.',
     navLabel: 'Seções das configurações',
     syncTokens: {
       nav: 'Tokens de sync',
@@ -783,9 +824,8 @@ export const ptBR = {
       loading: 'Carregando tokens…',
       loadError: 'Não foi possível carregar os tokens de sync.',
       adminUnavailable:
-        'A gestão de tokens está bloqueada. Configure NEBULA_AUTH_TOKEN no servidor e autentique-se como administrador.',
-      adminRequired:
-        'Autenticação administrativa necessária. Informe as credenciais do servidor para gerenciar tokens.',
+        'Ação administrativa não permitida. Verifique se a sessão é de administrador e se a origem do acesso corresponde ao servidor.',
+      adminRequired: 'Sua sessão expirou. Entre novamente para gerenciar tokens.',
       rateLimited: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.',
       serviceUnavailable: 'O armazenamento de tokens está indisponível no servidor.',
       createTitle: 'Criar token',
@@ -1605,9 +1645,50 @@ const en: Catalog = {
     errorConfig: 'The sync configuration is invalid. Check the HTTP(S) URL and token.',
     errorGeneric: 'Could not complete the sync operation.'
   },
+  auth: {
+    checking: 'Checking access…',
+    eyebrow: 'Administrator access',
+    setupTitle: 'Create Admin Account',
+    setupText:
+      'This server does not have an administrator account yet. Create the first account to access the workspace and manage sync tokens.',
+    loginTitle: 'Sign in to Nebula',
+    loginText: 'Sign in with this server’s administrator account to open the workspace.',
+    tokenTitle: 'Access managed by NEBULA_AUTH_TOKEN',
+    tokenManaged:
+      'NEBULA_AUTH_TOKEN is controlling access to this server. The browser does not create a local session while this override is active.',
+    tokenSetupHint:
+      'To create the first administrator account, send the token as Authorization: Bearer to POST /api/auth/setup, or remove NEBULA_AUTH_TOKEN from the environment and restart the server.',
+    unavailableTitle: 'Authentication unavailable',
+    unavailableText: 'Could not check the server access state.',
+    credentialsInvalidFile:
+      'The admin.json file is invalid or unreadable. Use NEBULA_AUTH_TOKEN as a Bearer token to recover access or restore the file.',
+    username: 'Username',
+    password: 'Password',
+    confirmPassword: 'Confirm password',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    passwordHint: 'Use at least 8 characters.',
+    passwordMismatch: 'The passwords do not match.',
+    setupAction: 'Create Admin Account',
+    creating: 'Creating account…',
+    loginAction: 'Sign in',
+    signingIn: 'Signing in…',
+    invalidCredentials: 'Invalid username or password.',
+    rateLimited: 'Too many attempts. Wait a few minutes before trying again.',
+    setupProtected:
+      'Account creation is protected by NEBULA_AUTH_TOKEN. Send the token as Bearer or remove the server override.',
+    alreadyConfigured: 'The administrator account is already configured. Sign in with your credentials.',
+    setupNotComplete: 'There is no administrator account yet. Reload the page to continue setup.',
+    serviceUnavailable: 'The authentication service is unavailable right now.',
+    invalidInput: 'Review the username and password you entered.',
+    genericError: 'Could not complete authentication.'
+  },
   settings: {
     title: 'Settings',
     open: 'Open settings',
+    signOut: 'Sign out',
+    signingOut: 'Signing out…',
+    signOutError: 'Could not save pending changes. Nothing was signed out.',
     navLabel: 'Settings sections',
     syncTokens: {
       nav: 'Sync Tokens',
@@ -1619,9 +1700,8 @@ const en: Catalog = {
       loading: 'Loading tokens…',
       loadError: 'Could not load sync tokens.',
       adminUnavailable:
-        'Token management is locked. Set NEBULA_AUTH_TOKEN on the server and authenticate as an administrator.',
-      adminRequired:
-        'Administrator authentication is required. Enter the server credentials to manage tokens.',
+        'Administrator action not allowed. Check that your session is an admin session and that the request origin matches the server.',
+      adminRequired: 'Your session has expired. Sign in again to manage tokens.',
       rateLimited: 'Too many attempts. Wait a few minutes before trying again.',
       serviceUnavailable: 'Token storage is unavailable on the server.',
       createTitle: 'Create token',

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
+import { AdminCredentialStore, adminCredentialPath } from './admin-credentials';
 import { createApp } from './app';
 import { FileStore } from './file-store';
 import { SyncJournal } from './sync-journal';
@@ -133,6 +134,14 @@ async function main(): Promise<void> {
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean);
+  const adminStore = webMode
+    ? await AdminCredentialStore.open(adminCredentialPath(store.workspaceRoot))
+    : null;
+  if (adminStore?.storeStatus === 'invalid') {
+    console.warn(
+      '[server] Aviso: admin.json está inválido ou ilegível; sessões locais foram desativadas.'
+    );
+  }
   const tokenStore = webMode
     ? await SyncTokenStore.open(syncTokenStorePath(store.workspaceRoot))
     : null;
@@ -149,6 +158,7 @@ async function main(): Promise<void> {
     workspaceLabel,
     ...(uiDirectory === undefined ? {} : { uiDirectory }),
     ...(authToken === undefined ? {} : { authToken }),
+    ...(adminStore === null ? {} : { adminStore }),
     ...(syncToken === undefined ? {} : { syncToken }),
     ...(tokenStore === null ? {} : { tokenStore }),
     ...(trustedProxies.length === 0 ? {} : { trustedProxies }),
@@ -160,8 +170,15 @@ async function main(): Promise<void> {
         })
   });
 
-  if (webMode && !isLoopbackHost(host) && authToken === undefined) {
-    console.warn('[server] Aviso: servidor web exposto sem NEBULA_AUTH_TOKEN.');
+  if (
+    webMode &&
+    !isLoopbackHost(host) &&
+    authToken === undefined &&
+    adminStore?.storeStatus === 'missing'
+  ) {
+    console.warn(
+      '[server] Aviso: servidor web exposto sem autenticação configurada; conclua a criação da conta administrativa.'
+    );
   }
 
   serve({ fetch: app.fetch, hostname: host, port }, (info) => {

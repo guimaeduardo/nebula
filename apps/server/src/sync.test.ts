@@ -13,6 +13,7 @@ import type {
 import { createApp } from './app';
 import { FileStore } from './file-store';
 import { SyncJournal, type SyncJournalOptions } from './sync-journal';
+import { appWithDefaultBearer } from './test-helpers';
 
 interface SyncFixture {
   app: Hono;
@@ -44,7 +45,10 @@ async function createFixture(
   const store = await FileStore.create(workspace);
   const journal = await SyncJournal.open(store, options);
   await journal.reconcile();
-  const app = createApp({ store, journal, workspaceLabel: 'Sync' });
+  const app = appWithDefaultBearer(
+    createApp({ store, journal, workspaceLabel: 'Sync', authToken: 'test-sync-override' }),
+    'test-sync-override'
+  );
   return { app, store, journal, workspace, base };
 }
 
@@ -259,11 +263,15 @@ test('reinício preserva revisão e tombstones e reconcilia mudanças feitas off
 
   const restartedJournal = await SyncJournal.open(store);
   await restartedJournal.reconcile();
-  const restartedApp = createApp({
-    store,
-    journal: restartedJournal,
-    workspaceLabel: 'Sync'
-  });
+  const restartedApp = appWithDefaultBearer(
+    createApp({
+      store,
+      journal: restartedJournal,
+      workspaceLabel: 'Sync',
+      authToken: 'test-sync-override'
+    }),
+    'test-sync-override'
+  );
 
   const full = await manifest(restartedApp);
   assert.equal(full.revision, afterDelete.revision + 1);

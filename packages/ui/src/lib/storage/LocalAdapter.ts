@@ -2,6 +2,8 @@ import {
   backupFileName,
   isStorageErrorCode,
   type ApiErrorBody,
+  type AuthSessionResponse,
+  type AuthStatusResponse,
   type BackupImportMode,
   type BackupImportSummary,
   type CreateSyncTokenRequest,
@@ -205,6 +207,30 @@ export class LocalAdapter implements StorageAdapter {
         body: archive
       }
     );
+  }
+
+  getAuthStatus(): Promise<AuthStatusResponse> {
+    return this.request<AuthStatusResponse>(`${this.baseUrl}/auth/status`, { method: 'GET' });
+  }
+
+  setupAdmin(username: string, password: string): Promise<AuthSessionResponse> {
+    return this.request<AuthSessionResponse>(`${this.baseUrl}/auth/setup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+  }
+
+  loginAdmin(username: string, password: string): Promise<AuthSessionResponse> {
+    return this.request<AuthSessionResponse>(`${this.baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+  }
+
+  logoutAdmin(): Promise<void> {
+    return this.request<void>(`${this.baseUrl}/auth/logout`, { method: 'POST' }, true);
   }
 
   listSyncTokens(): Promise<SyncTokenListResponse> {

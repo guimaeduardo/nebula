@@ -1,4 +1,6 @@
 import type {
+  AuthSessionResponse,
+  AuthStatusResponse,
   BackupImportMode,
   BackupImportSummary,
   CreateSyncTokenRequest,
@@ -84,6 +86,22 @@ export class DesktopAdapter implements StorageAdapter {
 
   importBackup(archive: ArrayBuffer, mode: BackupImportMode): Promise<BackupImportSummary> {
     return this.withDelegate((adapter) => adapter.importBackup(archive, mode));
+  }
+
+  getAuthStatus(): Promise<AuthStatusResponse> {
+    return Promise.resolve({ setupRequired: false, authenticated: true, authMode: 'session' });
+  }
+
+  setupAdmin(_username: string, _password: string): Promise<AuthSessionResponse> {
+    return Promise.reject(new StorageError('unavailable', 'O setup web não existe no desktop.'));
+  }
+
+  loginAdmin(_username: string, _password: string): Promise<AuthSessionResponse> {
+    return Promise.reject(new StorageError('unavailable', 'O login web não existe no desktop.'));
+  }
+
+  logoutAdmin(): Promise<void> {
+    return Promise.resolve();
   }
 
   listSyncTokens(): Promise<SyncTokenListResponse> {
