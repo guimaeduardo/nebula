@@ -22,21 +22,21 @@ function sourceKind(filePath: string): IndexSourceFile['kind'] {
   return 'note';
 }
 
-test('seed padrão continua em pt-BR quando o locale é omitido', () => {
+test('seed padrão usa en quando o locale é omitido', () => {
   const defaults = buildExampleSeedFiles();
-  assert.deepEqual(defaults, buildExampleSeedFiles('pt-BR'));
+  assert.deepEqual(defaults, buildExampleSeedFiles('en'));
   assert.deepEqual(
     defaults.map((file) => file.path),
     [
-      'notas/bem-vindo.md',
-      'notas/como-organizar.md',
-      'notas/primeiros-passos.md',
-      'boards/tarefas.kanban.json',
-      'boards/mapa.board.json'
+      'notas/welcome.md',
+      'notas/how-to-organize.md',
+      'notas/getting-started.md',
+      'boards/tasks.kanban.json',
+      'boards/idea-map.board.json'
     ]
   );
-  assert.match(defaults[0]?.content ?? '', /^# Bem-vindo ao Nebula/m);
-  assert.equal(EMPTY_NOTE_CONTENT, '# Nova nota\n\n');
+  assert.match(defaults[0]?.content ?? '', /^# Welcome to Nebula/m);
+  assert.equal(EMPTY_NOTE_CONTENT, '# New note\n\n');
   assert.equal(getEmptyNoteContent(), EMPTY_NOTE_CONTENT);
 });
 
@@ -114,7 +114,11 @@ test('novos artefatos usam nomes e conteúdo padrão do locale', () => {
   assert.ok(parsedBoard);
   assert.equal(parsedBoard.title, 'New Board');
 
-  const ptKanban = createEmptyKanban();
+  const defaultKanban = createEmptyKanban();
+  assert.equal(defaultKanban.title, 'New Kanban');
+  assert.equal(defaultKanban.columns[0]?.title, 'To do');
+
+  const ptKanban = createEmptyKanban('pt-BR');
   assert.equal(ptKanban.title, 'Novo Kanban');
   assert.equal(ptKanban.columns[0]?.title, 'A fazer');
   assert.equal(createEmptyBoard('en').title, 'New Board');

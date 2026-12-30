@@ -241,10 +241,10 @@ const templates: Record<LocaleId, TemplateStrings> = {
 };
 
 function resolveTemplates(locale: LocaleId = DEFAULT_LOCALE): TemplateStrings {
-  return templates[locale] ?? ptBR;
+  return templates[locale] ?? templates[DEFAULT_LOCALE];
 }
 
-export const EMPTY_NOTE_CONTENT = ptBR.emptyNoteContent;
+export const EMPTY_NOTE_CONTENT = en.emptyNoteContent;
 
 export function getEmptyNoteContent(locale: LocaleId = DEFAULT_LOCALE): string {
   return resolveTemplates(locale).emptyNoteContent;

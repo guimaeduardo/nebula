@@ -35,7 +35,7 @@ test('parseWorkspaceSettings usa fallback de tema e ignora projeto inválido', (
   assert.equal(parsed.settings.version, 1);
   assert.equal(parsed.settings.theme, 'light');
   assert.equal(parsed.settings.activeProject, null);
-  assert.equal(parsed.settings.locale, 'pt-BR');
+  assert.equal(parsed.settings.locale, 'en');
   assert.equal(parsed.issues.length, 3);
 
   const valid = parseWorkspaceSettings(
@@ -70,14 +70,14 @@ test('parseWorkspaceSettings persiste pomodoroCollapsed com fallback tolerante',
   assert.equal(invalid.issues.length, 1);
 });
 
-test('parseWorkspaceSettings valida locale e usa pt-BR como fallback seguro', () => {
+test('parseWorkspaceSettings valida locale e usa en como fallback seguro', () => {
   const localized = parseWorkspaceSettings({
     version: 1,
     theme: 'blue',
     activeProject: 'meu-projeto',
-    locale: 'en'
+    locale: 'pt-BR'
   });
-  assert.equal(localized.settings.locale, 'en');
+  assert.equal(localized.settings.locale, 'pt-BR');
   assert.deepEqual(localized.issues, []);
 
   const invalidLocale = parseWorkspaceSettings({
@@ -86,9 +86,9 @@ test('parseWorkspaceSettings valida locale e usa pt-BR como fallback seguro', ()
     activeProject: null,
     locale: 'fr'
   });
-  assert.equal(invalidLocale.settings.locale, 'pt-BR');
+  assert.equal(invalidLocale.settings.locale, 'en');
   assert.equal(invalidLocale.issues.length, 1);
-  assert.match(invalidLocale.issues[0] ?? '', /pt-BR/);
+  assert.match(invalidLocale.issues[0] ?? '', /\ben\b/);
 });
 
 test('parseProjectManifest valida versão, nome e campos opcionais', () => {

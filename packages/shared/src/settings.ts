@@ -91,7 +91,7 @@ export function parseWorkspaceSettings(
   if (isLocaleId(record.locale)) {
     locale = record.locale;
   } else if (record.locale !== undefined) {
-    issues.push('O idioma em settings.json é inválido; foi usado pt-BR.');
+    issues.push(`O idioma em settings.json é inválido; foi usado ${DEFAULT_LOCALE}.`);
   }
 
   let pomodoro: PomodoroPreferences = { ...DEFAULT_POMODORO_PREFERENCES };

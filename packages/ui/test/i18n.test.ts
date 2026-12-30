@@ -38,12 +38,12 @@ test('pt-BR e en mantêm a mesma estrutura de chaves e funções', () => {
   }
 });
 
-test('resolveLocale e getCatalog fazem fallback seguro para pt-BR', () => {
-  assert.equal(resolveLocale('en'), 'en');
-  assert.equal(resolveLocale('fr'), 'pt-BR');
-  assert.equal(resolveLocale(undefined), 'pt-BR');
-  assert.equal(getCatalog('fr').sector.pickerTitle, 'Selecione um setor');
-  assert.equal(getCatalog('en').sector.pickerTitle, 'Select a sector');
+test('resolveLocale e getCatalog fazem fallback seguro para en', () => {
+  assert.equal(resolveLocale('pt-BR'), 'pt-BR');
+  assert.equal(resolveLocale('fr'), 'en');
+  assert.equal(resolveLocale(undefined), 'en');
+  assert.equal(getCatalog('fr').sector.pickerTitle, 'Select a sector');
+  assert.equal(getCatalog('pt-BR').sector.pickerTitle, 'Selecione um setor');
   assert.deepEqual(copy.starMap, catalogs['pt-BR'].starMap);
   assert.deepEqual(copy.probe, catalogs['pt-BR'].probe);
   assert.deepEqual(copy.sector, catalogs['pt-BR'].sector);

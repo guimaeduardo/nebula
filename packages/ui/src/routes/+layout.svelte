@@ -31,7 +31,7 @@
 
 <svelte:head>
   <title>Nebula</title>
-  <meta name="description" content="Workspace de produtividade local-first." />
+  <meta name="description" content="Local-first productivity workspace." />
   <link rel="icon" href="/favicon.svg" />
 </svelte:head>
 

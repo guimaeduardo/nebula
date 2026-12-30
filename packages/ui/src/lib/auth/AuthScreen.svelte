@@ -31,6 +31,14 @@
       (!isSetup || confirmPassword === password)
   );
 
+  function selectLocale(next: 'pt-BR' | 'en'): void {
+    if (i18n.locale === next) {
+      return;
+    }
+    i18n.setLocale(next);
+    error = null;
+  }
+
   function describe(errorValue: unknown): string {
     if (!(errorValue instanceof StorageError)) {
       return t.auth.genericError;
@@ -81,6 +89,18 @@
 <main class="auth-screen">
   <div class="auth-screen__glow" aria-hidden="true"></div>
   <section class="auth-card" aria-labelledby="auth-title">
+    <div class="auth-card__locale" role="group" aria-label={t.language.label}>
+      <button
+        type="button"
+        aria-pressed={i18n.locale === 'en'}
+        onclick={() => selectLocale('en')}
+      >EN</button>
+      <button
+        type="button"
+        aria-pressed={i18n.locale === 'pt-BR'}
+        onclick={() => selectLocale('pt-BR')}
+      >PT-BR</button>
+    </div>
     <div class="auth-card__brand">
       <NebulaLogo />
     </div>
@@ -218,6 +238,39 @@
     border-radius: 16px;
     background: linear-gradient(180deg, #2e3440 0%, #292f3b 100%);
     box-shadow: 0 24px 64px rgba(10, 12, 18, 0.5);
+  }
+
+  .auth-card__locale {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid #3b4252;
+    border-radius: 6px;
+    background: #242933;
+  }
+
+  .auth-card__locale button {
+    padding: 3px 7px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #a9b1c2;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .auth-card__locale button:hover {
+    color: #eceff4;
+  }
+
+  .auth-card__locale button[aria-pressed='true'] {
+    background: #3b4252;
+    color: #eceff4;
   }
 
   .auth-card__brand {
