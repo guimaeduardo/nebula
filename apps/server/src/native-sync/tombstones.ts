@@ -12,6 +12,16 @@ export interface SyncTombstoneRecord {
 
 export type SyncTombstoneMap = Record<string, SyncTombstoneRecord>;
 
+export interface SyncTombstoneUpdate {
+  path: string;
+  deletedAt: number;
+}
+
+export interface SyncTombstonePrevious {
+  path: string;
+  previous: SyncTombstoneRecord | null;
+}
+
 const TOMBSTONE_FILE_NAME = 'sync-tombstones.json';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -56,9 +66,12 @@ function parseTombstoneFile(raw: string): SyncTombstoneMap {
 /**
  * Persistência serializada dos tombstones em `.nebula/sync-tombstones.json`.
  * Toda alteração usa um temporário dentro do workspace e rename atômico.
+ * Também coordena locks por caminho compartilhados entre o journal web e o
+ * sync nativo, para que escrita e exclusão concorrentes não percam estado.
  */
 export class TombstoneStore {
   private queue: Promise<void> = Promise.resolve();
+  private readonly pathQueues = new Map<string, Promise<void>>();
 
   constructor(private readonly fs: WorkspaceFs) {}
 
@@ -78,6 +91,26 @@ export class TombstoneStore {
     });
   }
 
+  async setMany(updates: readonly SyncTombstoneUpdate[]): Promise<SyncTombstonePrevious[]> {
+    return this.enqueue(async () => {
+      const tombstones = await this.readUnlocked();
+      const previous: SyncTombstonePrevious[] = [];
+      for (const update of updates) {
+        previous.push({
+          path: update.path,
+          previous: Object.hasOwn(tombstones, update.path)
+            ? (tombstones[update.path] ?? null)
+            : null
+        });
+        tombstones[update.path] = { deletedAt: update.deletedAt };
+      }
+      if (updates.length > 0) {
+        await this.persistUnlocked(tombstones);
+      }
+      return previous;
+    });
+  }
+
   remove(relativePath: string): Promise<void> {
     return this.enqueue(async () => {
       const tombstones = await this.readUnlocked();
@@ -87,6 +120,64 @@ export class TombstoneStore {
       delete tombstones[relativePath];
       await this.persistUnlocked(tombstones);
     });
+  }
+
+  async restore(relativePath: string, previous: SyncTombstoneRecord | null): Promise<void> {
+    if (previous === null) {
+      await this.remove(relativePath);
+      return;
+    }
+    await this.set(relativePath, previous.deletedAt);
+  }
+
+  async restoreMany(previous: readonly SyncTombstonePrevious[]): Promise<void> {
+    if (previous.length === 0) {
+      return;
+    }
+    await this.enqueue(async () => {
+      const tombstones = await this.readUnlocked();
+      for (const entry of previous) {
+        if (entry.previous === null) {
+          delete tombstones[entry.path];
+        } else {
+          tombstones[entry.path] = { deletedAt: entry.previous.deletedAt };
+        }
+      }
+      await this.persistUnlocked(tombstones);
+    });
+  }
+
+  /** Serializa operações de arquivo/tombstone no mesmo caminho entre journal e sync nativo. */
+  async withPathLock<T>(relativePath: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.pathQueues.get(relativePath) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => gate);
+    this.pathQueues.set(relativePath, tail);
+
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      release();
+      if (this.pathQueues.get(relativePath) === tail) {
+        this.pathQueues.delete(relativePath);
+      }
+    }
+  }
+
+  /** Adquire locks de vários caminhos em ordem determinística para evitar deadlocks. */
+  withPathLocks<T>(paths: readonly string[], operation: () => Promise<T>): Promise<T> {
+    const ordered = [...new Set(paths)].sort();
+    const acquire = (index: number): Promise<T> => {
+      if (index >= ordered.length) {
+        return operation();
+      }
+      return this.withPathLock(ordered[index]!, () => acquire(index + 1));
+    };
+    return acquire(0);
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {

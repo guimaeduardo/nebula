@@ -373,3 +373,215 @@ test('delete registra tombstone persistente e PUT posterior remove o tombstone',
   assert.ok(manifestAfterPut.files['projetos/alfa/nota.md']);
   assert.deepEqual(manifestAfterPut.tombstones, {});
 });
+
+async function webWriteFile(
+  app: Hono,
+  relativePath: string,
+  content: string,
+  authToken: string
+): Promise<Response> {
+  return app.request(syncUrl('file', relativePath).replace('/api/sync/file', '/api/file'), {
+    method: 'PUT',
+    headers: {
+      ...authHeaders(authToken),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ content })
+  });
+}
+
+async function fetchManifest(app: Hono): Promise<{
+  files: Record<string, { hash: string; mtime: number; size: number }>;
+  tombstones: Record<string, { deletedAt: number }>;
+}> {
+  const response = await app.request(syncUrl('manifest'), { headers: authHeaders() });
+  assert.equal(response.status, 200);
+  return (await response.json()) as {
+    files: Record<string, { hash: string; mtime: number; size: number }>;
+    tombstones: Record<string, { deletedAt: number }>;
+  };
+}
+
+test('delete web grava tombstone nativo compartilhado e recriação web cancela', async (t) => {
+  const { app, workspace } = await createFixture(t, {
+    syncToken: TOKEN,
+    authToken: 'web-secret'
+  });
+  const relativePath = 'notas/nota.md';
+  await createFile(app, relativePath, 'conteúdo inicial');
+
+  const deleteResponse = await app.request(
+    `/api/file?${new URLSearchParams({ path: relativePath }).toString()}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders('web-secret')
+    }
+  );
+  assert.equal(deleteResponse.status, 204);
+  await assert.rejects(readFile(path.join(workspace, ...relativePath.split('/'))));
+
+  const tombstoneFile = JSON.parse(
+    await readFile(path.join(workspace, '.nebula/sync-tombstones.json'), 'utf8')
+  ) as { tombstones: Record<string, { deletedAt: number }> };
+  const tombstone = tombstoneFile.tombstones[relativePath];
+  assert.ok(tombstone);
+  assert.ok(Number.isSafeInteger(tombstone.deletedAt) && tombstone.deletedAt > 0);
+
+  const afterDelete = await fetchManifest(app);
+  assert.equal(afterDelete.files[relativePath], undefined);
+  assert.deepEqual(afterDelete.tombstones, {
+    [relativePath]: { deletedAt: tombstone.deletedAt }
+  });
+
+  const recreate = await webWriteFile(app, relativePath, 'recriado na web', 'web-secret');
+  assert.equal(recreate.status, 204);
+  const afterRecreate = await fetchManifest(app);
+  assert.ok(afterRecreate.files[relativePath]);
+  assert.deepEqual(afterRecreate.tombstones, {});
+  assert.equal(afterRecreate.files[relativePath]?.hash, sha256('recriado na web'));
+});
+
+test('delete nativo seguido de recriação web produz manifesto válido sem arquivo e tombstone juntos', async (t) => {
+  const { app } = await createFixture(t, {
+    syncToken: TOKEN,
+    authToken: 'web-secret'
+  });
+  const relativePath = 'projetos/alfa/notas/ideia.md';
+  const saved = await createFile(app, relativePath, 'versão 1');
+
+  const deleteResponse = await app.request('/api/sync/delete', {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: relativePath,
+      baseHash: saved.hash,
+      deletedAt: 1_700_000_000_500
+    })
+  });
+  assert.equal(deleteResponse.status, 200);
+  const afterNativeDelete = await fetchManifest(app);
+  assert.equal(afterNativeDelete.files[relativePath], undefined);
+  assert.deepEqual(afterNativeDelete.tombstones, {
+    [relativePath]: { deletedAt: 1_700_000_000_500 }
+  });
+
+  const recreate = await webWriteFile(app, relativePath, 'versão 2', 'web-secret');
+  assert.equal(recreate.status, 204);
+  const afterWebRecreate = await fetchManifest(app);
+  assert.ok(afterWebRecreate.files[relativePath]);
+  assert.ifError(afterWebRecreate.tombstones[relativePath]);
+  assert.deepEqual(afterWebRecreate.tombstones, {});
+});
+
+test('rename e exclusão de projeto gravam tombstones nativos e escrita cancela', async (t) => {
+  const { app } = await createFixture(t, {
+    syncToken: TOKEN,
+    authToken: 'web-secret'
+  });
+  const projectManifest = (name: string): string =>
+    `${JSON.stringify({
+      version: 1,
+      name,
+      icon: null,
+      color: null,
+      theme: null,
+      createdAt: '2026-12-27T12:00:00.000Z'
+    })}\n`;
+  await createFile(app, 'projetos/alfa/project.json', projectManifest('Alfa'));
+  await createFile(app, 'projetos/beta/project.json', projectManifest('Beta'));
+  await createFile(app, 'projetos/alfa/notas/antiga.md', 'nota');
+  await createFile(app, 'projetos/alfa/notas/renomeada.md', 'nota');
+  assert.equal(
+    (await fetchManifest(app)).tombstones['projetos/alfa/notas/antiga.md'],
+    undefined
+  );
+
+  const renameResponse = await app.request(
+    `/api/file?${new URLSearchParams({ path: 'projetos/alfa/notas/antiga.md' }).toString()}`,
+    {
+      method: 'PATCH',
+      headers: { ...authHeaders('web-secret'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'nova.md' })
+    }
+  );
+  assert.equal(renameResponse.status, 204);
+  const afterRename = await fetchManifest(app);
+  assert.ok(afterRename.files['projetos/alfa/notas/nova.md']);
+  assert.ok(afterRename.tombstones['projetos/alfa/notas/antiga.md']);
+
+  const recreateOld = await webWriteFile(
+    app,
+    'projetos/alfa/notas/antiga.md',
+    'recriada',
+    'web-secret'
+  );
+  assert.equal(recreateOld.status, 204);
+  const afterRecreateOld = await fetchManifest(app);
+  assert.equal(afterRecreateOld.tombstones['projetos/alfa/notas/antiga.md'], undefined);
+  assert.ok(afterRecreateOld.files['projetos/alfa/notas/antiga.md']);
+
+  const projectDelete = await app.request(
+    `/api/project?${new URLSearchParams({ slug: 'alfa' }).toString()}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders('web-secret')
+    }
+  );
+  assert.equal(projectDelete.status, 204);
+  const afterProjectDelete = await fetchManifest(app);
+  assert.equal(
+    afterProjectDelete.files['projetos/alfa/notas/renomeada.md'],
+    undefined
+  );
+  assert.ok(afterProjectDelete.tombstones['projetos/alfa/notas/renomeada.md']);
+  assert.ok(afterProjectDelete.tombstones['projetos/alfa/notas/nova.md']);
+});
+
+test('manifesto nunca emite arquivo e tombstone para o mesmo caminho', async (t) => {
+  const { app, workspace } = await createFixture(t, { syncToken: TOKEN });
+  await mkdir(path.join(workspace, 'notas'), { recursive: true });
+  await writeFile(path.join(workspace, 'notas/nota.md'), 'presente');
+  await writeFile(
+    path.join(workspace, '.nebula/sync-tombstones.json'),
+    `${JSON.stringify({
+      tombstones: {
+        'notas/nota.md': { deletedAt: 1_700_000_000_000 }
+      }
+    })}\n`
+  );
+
+  const manifest = await fetchManifest(app);
+  assert.ok(manifest.files['notas/nota.md']);
+  assert.equal(manifest.tombstones['notas/nota.md'], undefined);
+});
+
+test('falha ao remover pela web restaura o tombstone anterior', async (t) => {
+  const { app, workspace } = await createFixture(t, {
+    syncToken: TOKEN,
+    authToken: 'web-secret'
+  });
+  const relativePath = 'notas/ausente.md';
+  await mkdir(path.join(workspace, '.nebula'), { recursive: true });
+  await writeFile(
+    path.join(workspace, '.nebula/sync-tombstones.json'),
+    `${JSON.stringify({
+      tombstones: {
+        [relativePath]: { deletedAt: 1_700_000_000_123 }
+      }
+    })}\n`
+  );
+
+  const deleteResponse = await app.request(
+    `/api/file?${new URLSearchParams({ path: relativePath }).toString()}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders('web-secret')
+    }
+  );
+  assert.equal(deleteResponse.status, 404);
+
+  const stored = JSON.parse(
+    await readFile(path.join(workspace, '.nebula/sync-tombstones.json'), 'utf8')
+  ) as { tombstones: Record<string, { deletedAt: number }> };
+  assert.deepEqual(stored.tombstones[relativePath], { deletedAt: 1_700_000_000_123 });
+});

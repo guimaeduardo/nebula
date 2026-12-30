@@ -10,6 +10,9 @@ import {
 } from '@nebula/shared';
 import { WorkspaceError, isErrnoException } from './errors';
 import type { FileStore } from './file-store';
+import { normalizeSyncPath } from './native-sync/path-policy';
+import { TombstoneStore, type SyncTombstoneRecord } from './native-sync/tombstones';
+import { WorkspaceFs } from './native-sync/workspace-fs';
 import { isSyncableWorkspacePath, normalizeRelativePath } from './paths';
 
 export const DEFAULT_MAX_TOMBSTONES = 1000;
@@ -23,6 +26,14 @@ export interface SyncJournalOptions {
   maxTombstones?: number;
   tombstoneTtlMs?: number;
   now?: () => Date;
+  /** Store de tombstones do sync nativo compartilhado com o serviço de sync. */
+  tombstoneStore?: TombstoneStore;
+}
+
+export interface SyncJournalMutation {
+  writeText(relativePath: string, content: string): Promise<void>;
+  writeAttachment(relativePath: string, bytes: Uint8Array): Promise<void>;
+  deleteFile(relativePath: string): Promise<void>;
 }
 
 interface SyncFileRecord extends SyncManifestFile {
@@ -55,6 +66,18 @@ function emptyState(): SyncState {
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+
+function epochMillis(now: Date): number {
+  return Math.max(0, Math.floor(now.getTime()));
+}
+
+function isNativeSyncPath(relativePath: string): boolean {
+  try {
+    return normalizeSyncPath(relativePath) === relativePath;
+  } catch {
+    return false;
+  }
 }
 
 function comparePaths(a: string, b: string): number {
@@ -173,6 +196,7 @@ export class SyncJournal {
   private readonly maxTombstones: number;
   private readonly tombstoneTtlMs: number;
   private readonly now: () => Date;
+  readonly syncTombstones: TombstoneStore;
 
   private constructor(
     private readonly store: FileStore,
@@ -189,6 +213,9 @@ export class SyncJournal {
     this.maxTombstones = maxTombstones;
     this.tombstoneTtlMs = tombstoneTtlMs;
     this.now = options.now ?? (() => new Date());
+    this.syncTombstones =
+      options.tombstoneStore ??
+      new TombstoneStore(WorkspaceFs.fromRoot(store.workspaceRoot));
     this.metadataDirectory = path.join(store.workspaceRoot, SERVER_METADATA_DIRECTORY);
     this.statePath = path.join(this.metadataDirectory, STATE_FILE_NAME);
   }
@@ -219,9 +246,15 @@ export class SyncJournal {
    * Executa uma operação multiarquivo (ex.: restauro de backup) e reconcilia
    * o índice de sincronização antes de libertar a fila.
    */
-  mutateAndReconcile<T>(operation: () => Promise<T>): Promise<T> {
+  mutateAndReconcile<T>(operation: (mutation: SyncJournalMutation) => Promise<T>): Promise<T> {
     return this.exclusive(async () => {
-      const result = await operation();
+      const mutation: SyncJournalMutation = {
+        writeText: (relativePath, content) => this.writeFileWithTombstone(relativePath, content),
+        writeAttachment: (relativePath, bytes) =>
+          this.writeAttachmentWithTombstone(relativePath, bytes),
+        deleteFile: (relativePath) => this.deleteFileWithTombstone(relativePath)
+      };
+      const result = await operation(mutation);
       await this.reconcileLocked();
       return result;
     });
@@ -229,56 +262,82 @@ export class SyncJournal {
 
   writeText(relativePath: string, content: string): Promise<void> {
     return this.exclusive(async () => {
-      await this.store.writeText(relativePath, content);
+      await this.writeFileWithTombstone(relativePath, content);
       await this.recordPresent(relativePath);
     });
   }
 
   writeAttachment(relativePath: string, bytes: Uint8Array): Promise<void> {
     return this.exclusive(async () => {
-      await this.store.writeAttachment(relativePath, bytes);
+      await this.writeAttachmentWithTombstone(relativePath, bytes);
       await this.recordPresent(relativePath);
     });
   }
 
   renameFile(relativePath: string, newName: string): Promise<void> {
+    const slash = relativePath.lastIndexOf('/');
+    const targetPath = slash === -1 ? newName : `${relativePath.slice(0, slash)}/${newName}`;
     return this.exclusive(async () => {
-      await this.store.renameFile(relativePath, newName);
+      await this.syncTombstones.withPathLocks([relativePath, targetPath], async () => {
+        const caseOnlyRename = foldPath(targetPath) === foldPath(relativePath);
+        let sourceTombstone: SyncTombstoneRecord | null = null;
+        let recordedSource = false;
+        if (targetPath !== relativePath && !caseOnlyRename && isNativeSyncPath(relativePath)) {
+          sourceTombstone = await this.syncTombstones.set(relativePath, epochMillis(this.now()));
+          recordedSource = true;
+        }
 
-      const slash = relativePath.lastIndexOf('/');
-      const targetPath = slash === -1 ? newName : `${relativePath.slice(0, slash)}/${newName}`;
-      if (targetPath === relativePath) {
-        return;
-      }
+        try {
+          await this.store.renameFile(relativePath, newName);
+        } catch (error) {
+          if (recordedSource) {
+            await this.syncTombstones.restore(relativePath, sourceTombstone).catch(() => undefined);
+          }
+          throw error;
+        }
 
-      const disk = await this.readDiskFile(targetPath);
-      const now = this.now();
-      const revision = this.nextRevision();
-      const caseOnlyRename = foldPath(targetPath) === foldPath(relativePath);
+        if (targetPath === relativePath) {
+          if (isNativeSyncPath(relativePath)) {
+            await this.syncTombstones.remove(relativePath);
+          }
+          return;
+        }
 
-      this.state.files = this.state.files.filter(
-        (file) => foldPath(file.path) !== foldPath(relativePath)
-      );
-      this.removeTombstones([relativePath, targetPath]);
-      if (!caseOnlyRename) {
-        this.state.tombstones.push({
-          path: relativePath,
-          deletedAt: now.toISOString(),
-          revision
-        });
-      }
-      if (disk !== null) {
-        this.state.files.push({ ...disk, revision });
-        this.state.files.sort((a, b) => comparePaths(a.path, b.path));
-      }
-      this.prune(now);
-      await this.persist();
+        if (isNativeSyncPath(targetPath)) {
+          await this.syncTombstones.remove(targetPath);
+        }
+        if (caseOnlyRename && isNativeSyncPath(relativePath)) {
+          await this.syncTombstones.remove(relativePath);
+        }
+
+        const disk = await this.readDiskFile(targetPath);
+        const now = this.now();
+        const revision = this.nextRevision();
+
+        this.state.files = this.state.files.filter(
+          (file) => foldPath(file.path) !== foldPath(relativePath)
+        );
+        this.removeTombstones([relativePath, targetPath]);
+        if (!caseOnlyRename) {
+          this.state.tombstones.push({
+            path: relativePath,
+            deletedAt: now.toISOString(),
+            revision
+          });
+        }
+        if (disk !== null) {
+          this.state.files.push({ ...disk, revision });
+          this.state.files.sort((a, b) => comparePaths(a.path, b.path));
+        }
+        this.prune(now);
+        await this.persist();
+      });
     });
   }
 
   deleteFile(relativePath: string): Promise<void> {
     return this.exclusive(async () => {
-      await this.store.deleteFile(relativePath);
+      await this.deleteFileWithTombstone(relativePath);
       const now = this.now();
       const revision = this.nextRevision();
 
@@ -295,24 +354,38 @@ export class SyncJournal {
     return this.exclusive(async () => {
       // Captura arquivos criados fora da API antes de removê-los do índice.
       await this.reconcileLocked();
-      await this.store.deleteProject(slug);
-
       const prefix = `projetos/${slug}/`;
       const removed = this.state.files.filter((file) => file.path.startsWith(prefix));
-      if (removed.length === 0) {
-        return;
-      }
+      const removedPaths = removed.map((file) => file.path);
 
-      const now = this.now();
-      const revision = this.nextRevision();
-      const removedPaths = new Set(removed.map((file) => file.path));
-      this.state.files = this.state.files.filter((file) => !removedPaths.has(file.path));
-      const deletedAt = now.toISOString();
-      for (const file of removed) {
-        this.replaceTombstone(file.path, deletedAt, revision);
-      }
-      this.prune(now);
-      await this.persist();
+      await this.syncTombstones.withPathLocks(removedPaths, async () => {
+        const now = this.now();
+        const deletedAt = now.toISOString();
+        const previous = await this.syncTombstones.setMany(
+          removedPaths
+            .filter((relativePath) => isNativeSyncPath(relativePath))
+            .map((relativePath) => ({ path: relativePath, deletedAt: epochMillis(now) }))
+        );
+        try {
+          await this.store.deleteProject(slug);
+        } catch (error) {
+          await this.syncTombstones.restoreMany(previous).catch(() => undefined);
+          throw error;
+        }
+
+        if (removed.length === 0) {
+          return;
+        }
+
+        const revision = this.nextRevision();
+        const removedSet = new Set(removedPaths);
+        this.state.files = this.state.files.filter((file) => !removedSet.has(file.path));
+        for (const file of removed) {
+          this.replaceTombstone(file.path, deletedAt, revision);
+        }
+        this.prune(now);
+        await this.persist();
+      });
     });
   }
 
@@ -348,6 +421,43 @@ export class SyncJournal {
         files,
         tombstones
       };
+    });
+  }
+
+  private async writeFileWithTombstone(relativePath: string, content: string): Promise<void> {
+    await this.syncTombstones.withPathLock(relativePath, async () => {
+      await this.store.writeText(relativePath, content);
+      if (isNativeSyncPath(relativePath)) {
+        await this.syncTombstones.remove(relativePath);
+      }
+    });
+  }
+
+  private async writeAttachmentWithTombstone(
+    relativePath: string,
+    bytes: Uint8Array
+  ): Promise<void> {
+    await this.syncTombstones.withPathLock(relativePath, async () => {
+      await this.store.writeAttachment(relativePath, bytes);
+      if (isNativeSyncPath(relativePath)) {
+        await this.syncTombstones.remove(relativePath);
+      }
+    });
+  }
+
+  private async deleteFileWithTombstone(relativePath: string): Promise<void> {
+    if (!isNativeSyncPath(relativePath)) {
+      await this.store.deleteFile(relativePath);
+      return;
+    }
+    await this.syncTombstones.withPathLock(relativePath, async () => {
+      const previous = await this.syncTombstones.set(relativePath, epochMillis(this.now()));
+      try {
+        await this.store.deleteFile(relativePath);
+      } catch (error) {
+        await this.syncTombstones.restore(relativePath, previous).catch(() => undefined);
+        throw error;
+      }
     });
   }
 

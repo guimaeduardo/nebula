@@ -42,7 +42,7 @@ enum LocalState {
 enum RemoteState {
     Missing,
     File(FileEntry),
-    Deleted { deleted_at: u64 },
+    Deleted,
 }
 
 #[derive(Debug, Clone)]
@@ -103,10 +103,8 @@ fn remote_state_for(
     if let Some(entry) = remote_files.get(path) {
         return RemoteState::File(entry.clone());
     }
-    if let Some(tombstone) = remote_tombstones.get(path) {
-        return RemoteState::Deleted {
-            deleted_at: tombstone.deleted_at,
-        };
+    if remote_tombstones.contains_key(path) {
+        return RemoteState::Deleted;
     }
     RemoteState::Missing
 }
@@ -152,7 +150,7 @@ fn decide(base: Option<&FileEntry>, mut local: LocalState, mut remote: RemoteSta
         };
         let remote_changed = match &remote {
             RemoteState::File(entry) => entry.hash != base_entry.hash,
-            RemoteState::Deleted { .. } => true,
+            RemoteState::Deleted => true,
             RemoteState::Missing => false,
         };
 
@@ -169,7 +167,7 @@ fn decide(base: Option<&FileEntry>, mut local: LocalState, mut remote: RemoteSta
                         deleted_at,
                     }
                 }
-                (LocalState::File(entry), RemoteState::Deleted { .. }) => Decision::Upload {
+                (LocalState::File(entry), RemoteState::Deleted) => Decision::Upload {
                     entry,
                     base_hash: ABSENT_HASH.to_owned(),
                 },
@@ -185,7 +183,7 @@ fn decide(base: Option<&FileEntry>, mut local: LocalState, mut remote: RemoteSta
                         entry,
                         local_snapshot,
                     },
-                    RemoteState::Deleted { .. } => match local {
+                    RemoteState::Deleted => match local {
                         LocalState::File(local) => Decision::DeleteLocal { local },
                         _ => skip(Some(base_entry.clone())),
                     },
@@ -206,14 +204,12 @@ fn decide(base: Option<&FileEntry>, mut local: LocalState, mut remote: RemoteSta
                         }
                     }
                 }
-                (LocalState::File(local_entry), RemoteState::Deleted { deleted_at }) => {
-                    if local_entry.mtime > deleted_at {
-                        Decision::Upload {
-                            entry: local_entry,
-                            base_hash: ABSENT_HASH.to_owned(),
-                        }
-                    } else {
-                        Decision::DeleteLocal { local: local_entry }
+                (LocalState::File(local_entry), RemoteState::Deleted) => {
+                    // O hash local difere da base: é uma edição ainda não sincronizada.
+                    // Preserva o arquivo e recria no servidor, sem comparar mtime com deletedAt.
+                    Decision::Upload {
+                        entry: local_entry,
+                        base_hash: ABSENT_HASH.to_owned(),
                     }
                 }
                 (LocalState::Deleted { deleted_at }, RemoteState::File(remote_entry)) => {
@@ -236,9 +232,9 @@ fn decide(base: Option<&FileEntry>, mut local: LocalState, mut remote: RemoteSta
 
     match (local, remote) {
         (LocalState::Missing, RemoteState::Missing) => skip(None),
-        (LocalState::Missing, RemoteState::Deleted { .. }) => skip(None),
+        (LocalState::Missing, RemoteState::Deleted) => skip(None),
         (LocalState::Deleted { .. }, RemoteState::Missing)
-        | (LocalState::Deleted { .. }, RemoteState::Deleted { .. }) => skip(None),
+        | (LocalState::Deleted { .. }, RemoteState::Deleted) => skip(None),
         (LocalState::File(entry), RemoteState::Missing) => Decision::Upload {
             entry,
             base_hash: ABSENT_HASH.to_owned(),
@@ -260,14 +256,11 @@ fn decide(base: Option<&FileEntry>, mut local: LocalState, mut remote: RemoteSta
                 }
             }
         }
-        (LocalState::File(local_entry), RemoteState::Deleted { deleted_at }) => {
-            if local_entry.mtime > deleted_at {
-                Decision::Upload {
-                    entry: local_entry,
-                    base_hash: ABSENT_HASH.to_owned(),
-                }
-            } else {
-                Decision::DeleteLocal { local: local_entry }
+        (LocalState::File(local_entry), RemoteState::Deleted) => {
+            // Sem base e com arquivo local presente: preserva e envia ao servidor.
+            Decision::Upload {
+                entry: local_entry,
+                base_hash: ABSENT_HASH.to_owned(),
             }
         }
         (LocalState::Deleted { deleted_at }, RemoteState::File(remote_entry)) => {
@@ -1217,33 +1210,52 @@ mod tests {
             decide(
                 Some(&base),
                 LocalState::File(base.clone()),
-                RemoteState::Deleted { deleted_at: 5 }
+                RemoteState::Deleted
             ),
             Decision::DeleteLocal { .. }
         ));
     }
 
     #[test]
-    fn edicao_vence_exclusao_quando_mtime_e_posterior() {
+    fn reconcilia_exclusao_por_hash_sem_comparar_mtime_com_deleted_at() {
         let base = entry("a", 1);
-        // Local editou depois do tombstone remoto -> upload.
+        // Hash local difere da base: edição não sincronizada é preservada e reenviada,
+        // mesmo com mtime anterior ao tombstone remoto.
         match decide(
             Some(&base),
-            LocalState::File(entry("b", 20)),
-            RemoteState::Deleted { deleted_at: 10 },
+            LocalState::File(entry("b", 2)),
+            RemoteState::Deleted,
         ) {
             Decision::Upload { base_hash, .. } => assert_eq!(base_hash, ABSENT_HASH),
             other => panic!("esperava upload, veio {other:?}"),
         }
-        // Empate não é "após": exclusão vence.
+        // Hash local igual à base: exclusão remota apaga o arquivo local.
         assert!(matches!(
             decide(
                 Some(&base),
-                LocalState::File(entry("b", 10)),
-                RemoteState::Deleted { deleted_at: 10 }
+                LocalState::File(base.clone()),
+                RemoteState::Deleted
             ),
             Decision::DeleteLocal { .. }
         ));
+        // Base existe, mas o arquivo local sumiu: limpa a base.
+        assert!(matches!(
+            decide(
+                Some(&base),
+                LocalState::Deleted { deleted_at: 10 },
+                RemoteState::Deleted
+            ),
+            Decision::Skip { base: None }
+        ));
+        // Sem base e com arquivo local: preserva e envia.
+        match decide(
+            None,
+            LocalState::File(entry("b", 2)),
+            RemoteState::Deleted,
+        ) {
+            Decision::Upload { base_hash, .. } => assert_eq!(base_hash, ABSENT_HASH),
+            other => panic!("esperava upload, veio {other:?}"),
+        }
         // Remoto editou depois do tombstone local -> download.
         assert!(matches!(
             decide(

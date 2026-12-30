@@ -106,8 +106,6 @@ async function writeAll(handle: FileHandle, chunk: Buffer): Promise<void> {
 }
 
 export class NativeSyncService {
-  private readonly pathQueues = new Map<string, Promise<void>>();
-
   constructor(
     private readonly fs: WorkspaceFs,
     private readonly tombstones: TombstoneStore,
@@ -117,7 +115,16 @@ export class NativeSyncService {
   async manifest(): Promise<NativeSyncManifest> {
     const files = Object.create(null) as Record<string, NativeSyncManifestFile>;
     await this.walkFiles('', files);
-    const tombstones = await this.tombstones.list();
+    const presentPaths = new Set(Object.keys(files).map((filePath) => filePath.toLowerCase()));
+    const storedTombstones = await this.tombstones.list();
+    const tombstones = Object.create(null) as SyncTombstoneMap;
+    for (const [relativePath, record] of Object.entries(storedTombstones)) {
+      // A presença do arquivo vence: o manifesto nunca emite arquivo e tombstone juntos.
+      if (presentPaths.has(relativePath.toLowerCase())) {
+        continue;
+      }
+      tombstones[relativePath] = record;
+    }
     return {
       version: NATIVE_SYNC_VERSION,
       generatedAt: new Date(this.now()).toISOString(),
@@ -170,7 +177,7 @@ export class NativeSyncService {
     let finalMtime = 0;
     let finalSize = staged.size;
     try {
-      await this.withPathLock(relativePath, async () => {
+      await this.tombstones.withPathLock(relativePath, async () => {
         // Revalida sob lock: outra escrita pode ter vencido enquanto o corpo era enviado.
         await this.assertBaseHash(relativePath, options.baseHash);
         const parent = await this.fs.ensureParent(relativePath);
@@ -227,7 +234,7 @@ export class NativeSyncService {
   ): Promise<NativeSyncDeleteResult> {
     const relativePath = normalizeSyncPath(inputPath);
 
-    return this.withPathLock(relativePath, async () => {
+    return this.tombstones.withPathLock(relativePath, async () => {
       const current = await this.readDigest(relativePath);
       if (
         current !== null &&
@@ -417,25 +424,6 @@ export class NativeSyncService {
     }
   }
 
-  private async withPathLock<T>(relativePath: string, operation: () => Promise<T>): Promise<T> {
-    const previous = this.pathQueues.get(relativePath) ?? Promise.resolve();
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const tail = previous.then(() => gate);
-    this.pathQueues.set(relativePath, tail);
-
-    await previous;
-    try {
-      return await operation();
-    } finally {
-      release();
-      if (this.pathQueues.get(relativePath) === tail) {
-        this.pathQueues.delete(relativePath);
-      }
-    }
-  }
 }
 
 export function isSha256Hex(value: string): boolean {

@@ -898,3 +898,178 @@ async fn edicao_local_durante_download_vira_conflito_sem_ser_sobrescrita() {
     assert_eq!(state.files["nota.md"].bytes, b"edicao local concorrente");
     assert_eq!(state.files[conflict_path].bytes, b"remoto");
 }
+
+#[tokio::test]
+async fn exclusao_web_de_nota_sincronizada_inalterada_apaga_local_e_limpa_base() {
+    let workspace = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await;
+    write_local(workspace.path(), "nota.md", b"base", 1_700_000_000_100);
+    run_sync(workspace.path(), &server, 1_000).await;
+
+    {
+        let mut state = server.state.lock().unwrap();
+        state.files.remove("nota.md");
+        state
+            .tombstones
+            .insert("nota.md".to_owned(), 1_700_000_000_200);
+    }
+    let summary = run_sync(workspace.path(), &server, 2_000).await;
+    assert_eq!(summary.deleted_local, 1);
+    assert_eq!(summary.uploaded, 0);
+    assert!(summary.errors.is_empty(), "{:?}", summary.errors);
+    assert!(!workspace.path().join("nota.md").exists());
+
+    let state_path = workspace
+        .path()
+        .join(".nebula")
+        .join(format!("sync-state-{DEVICE}.json"));
+    let stored: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&state_path).unwrap()).unwrap();
+    assert!(stored["base"].get("nota.md").is_none());
+}
+
+#[tokio::test]
+async fn exclusao_web_com_edicao_local_nao_sincronizada_preserva_e_reenvia() {
+    let workspace = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await;
+    write_local(workspace.path(), "nota.md", b"base", 1_700_000_000_100);
+    run_sync(workspace.path(), &server, 1_000).await;
+
+    // Edição local com mtime anterior ao deletedAt do tombstone remoto.
+    write_local(
+        workspace.path(),
+        "nota.md",
+        b"edicao local ainda nao sincronizada",
+        1_700_000_000_150,
+    );
+    {
+        let mut state = server.state.lock().unwrap();
+        state.files.remove("nota.md");
+        state
+            .tombstones
+            .insert("nota.md".to_owned(), 1_700_000_000_900);
+    }
+    let summary = run_sync(workspace.path(), &server, 2_000).await;
+    assert_eq!(summary.uploaded, 1);
+    assert_eq!(summary.deleted_local, 0);
+    assert!(summary.errors.is_empty(), "{:?}", summary.errors);
+    assert_eq!(
+        read_local(workspace.path(), "nota.md"),
+        b"edicao local ainda nao sincronizada"
+    );
+    let state = server.state.lock().unwrap();
+    assert_eq!(
+        state.files["nota.md"].bytes,
+        b"edicao local ainda nao sincronizada"
+    );
+    assert!(!state.tombstones.contains_key("nota.md"));
+}
+
+#[tokio::test]
+async fn exclusao_web_com_nota_apenas_local_preserva_e_envia() {
+    let workspace = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await;
+    write_local(
+        workspace.path(),
+        "notas/local.md",
+        b"nota local",
+        1_700_000_000_100,
+    );
+    {
+        let mut state = server.state.lock().unwrap();
+        state
+            .tombstones
+            .insert("notas/local.md".to_owned(), 1_700_000_000_900);
+    }
+    let summary = run_sync(workspace.path(), &server, 2_000).await;
+    assert_eq!(summary.uploaded, 1);
+    assert_eq!(summary.deleted_local, 0);
+    assert!(summary.errors.is_empty(), "{:?}", summary.errors);
+    assert_eq!(read_local(workspace.path(), "notas/local.md"), b"nota local");
+    let state = server.state.lock().unwrap();
+    assert_eq!(state.files["notas/local.md"].bytes, b"nota local");
+    assert!(!state.tombstones.contains_key("notas/local.md"));
+}
+
+#[tokio::test]
+async fn exclusao_nativa_seguida_de_recriacao_web_baixa_a_nova_versao() {
+    let workspace = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await;
+    write_local(workspace.path(), "nota.md", b"base", 1_700_000_000_100);
+    run_sync(workspace.path(), &server, 1_000).await;
+
+    std::fs::remove_file(workspace.path().join("nota.md")).unwrap();
+    let deleted = run_sync(workspace.path(), &server, 1_500).await;
+    assert_eq!(deleted.deleted_remote, 1);
+    assert!(deleted.errors.is_empty(), "{:?}", deleted.errors);
+
+    // A recriação web substitui o tombstone por um arquivo no manifesto.
+    server
+        .state
+        .lock()
+        .unwrap()
+        .set_file("nota.md", b"recriada na web", 1_700_000_000_800);
+    let recreated = run_sync(workspace.path(), &server, 2_000).await;
+    assert_eq!(recreated.downloaded, 1);
+    assert_eq!(recreated.deleted_local, 0);
+    assert!(recreated.errors.is_empty(), "{:?}", recreated.errors);
+    assert_eq!(read_local(workspace.path(), "nota.md"), b"recriada na web");
+}
+
+#[tokio::test]
+async fn remoto_ausente_sem_tombstone_e_skip_e_preserva_base() {
+    let workspace = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await;
+    write_local(workspace.path(), "nota.md", b"base", 1_700_000_000_100);
+    run_sync(workspace.path(), &server, 1_000).await;
+
+    server.state.lock().unwrap().files.remove("nota.md");
+    let summary = run_sync(workspace.path(), &server, 2_000).await;
+    assert_eq!(summary.deleted_local, 0);
+    assert_eq!(summary.uploaded, 0);
+    assert_eq!(summary.downloaded, 0);
+    assert!(summary.errors.is_empty(), "{:?}", summary.errors);
+    assert_eq!(read_local(workspace.path(), "nota.md"), b"base");
+
+    let state_path = workspace
+        .path()
+        .join(".nebula")
+        .join(format!("sync-state-{DEVICE}.json"));
+    let stored: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&state_path).unwrap()).unwrap();
+    assert_eq!(stored["base"]["nota.md"]["hash"], hash_bytes(b"base"));
+
+    let again = run_sync(workspace.path(), &server, 3_000).await;
+    assert_eq!(again.deleted_local, 0);
+    assert_eq!(again.uploaded, 0);
+    assert_eq!(read_local(workspace.path(), "nota.md"), b"base");
+}
+
+#[tokio::test]
+async fn tombstone_antigo_com_nota_local_nova_no_mesmo_caminho_e_enviado() {
+    let workspace = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await;
+    write_local(workspace.path(), "nota.md", b"antiga", 1_700_000_000_100);
+    run_sync(workspace.path(), &server, 1_000).await;
+
+    std::fs::remove_file(workspace.path().join("nota.md")).unwrap();
+    let deleted = run_sync(workspace.path(), &server, 1_700_000_000_500).await;
+    assert_eq!(deleted.deleted_remote, 1);
+    assert!(deleted.errors.is_empty(), "{:?}", deleted.errors);
+
+    // Nota nova criada localmente no mesmo caminho, com mtime anterior ao tombstone.
+    write_local(
+        workspace.path(),
+        "nota.md",
+        b"nota nova local",
+        1_700_000_000_100,
+    );
+    let summary = run_sync(workspace.path(), &server, 1_700_000_001_000).await;
+    assert_eq!(summary.uploaded, 1);
+    assert_eq!(summary.deleted_local, 0);
+    assert!(summary.errors.is_empty(), "{:?}", summary.errors);
+    assert_eq!(read_local(workspace.path(), "nota.md"), b"nota nova local");
+    let state = server.state.lock().unwrap();
+    assert_eq!(state.files["nota.md"].bytes, b"nota nova local");
+    assert!(!state.tombstones.contains_key("nota.md"));
+}

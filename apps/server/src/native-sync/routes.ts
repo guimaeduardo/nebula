@@ -20,6 +20,8 @@ const DELETE_BODY_LIMIT = 16 * 1024;
 
 export interface NativeSyncAppOptions {
   workspaceRoot: string;
+  /** Store compartilhado com o journal web; ausente cria uma instância própria. */
+  tombstones?: TombstoneStore;
   /** NEBULA_SYNC_TOKEN legado; validado em conjunto com os tokens com hash. */
   staticToken?: string;
   tokenStore?: SyncTokenStore;
@@ -39,7 +41,7 @@ export function createNativeSyncApp(options: NativeSyncAppOptions): Hono {
   const authenticator = new SyncTokenAuthenticator(options.staticToken, options.tokenStore ?? null);
   const trustedProxies = options.trustedProxies ?? [];
   const fs = WorkspaceFs.fromRoot(options.workspaceRoot);
-  const tombstones = new TombstoneStore(fs);
+  const tombstones = options.tombstones ?? new TombstoneStore(fs);
   const service = new NativeSyncService(fs, tombstones, now);
 
   app.use('*', async (context, next) => {

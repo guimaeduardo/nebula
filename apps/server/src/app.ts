@@ -449,6 +449,7 @@ export function createApp({
       '/api/sync',
       createNativeSyncApp({
         workspaceRoot: store.workspaceRoot,
+        tombstones: journal.syncTombstones,
         ...(syncToken === undefined ? {} : { staticToken: syncToken }),
         ...(tokenStore === undefined ? {} : { tokenStore }),
         rateLimiter: limiter,

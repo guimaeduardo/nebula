@@ -262,7 +262,7 @@ export async function restoreWorkspaceBackup(
   const files = parseWorkspaceBackupArchive(archive);
   const incoming = new Map(files.map((file) => [file.path, file.content]));
 
-  return journal.mutateAndReconcile(async () => {
+  return journal.mutateAndReconcile(async (mutation) => {
     const existingFiles = await store.readBackupFiles();
     const before = new Map(existingFiles.map((file) => [file.path, file.content]));
     const removedPaths =
@@ -276,7 +276,7 @@ export async function restoreWorkspaceBackup(
 
     try {
       for (const filePath of removedPaths) {
-        await store.deleteFile(filePath);
+        await mutation.deleteFile(filePath);
       }
       for (const file of files) {
         const previous = before.get(file.path);
@@ -285,7 +285,7 @@ export async function restoreWorkspaceBackup(
         } else if (previous !== file.content) {
           filesUpdated += 1;
         }
-        await store.writeText(file.path, file.content);
+        await mutation.writeText(file.path, file.content);
       }
     } catch (error) {
       // Rollback best-effort: o backup já foi validado, mas uma falha de I/O
@@ -294,9 +294,9 @@ export async function restoreWorkspaceBackup(
         const previous = before.get(filePath);
         try {
           if (previous === undefined) {
-            await store.deleteFile(filePath);
+            await mutation.deleteFile(filePath);
           } else {
-            await store.writeText(filePath, previous);
+            await mutation.writeText(filePath, previous);
           }
         } catch {
           // Preserva o erro original; o próximo arranque reconcilia o índice.
